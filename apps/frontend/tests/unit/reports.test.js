@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
 import { ROLES } from 'ccms-shared/roles';
-import { REPORTS_API, downloadReportCsv, generateReport, listReports, publishReport, startNewVersion } from '../../src/lib/api/reports.js';
+import { REPORTS_API, createPersonalReport, downloadReportCsv, generateReport, getPersonalReport, listPersonalReports, listReports, publishReport, startNewVersion, uploadPersonalReport } from '../../src/lib/api/reports.js';
 import { appNavForRole } from '../../src/lib/auth/permissions.js';
 import { buildGenerateBody, canManageReports, failureMessage, figureRows, generateErrors, periodText, reasonError, reportActions, versionBanner } from '../../src/lib/ui/reports.js';
 import { staffAccessFrom } from '../../src/lib/ui/account.js';
@@ -24,10 +24,18 @@ describe('reports calls', () => {
     await listReports({ officeId: 'o', periodType: 'monthly', status: 'DRAFT', page: 2, pageSize: 20 }, f);
     await publishReport('a b', f);
     await startNewVersion('r1', 'Fix', f);
+    await createPersonalReport({ from: '2026-11-01', to: '2026-11-30' }, f);
+    await listPersonalReports({ status: 'DRAFT', page: 2, pageSize: 20 }, f);
+    await getPersonalReport('draft 1', f);
+    await uploadPersonalReport('draft 1', f);
     assert.deepEqual(calls[0], [REPORTS_API, { method: 'POST', body: { officeId: 'o' } }]);
     assert.equal(calls[1][0], `${REPORTS_API}?office_id=o&period_type=monthly&status=DRAFT&page=2&page_size=20`);
     assert.deepEqual(calls[2], [`${REPORTS_API}/a%20b/publish`, { method: 'POST', body: { confirm: true } }]);
     assert.deepEqual(calls[3], [`${REPORTS_API}/r1/new-version`, { method: 'POST', body: { reason: 'Fix' } }]);
+    assert.deepEqual(calls[4], [`${REPORTS_API}/personal`, { method: 'POST', body: { from: '2026-11-01', to: '2026-11-30' } }]);
+    assert.equal(calls[5][0], `${REPORTS_API}/personal?status=DRAFT&page=2&page_size=20`);
+    assert.deepEqual(calls[6], [`${REPORTS_API}/personal/draft%201`, undefined]);
+    assert.deepEqual(calls[7], [`${REPORTS_API}/personal/draft%201/upload`, { method: 'POST', body: { confirm: true } }]);
   });
   it('the CSV is fetched with the bearer token and keeps the server file name', async () => {
     let seen;
@@ -112,6 +120,18 @@ describe('reports menu and screens', () => {
   it('the Executive and Office Staff views never show who published', () => {
     const page = read('src/components/reports/ReportDetail.js');
     assert.match(page, /manage \? publishedByText\(report\) : formatDateTime\(report\.published_at\)/);
+  });
+  it('Office Staff get a personal-only list and can upload a saved draft, not a file', () => {
+    const page = read('src/components/reports/ReportsPage.js');
+    const view = read('src/components/reports/ReportView.js');
+    assert.match(page, /permission_key === 'REPORTS_PER_PERSON'/);
+    assert.match(page, /personalOnly=\{officeStaff && personalAccess === true\}/);
+    assert.match(page, /listPersonalReports/);
+    assert.match(page, /saveDraft=\{personalOnly \? createPersonalReport : undefined\}/);
+    assert.match(view, /data-testid="personal-report-upload"/);
+    assert.match(view, /uploadPersonalReport\(saved\.reportId\)/);
+    assert.match(view, /Uploading publishes this generated report/);
+    assert.doesNotMatch(view, /FormData|<input[^>]+type="file"/);
   });
 });
 

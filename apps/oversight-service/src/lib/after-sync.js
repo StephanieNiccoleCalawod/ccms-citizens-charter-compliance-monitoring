@@ -68,6 +68,7 @@ export async function afterSync(dataSource) {
   await analyticsRules(dataSource);
   await complaintRules(dataSource);
   await reportRules(dataSource);
+  await personalReportRules(dataSource);
   await notificationRules(dataSource);
   // Sprint 6 TT1 (keep identical to migrations/1794528400000-Tt1AnalyticsTombstones.js).
   await dataSource.query(PURGE_FUNCTION_SQL);
@@ -84,6 +85,7 @@ export async function afterSync(dataSource) {
     await analyticsGrants(runner);
     await complaintGrants(runner);
     await reportGrants(runner);
+    await personalReportGrants(runner);
     await notificationGrants(runner);
   } finally {
     await runner.query('SELECT pg_advisory_unlock(43436, 2)').catch(() => {});
@@ -161,6 +163,25 @@ async function reportRules(dataSource) {
 export async function reportGrants(dataSource) {
   await dataSource.query(`GRANT SELECT, INSERT, UPDATE ON reports TO ${LOGS_WRITER_ROLE}`);
   await dataSource.query(`GRANT SELECT ON reports TO ${OVERSIGHT_APP_ROLE}`);
+}
+
+// Personal reports are generated and uploaded by their Office Staff owner. Keep this separate from the office-report
+// rules: one person may have one draft and one uploaded report for a selected date range.
+async function personalReportRules(dataSource) {
+  await addConstraint(
+    dataSource,
+    'personal_reports',
+    'personal_reports_values_ck',
+    "CHECK (status IN ('DRAFT', 'PUBLISHED') AND period_from <= period_to AND ((status = 'DRAFT') = (published_at IS NULL)))",
+  );
+  await dataSource.query("CREATE UNIQUE INDEX IF NOT EXISTS personal_reports_one_draft_uq ON personal_reports (person_id, period_from, period_to) WHERE status = 'DRAFT'");
+  await dataSource.query("CREATE UNIQUE INDEX IF NOT EXISTS personal_reports_one_published_uq ON personal_reports (person_id, period_from, period_to) WHERE status = 'PUBLISHED'");
+  await dataSource.query('CREATE INDEX IF NOT EXISTS personal_reports_person_period_idx ON personal_reports (person_id, period_from DESC)');
+}
+
+export async function personalReportGrants(dataSource) {
+  await dataSource.query(`GRANT SELECT, INSERT, UPDATE ON personal_reports TO ${LOGS_WRITER_ROLE}`);
+  await dataSource.query(`GRANT SELECT ON personal_reports TO ${OVERSIGHT_APP_ROLE}`);
 }
 
 // CC055 (keep identical to migrations/sql/1795000000000-Cc055NotificationReads.up.sql).

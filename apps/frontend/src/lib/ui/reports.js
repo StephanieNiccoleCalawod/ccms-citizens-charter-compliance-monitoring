@@ -154,6 +154,8 @@ export function figureRows(report) {
 
 export function failureMessage(error) {
   const code = error?.code;
+  if (code === 'PERSONAL_REPORT_ALREADY_PUBLISHED') return 'You already uploaded a personal report for this period.';
+  if (code === 'PERSONAL_REPORT_NOT_A_DRAFT') return 'This personal report is already uploaded.';
   if (code === 'REPORT_ALREADY_PUBLISHED') return 'This office and period already has a published report. Open it and use "Correct with a new version".';
   if (code === 'REPORT_NOT_A_DRAFT') return 'This report is already published.';
   if (code === 'REPORT_DRAFT_EXISTS') return 'A new version is already being prepared for this period.';

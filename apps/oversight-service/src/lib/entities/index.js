@@ -165,6 +165,27 @@ export const Report = new EntitySchema({
   },
 });
 
+// A personal accomplishment report belongs to exactly one Office Staff member. It is a snapshot generated from
+// Operations, first kept as a DRAFT, then frozen by that same person through the Upload action. It deliberately
+// lives apart from the official office reports above: personal reports never replace, publish, or expose an office
+// report. Constraints, indexes and grants are in after-sync / migration 1796100000000.
+export const PersonalReport = new EntitySchema({
+  name: 'PersonalReport',
+  tableName: 'personal_reports',
+  columns: {
+    reportId: { name: 'report_id', type: 'uuid', primary: true, primaryKeyConstraintName: 'personal_reports_pkey' },
+    officeId: { name: 'office_id', type: 'uuid' },
+    personId: { name: 'person_id', type: 'uuid' },
+    personName: { name: 'person_name', type: 'varchar', length: 200, nullable: true },
+    periodFrom: { name: 'period_from', type: 'date' },
+    periodTo: { name: 'period_to', type: 'date' },
+    status: { type: 'varchar', length: 12 },
+    figures: { type: 'jsonb' },
+    generatedAt: { name: 'generated_at', type: 'timestamptz', default: () => 'now()' },
+    publishedAt: { name: 'published_at', type: 'timestamptz', nullable: true },
+  },
+});
+
 // Sprint 7 CC055: the notifications a user has marked as read (the notification itself is worked out on each request, never stored).
 // Created with its index and grants in after-sync / migrations/1795000000000-Cc055NotificationReads.js.
 export const NotificationRead = new EntitySchema({
@@ -177,4 +198,4 @@ export const NotificationRead = new EntitySchema({
   },
 });
 
-export const entities = [AuditLog, AnalyticsTransaction, AnalyticsBackfillState, AnalyticsTombstone, Complaint, RateLimitHit, Report, NotificationRead];
+export const entities = [AuditLog, AnalyticsTransaction, AnalyticsBackfillState, AnalyticsTombstone, Complaint, RateLimitHit, Report, PersonalReport, NotificationRead];

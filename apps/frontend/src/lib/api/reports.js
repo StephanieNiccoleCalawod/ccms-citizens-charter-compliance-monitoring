@@ -11,6 +11,7 @@ import { toQuery } from './client.js';
 
 export const REPORTS_API = '/api/logs/reports';
 const one = (id) => `${REPORTS_API}/${encodeURIComponent(id)}`;
+const PERSONAL_REPORTS_API = `${REPORTS_API}/personal`;
 
 export const generateReport = (body, fetcher = apiFetch) => fetcher(REPORTS_API, { method: 'POST', body });
 export const listReports = ({ officeId, periodType, status, page, pageSize } = {}, fetcher = apiFetch) =>
@@ -32,3 +33,11 @@ export async function downloadReportCsv(id, { fetchImpl = fetch, token } = {}) {
 /** S8-54: GET /api/operations/reports/people?scope=&office_id=&person_id=&from=&to= (the figures per office, person or every staff member). */
 export const getPeopleReport = ({ scope, officeId, personId, from, to }, fetcher = apiFetch) =>
   fetcher(`/api/operations/reports/people${toQuery({ scope, office_id: officeId, person_id: personId, from, to })}`);
+
+// Office Staff personal reports: a generated snapshot first saves as DRAFT, and Upload publishes that exact
+// snapshot. These requests never accept an office or person id; the server uses the signed-in user instead.
+export const createPersonalReport = ({ from, to }, fetcher = apiFetch) => fetcher(PERSONAL_REPORTS_API, { method: 'POST', body: { from, to } });
+export const listPersonalReports = ({ status, page, pageSize } = {}, fetcher = apiFetch) =>
+  fetcher(`${PERSONAL_REPORTS_API}${toQuery({ status, page, page_size: pageSize })}`);
+export const getPersonalReport = (id, fetcher = apiFetch) => fetcher(`${PERSONAL_REPORTS_API}/${encodeURIComponent(id)}`);
+export const uploadPersonalReport = (id, fetcher = apiFetch) => fetcher(`${PERSONAL_REPORTS_API}/${encodeURIComponent(id)}/upload`, { method: 'POST', body: { confirm: true } });

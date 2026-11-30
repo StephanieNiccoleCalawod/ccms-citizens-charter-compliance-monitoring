@@ -19,7 +19,7 @@ import { setViewedReport } from '../../lib/ui/report-view-store.js';
  * navigates to the dedicated report page (/reports/view, see ReportView.js and PeopleReportSheet.js) instead of
  * showing it here, so this form's own fields are all that stays - kept, with `persistKey`, across that round trip.
  */
-export default function PeopleReport({ user, offices, hideHeading = false, compact = false, persistKey = 'default', formId, onGenerated, onStateChange }) {
+export default function PeopleReport({ user, offices, hideHeading = false, compact = false, persistKey = 'default', formId, onGenerated, onStateChange, saveDraft }) {
   const router = useRouter();
   const scopes = scopesFor(user.role);
   const own = user.role === ROLES.OFFICE_STAFF;
@@ -65,6 +65,14 @@ export default function PeopleReport({ user, offices, hideHeading = false, compa
     if (query.error) { setState({ loading: false, error: query.error }); return; }
     setState({ loading: true, error: '' });
     try {
+      // A staff personal report is saved by Oversight first. The browser gives it only the date range; Oversight
+      // gets the figures from Operations with the user's token, so the saved draft cannot be forged or reassigned.
+      if (saveDraft) {
+        const saved = await saveDraft({ from: query.from, to: query.to });
+        setState({ loading: false, error: '' });
+        onGenerated?.(saved);
+        return;
+      }
       const report = await getPeopleReport(query);
       const personName = people.find((p) => p.person_id === personId)?.person_name ?? report?.items?.[0]?.person_name ?? '';
       setState({ loading: false, error: '' });
