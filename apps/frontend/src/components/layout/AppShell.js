@@ -34,6 +34,10 @@ import { MY_ACCOUNT_ICON, SETTINGS_ICON, SIGN_OUT_ICON } from './account-menu-ic
 // identical initial loading markup and zero hydration mismatch.
 let activeSessionUser = null;
 let activeSidebarCollapsed = null;
+// AppShell belongs to each page, so client-side navigation creates a new instance. Keep the
+// last server-confirmed staff access for that person while its replacement instance checks /me.
+// This is display state only; the services remain the authorization boundary.
+let activeStaffAccess = { accountId: null, access: {} };
 
 function getInitialState() {
   const verified = getVerifiedSessionUser();
@@ -49,6 +53,11 @@ function getInitialCollapsed() {
     return activeSidebarCollapsed;
   }
   return false;
+}
+
+function staffAccessFor(accountId) {
+  const id = String(accountId ?? '');
+  return id && activeStaffAccess.accountId === id ? activeStaffAccess.access : {};
 }
 
 // The permanent sidebar (collapsible to icons) is for screens from the md size up; below that it is a drawer.
@@ -77,7 +86,7 @@ export default function AppShell({ title, subtitle, eyebrow, breadcrumb, headerR
   const [menuOpen, setMenuOpen] = useState(false);
   const [collapsed, setCollapsedState] = useState(getInitialCollapsed);
   const [wide, setWide] = useState(readWide);
-  const [staffAccess, setStaffAccess] = useState({}); // CC056: which switch-gated pages an Office Staff member may open right now
+  const [staffAccess, setStaffAccess] = useState(() => staffAccessFor(state.user?.id)); // CC056: which switch-gated pages an Office Staff member may open right now
   const signOutControl = useSignOut();
   const signOutButtonRef = useRef(null);
 
@@ -156,13 +165,21 @@ export default function AppShell({ title, subtitle, eyebrow, breadcrumb, headerR
   }, []);
 
   // CC056: Office Staff see Reports / Complaints in the menu only while the Super Admin's switch for it is on.
+  // Use the account id rather than pathname: every route owns an AppShell instance, and a new shell
+  // starts from the last confirmed access instead of hiding an item while /me is in flight.
   const staffRole = state.status === 'ready' && state.user?.role === ROLES.OFFICE_STAFF;
+  const staffAccountId = staffRole ? String(state.user?.id ?? '') : '';
   useEffect(() => {
-    if (!staffRole) return undefined;
+    if (!staffAccountId) return undefined;
     let cancelled = false;
-    getMe().then((me) => !cancelled && setStaffAccess(staffAccessFrom(me))).catch(() => {});
+    getMe().then((me) => {
+      if (cancelled) return;
+      const access = staffAccessFrom(me);
+      activeStaffAccess = { accountId: staffAccountId, access };
+      setStaffAccess(access);
+    }).catch(() => {});
     return () => { cancelled = true; };
-  }, [staffRole, pathname]);
+  }, [staffAccountId]);
 
   // Keep the session alive quietly and notice a revoked one.
   useEffect(() => {

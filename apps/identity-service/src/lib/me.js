@@ -18,9 +18,14 @@ export async function getMe(db, user) {
   const dto = toAccountDto(account);
   const [login] = rowsOf(await db.query('SELECT last_login_at FROM account_last_login WHERE account_id = $1', [user.id]));
   const switches = await readSwitchValuesForOffice(db, dto.office_id);
-  // S8-52: the extra access the Super Admin granted, so the screens open what the server will now allow. Only Office Head and Office Staff can have any.
+  // S8-52: the extra access the Super Admin granted, so the screens open what the server will now allow. A
+  // grant is tied to the requester's office; an account moved since requesting it must not see a menu item for
+  // access that the downstream services will correctly refuse. Only Office Head and Office Staff can have any.
+  const office = String(dto.office_id ?? '').toLowerCase();
   const extraAccess = dto.role === ROLES.OFFICE_HEAD || dto.role === ROLES.OFFICE_STAFF
-    ? (await activeGrantsFor(db, user.id)).grants.map(({ permission_key: key, ends_on: endsOn }) => ({ permission_key: key, ends_on: endsOn }))
+    ? (await activeGrantsFor(db, user.id)).grants
+      .filter((grant) => office && String(grant.office_id ?? '').toLowerCase() === office)
+      .map(({ permission_key: key, ends_on: endsOn }) => ({ permission_key: key, ends_on: endsOn }))
     : [];
   return {
     account: {

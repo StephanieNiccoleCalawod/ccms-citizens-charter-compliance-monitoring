@@ -4,7 +4,7 @@ import { after, before, describe, it } from 'node:test';
 import { ROLES } from 'ccms-shared';
 import { GET as meRoute } from '../src/app/api/me/route.js';
 import { createRequest, decideRequest, listActiveGrants, listRequests } from '../src/lib/access-requests.js';
-import { OFFICE_A, req, seedAccount, setupTestEnv, tokenFor } from './helpers.js';
+import { OFFICE_A, OFFICE_B, req, seedAccount, setupTestEnv, tokenFor } from './helpers.js';
 
 let env;
 let ds;
@@ -35,6 +35,16 @@ describe('S8-52 /me extra_access', () => {
     assert.deepEqual((await me(staff)).extra_access, [{ permission_key: 'EXPORT_CSV', ends_on: endsOn }]);
     await ds.query(`UPDATE account_permission_grants SET status = 'REVOKED' WHERE account_id = $1`, [staff.accountId]);
     assert.deepEqual((await me(staff)).extra_access, []);
+  });
+
+  it('does not advertise a grant from an office the account no longer belongs to', async () => {
+    const staff = await seedAccount(ds, { role: ROLES.OFFICE_STAFF, officeId: OFFICE_A });
+    const admin = await seedAccount(ds, { role: ROLES.SUPER_ADMIN });
+    await createRequest(ds, actor(staff, ROLES.OFFICE_STAFF), { permission_key: 'REPORTS_PER_PERSON', reason: 'Prepare the office report' });
+    const endsOn = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
+    await decideRequest(ds, actor(admin, ROLES.SUPER_ADMIN), await requestIdOf(staff, 'REPORTS_PER_PERSON'), { decision: 'GRANT', ends_on: endsOn });
+    await ds.query('UPDATE accounts SET office_id = $2 WHERE account_id = $1', [staff.accountId, OFFICE_B]);
+    assert.deepEqual((await me(staff)).extra_access, [], 'a previous-office grant cannot create a frontend/backend mismatch');
   });
 
   it('the Active access list and the request list show the end date as YYYY-MM-DD, and flag a grant that ends within 7 days', async () => {

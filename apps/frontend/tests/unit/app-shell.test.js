@@ -74,4 +74,11 @@ describe('the shared app shell: header and sidebar (source checks, not a browser
     assert.ok(shell.includes("window.matchMedia('(max-width: 1023px)').matches"));
     assert.ok(shell.includes("window.sessionStorage.getItem('ccms_sidebar_collapsed')"));
   });
+  it('keeps confirmed staff navigation access during page-to-page shell remounts', () => {
+    assert.match(shell, /let activeStaffAccess = \{ accountId: null, access: \{\} \}/);
+    assert.match(shell, /useState\(\(\) => staffAccessFor\(state\.user\?\.id\)\)/);
+    assert.match(shell, /activeStaffAccess = \{ accountId: staffAccountId, access \}/);
+    assert.match(shell, /\}, \[staffAccountId\]\);/);
+    assert.doesNotMatch(shell, /\}, \[staffRole, pathname\]\);/);
+  });
 });
