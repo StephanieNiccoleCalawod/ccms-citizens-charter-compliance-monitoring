@@ -5,9 +5,10 @@ import http from 'node:http';
 import { after, before, describe, it } from 'node:test';
 import { createMemoryStore, createRateLimiter } from 'ccms-shared';
 import { createGateway } from '../../api-gateway/src/lib/gateway.js';
-import { POST as publicIssue } from '../src/app/api/queue/public/tickets/route.js';
+import { DELETE as publicCancel, POST as publicIssue } from '../src/app/api/queue/public/tickets/route.js';
 import { GET as board } from '../src/app/api/queue/route.js';
 import { POST as callNext } from '../src/app/api/queue/call-next/route.js';
+import { POST as staffCancel } from '../src/app/api/queue/tickets/[id]/cancel/route.js';
 import { POST as staffIssue } from '../src/app/api/queue/tickets/route.js';
 import { POST as skip } from '../src/app/api/queue/tickets/[id]/skip/route.js';
 import { POST as startTx } from '../src/app/api/transactions/route.js';
@@ -19,10 +20,12 @@ import { OFFICE_A, resetData, seedCoreServices, setupTestEnv, SERVICE_A, tokens 
 
 const ROUTES = [
   ['POST', /^\/api\/queue\/public\/tickets$/, publicIssue],
+  ['DELETE', /^\/api\/queue\/public\/tickets$/, publicCancel],
   ['GET', /^\/api\/queue$/, board],
   ['POST', /^\/api\/queue\/call-next$/, callNext],
   ['POST', /^\/api\/queue\/tickets$/, staffIssue],
   ['POST', /^\/api\/queue\/tickets\/([^/]+)\/skip$/, skip],
+  ['POST', /^\/api\/queue\/tickets\/([^/]+)\/cancel$/, staffCancel],
   ['POST', /^\/api\/transactions$/, startTx],
   ['GET', /^\/api\/transactions\/([^/]+)\/receipt$/, receiptGet],
   ['POST', /^\/api\/transactions\/([^/]+)\/receipt$/, receiptPost],
@@ -95,7 +98,7 @@ const send = (method, path, { token, body, headers = {} } = {}) => fetch(`${base
 
 describe('through the gateway', () => {
   it('anonymous ticket, staff call, Start with the ticket, then receipts by role', async () => {
-    const anonymous = await send('POST', '/queue/public/tickets', { body: { office_id: OFFICE_A, priority_group: 'SENIOR_CITIZEN' }, headers: { 'x-forwarded-for': '198.51.100.4' } });
+    const anonymous = await send('POST', '/queue/public/tickets', { body: { service_id: SERVICE_A, priority_group: 'SENIOR_CITIZEN' }, headers: { 'x-forwarded-for': '198.51.100.4' } });
     assert.equal(anonymous.status, 201, JSON.stringify(anonymous.body));
     assert.equal(anonymous.body.ticket_no, 'PUP-OSAS-001');
     assert.equal((await send('POST', '/queue/tickets', { body: {} })).status, 401, 'staff issuance needs a session at the gateway');
@@ -133,5 +136,16 @@ describe('through the gateway', () => {
     assert.equal((await send('DELETE', `/transactions/${id}/receipt`, { token: tokens.superAdmin })).status, 200);
     assert.equal((await send('GET', `/transactions/${id}/receipt/image`, { token: tokens.officeStaffA })).status, 404, 'gone after delete');
     assert.equal(storage.objects.size, 0);
+
+    // Public client cancel via gateway (no user token, device token header only) + staff cancel requires token
+    const tokHeaders = { 'x-forwarded-for': '198.51.100.55', 'x-queue-device-token': 'gw-cancel-token-12345' };
+    const gwTake = await send('POST', '/queue/public/tickets', { body: { service_id: SERVICE_A }, headers: tokHeaders });
+    assert.equal(gwTake.status, 201);
+    const gwCancel = await send('DELETE', '/queue/public/tickets', { body: { ticket_no: gwTake.body.ticket_no }, headers: tokHeaders });
+    assert.equal(gwCancel.status, 200);
+    assert.equal(gwCancel.body.cancelled_ticket.status, 'CANCELLED');
+
+    const staffUnauth = await send('POST', '/queue/tickets/abc/cancel', { body: { reason_code: 'DUPLICATE_TICKET' } });
+    assert.equal(staffUnauth.status, 401);
   });
 });

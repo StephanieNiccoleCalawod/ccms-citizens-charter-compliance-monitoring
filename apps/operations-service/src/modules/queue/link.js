@@ -1,4 +1,5 @@
 import { AppError, isUuid, toManilaDate } from 'ccms-shared';
+import { rowsOf } from '../transaction/db.js';
 import { QUEUE_STATUS } from './tickets.js';
 
 // =================================================================================================================
@@ -28,6 +29,7 @@ export const QUEUE_LINK_MESSAGES = Object.freeze({
   invalid: 'Choose a ticket from this office\'s queue.',
   expired: 'This ticket is from an earlier day. Start without a ticket or choose one of today\'s.',
   used: 'This ticket is already linked to another transaction.',
+  cancelled: 'This ticket was cancelled and can no longer be used to start a transaction.',
   beforeIssue: 'The start time is earlier than this ticket was issued. Start without a ticket or correct the start time.',
 });
 
@@ -58,6 +60,7 @@ export async function lockTicketForStart(manager, { ticketId, officeId, startedA
   );
   if (!ticket || String(ticket.office_id) !== String(officeId).toLowerCase()) throw fieldError(400, 'QUEUE_TICKET_INVALID', QUEUE_LINK_MESSAGES.invalid);
   if (ticket.status === QUEUE_STATUS.SERVED) throw fieldError(409, 'QUEUE_TICKET_USED', QUEUE_LINK_MESSAGES.used);
+  if (ticket.status === QUEUE_STATUS.CANCELLED) throw fieldError(409, 'QUEUE_TICKET_CANCELLED', QUEUE_LINK_MESSAGES.cancelled);
   if (ticket.queue_date !== toManilaDate(requestTime)) throw fieldError(409, 'QUEUE_TICKET_EXPIRED', QUEUE_LINK_MESSAGES.expired);
   const waitMinutes = queueWaitMinutes(ticket.issued_at, startedAt);
   if (waitMinutes === null) throw fieldError(400, 'QUEUE_TICKET_AFTER_START', QUEUE_LINK_MESSAGES.beforeIssue);
@@ -66,9 +69,15 @@ export async function lockTicketForStart(manager, { ticketId, officeId, startedA
 
 /** Marks the locked ticket SERVED by the new transaction (after the transaction row exists). */
 export async function markTicketServed(manager, { ticketId, transactionId, servedAt }) {
-  await manager.query(
-    `UPDATE queue_tickets SET status = 'SERVED', served_at = $3, transaction_id = $2, version = version + 1
-      WHERE ticket_id = $1 AND status IN ('WAITING', 'CALLED')`,
-    [ticketId, transactionId, servedAt],
+  const updated = rowsOf(
+    await manager.query(
+      `UPDATE queue_tickets SET status = 'SERVED', served_at = $3, transaction_id = $2, version = version + 1
+        WHERE ticket_id = $1 AND status IN ('WAITING', 'CALLED')
+        RETURNING ticket_id`,
+      [ticketId, transactionId, servedAt],
+    ),
   );
+  if (!updated.length) {
+    throw fieldError(409, 'QUEUE_TICKET_CANCELLED', QUEUE_LINK_MESSAGES.cancelled);
+  }
 }

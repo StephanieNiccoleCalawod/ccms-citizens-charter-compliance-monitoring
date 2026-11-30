@@ -251,7 +251,7 @@ describe('the request that is sent (MOCKED fetcher; the body matches Operations 
     assert.match(page, /\{result\.tracking_no\}/);
     assert.match(page, /statusLabel\(result\.status\)/);
     assert.equal(statusLabel('IN_PROGRESS'), 'In progress');
-    assert.equal(statusLabel('ON_HOLD'), 'Pending');
+    assert.equal(statusLabel('ON_HOLD'), 'On hold');
   });
 });
 
@@ -353,7 +353,7 @@ describe('Add Transaction opens in a modal on the Transactions page (source chec
     assert.ok(!list.includes('href="/transactions/new"'));
   });
   it('the modal has the width of the other CCMS form modals (max-w-2xl), an X, is full screen on mobile and shows the one shared form', () => {
-    assert.ok(list.includes('title="Add Transaction"'));
+    assert.ok(list.includes('title="Start transaction"'));
     for (const flag of ['widthClass="max-w-2xl"', 'showClose', 'fullScreenOnMobile', 'onCancel={addGuard.requestClose}']) assert.ok(list.includes(flag), flag);
     assert.ok(read('src/app/services/page.js').includes('widthClass="max-w-2xl"'), 'same width as Add Service');
     assert.ok(list.includes('<StartTransactionForm key="add" user={user} embedded'));
@@ -474,8 +474,9 @@ describe('the Client fields layout (source checks, not a browser)', () => {
     const at = (id) => section.indexOf(`htmlFor="${id}"`);
     assert.ok(at('start-client-type') < at('start-email') && at('start-email') < at('start-reference'));
   });
-  it('keeps the exact reference hint text, the required mark on type, and the shared select arrow', () => {
-    assert.ok(section.includes('Client reference (optional): student number or ID'));
+  it('keeps the reference label and hint, the required mark on type, and the shared select arrow', () => {
+    assert.ok(section.includes('Client reference (optional)'));
+    assert.ok(section.includes('Student number or ID'));
     assert.ok(section.includes('Client type<RequiredMark />'));
     assert.ok(section.includes('className="input select-chevron"'));
   });
@@ -513,5 +514,9 @@ describe('Late entry wording (source checks, not a browser)', () => {
   });
   it('the checkbox is the same one: same id, same toggle', () => {
     assert.ok(form.includes('id="start-past"') && form.includes('checked={past.enabled}') && form.includes('onChange={(e) => togglePast(e.target.checked)}'));
+  });
+  it('places Late entry below Client and uses Close in the modal footer', () => {
+    assert.ok(form.indexOf('id="client-heading"') < form.indexOf('id="past-heading"'), 'Late entry sits below Client');
+    assert.match(form, /className="btn-secondary order-2" onClick=\{onCancel\}[^>]*>\s*Close\s*<\/button>/);
   });
 });

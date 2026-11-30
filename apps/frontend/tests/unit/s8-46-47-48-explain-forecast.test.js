@@ -20,17 +20,18 @@ const calc = (overrides = {}) => ({
 });
 
 describe('S8-46 calculation panel wording', () => {
-  it('has the three parts with the real count, written-out dates and the last run in Manila time', () => {
+  it('has plain explanation + worked example + numeric screen dates and last run in Philippine time', () => {
     const view = calculationView(calc());
     assert.equal(view.shows, 'The percentage of judged requests finished on time.');
     assert.equal(view.steps.length, 2);
     assert.deepEqual(view.data.slice(0, 2), [
       { label: 'Records used', value: '120' },
-      { label: 'Dates', value: 'November 1–30, 2026' },
+      { label: 'Dates', value: '11/01/2026 – 11/30/2026' },
     ]);
     assert.equal(view.data.find((r) => r.label === 'Records come from').value, 'Completed and open transactions kept for analytics');
     assert.equal(view.lastRun, '11/24/2026 2:00 PM');
     assert.deepEqual(view.parameters, [{ label: 'Minimum cell completed', value: '5' }]);
+    assert.ok(view.plainShows && view.plainHow && view.example);
   });
 
   it('never invents a count or a date range', () => {
@@ -102,12 +103,12 @@ const run = (extra = {}) => ({
 });
 
 describe('S8-48 expected requests next week', () => {
-  it('writes the headline with the total, the likely range and the written-out dates', () => {
+  it('writes the headline with the total, the likely range and MM/DD/YYYY dates', () => {
     const h = forecastHeadline(run());
     assert.equal(h.total, 64);
     assert.equal(h.low, 50);
     assert.equal(h.high, 78);
-    assert.equal(h.text, 'Expected requests next week: about 64 (likely between 50 and 78), November 24 – December 1, 2026.');
+    assert.equal(h.text, 'About 64 requests in total over the next 5 working days (likely 50 to 78), 11/24/2026 – 12/01/2026.');
   });
 
   it('has no headline without a forecast', () => {
@@ -120,14 +121,14 @@ describe('S8-48 expected requests next week', () => {
     assert.deepEqual(cards.map((c) => [c.weekday, c.closed]), [
       ['Tuesday', false], ['Wednesday', false], ['Thursday', true], ['Friday', false], ['Monday', false], ['Tuesday', false],
     ]);
-    assert.equal(cards[0].dateText, 'November 24, 2026');
+    assert.equal(cards[0].dateText, '11/24/2026');
     assert.equal(cards[0].expected, 12);
     assert.equal(cards[2].expected, null);
   });
 
-  it('states the average error in plain words', () => {
-    assert.equal(accuracyLine(run()), 'Over the last 5 working days this method was off by about 3 requests per day on average.');
-    assert.equal(accuracyLine(run({ model: { mae: 1 } })), 'Over the last 5 working days this method was off by about 1 request per day on average.');
+  it('suppresses technical MAE accuracy wording in plain-language forecast view (D8-09)', () => {
+    assert.equal(accuracyLine(run()), null);
+    assert.equal(accuracyLine(run({ model: { mae: 1 } })), null);
     assert.equal(accuracyLine(run({ model: { mae: null } })), null);
   });
 
@@ -152,14 +153,14 @@ describe('S8-48 expected requests next week', () => {
   });
 });
 
-describe('S8-47 the table lists every record behind the chart', () => {
-  it('lists every recorded day the model used, then the expected days', () => {
+describe('S8-47 the table lists expected days first, then recorded days', () => {
+  it('lists expected days (Estimate) first, then recent recorded days newest-first', () => {
     const rows = forecastTableRows(run());
-    assert.equal(rows.length, 2 + 5);
-    assert.deepEqual(rows.slice(0, 2).map((r) => r.kind), ['Recorded', 'Recorded']);
-    assert.deepEqual(rows.slice(2).map((r) => r.kind), ['Expected', 'Expected', 'Expected', 'Expected', 'Expected']);
-    assert.equal(rows[0].dateText, 'Nov 20, 2026');
-    assert.equal(rows[2].range, '10–15');
+    assert.equal(rows.length, 5 + 2);
+    assert.deepEqual(rows.slice(0, 5).map((r) => r.kind), ['Estimate', 'Estimate', 'Estimate', 'Estimate', 'Estimate']);
+    assert.deepEqual(rows.slice(5).map((r) => r.kind), ['Recorded', 'Recorded']);
+    assert.equal(rows[0].dateText, '11/24/2026');
+    assert.equal(rows[0].range, '10–15');
   });
 
   it('downloads the same rows as the table: MM/DD/YYYY, plain headings, BOM, one header row', () => {
@@ -168,8 +169,8 @@ describe('S8-47 the table lists every record behind the chart', () => {
     assert.equal(csv.charCodeAt(0), 0xfeff);
     assert.equal(lines[0], '﻿Date,Actual requests,Expected requests,Likely range,Type');
     assert.equal(lines.length, 1 + forecastTableRows(run()).length);
-    assert.equal(lines[1], '11/20/2026,11,,,Recorded');
-    assert.equal(lines[3], '11/24/2026,,12,10–15,Expected');
+    assert.equal(lines[1], '11/24/2026,,12,10–15,Estimate');
+    assert.ok(lines.some((l) => l === '11/20/2026,11,,,Recorded'));
   });
 
   it('names the file for the office and the day', () => {

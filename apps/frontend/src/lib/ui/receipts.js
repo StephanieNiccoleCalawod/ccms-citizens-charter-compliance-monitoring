@@ -12,15 +12,15 @@ export const canSeeReceipts = (role) => [ROLES.SUPER_ADMIN, ROLES.OFFICE_HEAD, R
 export function receiptFormErrors(values, today) {
   const errors = {};
   const file = values.file;
-  if (!file) errors.file = 'Choose a photo of the receipt.';
+  if (!file) errors.file = 'Choose a photo of the proof of payment.';
   else if (!/\.(jpe?g|png)$/i.test(file.name ?? '')) errors.file = 'Use a JPG or PNG photo.';
   else if (file.size === 0) errors.file = 'The file is empty.';
   else if (file.size > RECEIPT_MAX_BYTES) errors.file = 'The photo must be 2 MB or smaller.';
   if (!/^[A-Za-z0-9][A-Za-z0-9-]{0,29}$/.test(values.or_number.trim())) errors.or_number = 'Enter the OR number: 1 to 30 letters, digits or dashes.';
   const amount = values.amount.trim();
   if (!/^\d{1,10}(\.\d{1,2})?$/.test(amount) || /^0*(\.0{0,2})?$/.test(amount)) errors.amount = 'Enter the amount paid, more than 0, with at most 2 decimals.';
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(values.receipt_date)) errors.receipt_date = 'Enter the date on the receipt.';
-  else if (today && values.receipt_date > today) errors.receipt_date = 'The receipt date cannot be in the future.';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(values.receipt_date)) errors.receipt_date = 'Enter the date on the official receipt.';
+  else if (today && values.receipt_date > today) errors.receipt_date = 'The official receipt date cannot be in the future.';
   return errors;
 }
 

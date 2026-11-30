@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import PublicHeader from '../layout/PublicHeader.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
+import StatusBadge from '../ui/StatusBadge.js';
 import { getComplaintStatus } from '../../lib/api/complaints.js';
 import { normalizeReference, referenceError, statusLabel } from '../../lib/ui/complaints.js';
 
@@ -39,7 +40,7 @@ export default function ComplaintStatus({ initialRef = '' }) {
           <Link
             href="/complaint"
             data-testid="complaint-status-back-link"
-            className="inline-flex items-center gap-2 rounded text-sm font-semibold text-[#800000] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000] focus-visible:ring-offset-2"
+            className="inline-flex items-center gap-2 rounded text-sm font-semibold text-pup-maroon hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon focus-visible:ring-offset-2"
           >
             <span aria-hidden="true">&larr;</span> Back
           </Link>
@@ -53,7 +54,10 @@ export default function ComplaintStatus({ initialRef = '' }) {
           </div>
           <button type="submit" className="btn-primary" disabled={state.kind === 'loading'} aria-busy={state.kind === 'loading' || undefined}>{state.kind === 'loading' ? 'Checking…' : 'Check status'}</button>
           {state.kind === 'found' ? (
-            <p className="text-sm" role="status" data-testid="complaint-status-result">Complaint <strong>{state.reference}</strong>: <strong>{statusLabel(state.status)}</strong></p>
+            <p className="flex flex-wrap items-center gap-2 text-sm" role="status" data-testid="complaint-status-result">
+              <span>Complaint <strong>{state.reference}</strong>:</span>
+              <StatusBadge variant={state.status}>{statusLabel(state.status)}</StatusBadge>
+            </p>
           ) : null}
           {state.kind === 'missing' ? <p className="text-sm text-red-700" role="status" data-testid="complaint-status-missing">We could not find a complaint with that reference number. Check the number and try again.</p> : null}
           {state.kind === 'error' ? <ErrorBanner message={state.message} /> : null}

@@ -1,6 +1,6 @@
 // Shared test setup (not a test file): a database with the roles and grants, tokens and request helpers.
 import { randomUUID } from 'node:crypto';
-import { ROLES, setDataSource, setDefaultVerifier } from 'ccms-shared';
+import { ROLES, setDataSource, setDefaultVerifier, setGrantGate } from 'ccms-shared';
 import { createTestDatabase, createTestKeys } from 'ccms-shared/testing';
 import { afterSync } from '../src/lib/after-sync.js';
 import { entities } from '../src/lib/entities/index.js';
@@ -29,8 +29,18 @@ export const fakeGate = {
   reset() {},
 };
 
+// S8-52: a stand-in for the Identity grant gate. Tests add { accountId, officeId, key } to grant one person an active
+// permission; hasGrant only answers true for that person in that office (a grant never crosses offices).
+export const grantState = [];
+export const fakeGrantGate = {
+  has: async (user, key) => grantState.some((g) => String(g.accountId).toLowerCase() === String(user?.id).toLowerCase()
+    && String(g.officeId ?? '').toLowerCase() === String(user?.officeId ?? '').toLowerCase() && g.key === key),
+  reset() {},
+};
+
 export async function setupTestEnv() {
   setSwitchGate(fakeGate);
+  setGrantGate(fakeGrantGate);
   process.env.SERVICE_KEY = SERVICE_KEY;
   process.env.LOGS_WRITER_PASSWORD = TEST_ROLE_PASSWORD;
   process.env.OVERSIGHT_APP_PASSWORD = TEST_ROLE_PASSWORD;
@@ -51,6 +61,7 @@ export async function setupTestEnv() {
     tokens,
     async teardown() {
       setSwitchGate(null);
+      setGrantGate(null);
       setDataSource(null);
       await testDb.drop();
     },

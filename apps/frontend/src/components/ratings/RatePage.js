@@ -48,11 +48,11 @@ export default function RatePage() {
           <form className="card space-y-5 p-6" onSubmit={submit} noValidate>
             <div>
               <h1 className="text-xl font-bold text-maroon-950">Rate the service you received</h1>
-              <p className="mt-1 text-sm text-slate-600">Enter the code on your receipt and choose a number of stars. We do not ask for your name or a comment.</p>
+              <p className="mt-1 text-sm text-slate-600">Enter the one-time rating code from your slip or completion email and choose a number of stars. We do not ask for your name or a comment.</p>
             </div>
             {problem ? <p className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800" role="alert" data-testid="rate-problem">{problem}</p> : null}
             <div>
-              <label htmlFor="rate-code" className="label">Code from your receipt</label>
+              <label htmlFor="rate-code" className="label">Rating code</label>
               <input id="rate-code" className="input font-mono tracking-widest" inputMode="text" autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="XXXX-XXXX-XXXX"
                 value={showCode(code)} onChange={(e) => setCode(e.target.value)} aria-invalid={Boolean(errors.code)} aria-describedby={errors.code ? 'rate-code-error' : undefined} />
               {errors.code ? <p id="rate-code-error" className="mt-1 text-xs text-red-700">{errors.code}</p> : null}

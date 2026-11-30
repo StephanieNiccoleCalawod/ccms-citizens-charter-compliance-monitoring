@@ -341,7 +341,7 @@ function AccountsManager() {
               ) : (
                 pageSlice(list.items, page, pageSize).rows.map((account) => (
                   <tr key={account.account_id} className={`tr-row ${account.is_active ? '' : 'bg-table-hover'}`}>
-                    <td className="td">
+                    <td className="td min-w-48">
                       <p className="td-primary">{account.full_name}</p>
                       <p className="text-xs text-slate-500">{account.employee_no}</p>
                     </td>

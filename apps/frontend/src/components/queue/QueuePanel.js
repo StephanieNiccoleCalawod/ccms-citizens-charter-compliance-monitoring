@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ROLES } from 'ccms-shared/roles';
 import LockedNotice from '../access/LockedNotice.js';
@@ -11,10 +11,13 @@ import Button from '../ui/Button.js';
 import EmptyState from '../ui/EmptyState.js';
 import LoadingState from '../ui/LoadingState.js';
 import StatusBadge from '../ui/StatusBadge.js';
+import QueueWorkflowStage from './QueueWorkflowStage.js';
+import TicketRequestedServices from './TicketRequestedServices.js';
 import { listPublicOffices } from '../../lib/api/complaints.js';
 import { listCounters } from '../../lib/api/operations.js';
 import {
   callNextTicket,
+  cancelStaffQueueTicket,
   getQueueBoard,
   issueStaffTicket,
   skipQueueTicket,
@@ -23,11 +26,11 @@ import { formatDate, formatDateTime } from '../../lib/ui/date-format.js';
 import { notify } from '../../lib/ui/notify.js';
 import {
   PRIORITY_OPTIONS,
-  buildSampleQueueBoard,
+  STAFF_CANCEL_OPTIONS,
+  buildStartTransactionHref,
   deriveOfficeCounterMeta,
   laneLabel,
-  shortOfficeName,
-  skipCountdown,
+  validateStaffQueueCancel,
 } from '../../lib/ui/queue.js';
 
 const REFRESH_MS = 15_000;
@@ -37,8 +40,9 @@ const PRIORITY_GROUPS_ONLY = PRIORITY_OPTIONS.filter((o) => Boolean(o.value));
  * CC039 Queue Management module:
  * - State A (Landing Page): Active Service Counter Office selector, ticket prefix / counter window / routing policy metadata,
  *   Quick jump office shortcuts, and Counter Console Ready 4-column office availability grid.
- * - State B (Active Office Queue Console): Waiting / Called / Served summary KPI cards, Queue Operations & Ticket Issuance bar,
- *   side-by-side Called / Now Serving and Waiting, in call order panels, and collapsible Recently Served & Skipped No-Show Log.
+ * - State B (Active Office Queue Console): Waiting / Called / Served summary KPI cards and a responsive 2-column workflow grid
+ *   (Left column: Stage 1 Issue Ticket + Stage 2 Waiting, in call order; Right column: Stage 3 Call Next + Stage 4 Called / Now Serving;
+ *   Full-width bottom section: Stage 5 Recently Served & Skipped No-Show Log).
  */
 const QUEUE_DENIED = 'You do not have access to this office queue.';
 
@@ -46,12 +50,14 @@ export default function QueuePanel({ user }) {
   const isSuperAdmin = user.role === ROLES.SUPER_ADMIN;
   const [officeId, setOfficeId] = useState(isSuperAdmin ? '' : user.officeId ?? '');
   const [offices, setOffices] = useState([]);
+  const [officesLoading, setOfficesLoading] = useState(true);
   const [counters, setCounters] = useState([]);
   const [selectedWindow, setSelectedWindow] = useState('');
 
   // Live board state from GET /api/operations/queue?office_id=
-  const [board, setBoard] = useState({ officeId: null, data: null, message: null, offset: 0 });
+  const [board, setBoard] = useState({ officeId: null, data: null, message: null });
   const [busy, setBusy] = useState(null); // 'call' | 'issue' | ticket_id
+  const busyRef = useRef(null); // mirrors `busy`, set synchronously so a double click/Enter cannot send two requests before a render
 
   // Ticket issuance controls
   const [lineType, setLineType] = useState('REGULAR'); // 'REGULAR' | 'PRIORITY'
@@ -62,13 +68,15 @@ export default function QueuePanel({ user }) {
   // Confirmation dialogs & collapsible log
   const [confirmSkipTarget, setConfirmSkipTarget] = useState(null);
   const [confirmReinstateTarget, setConfirmReinstateTarget] = useState(null);
+  const [confirmCancelTarget, setConfirmCancelTarget] = useState(null);
+  const [cancelReasonCode, setCancelReasonCode] = useState('');
+  const [cancelExplanation, setCancelExplanation] = useState('');
+  const [cancelTouched, setCancelTouched] = useState(false);
+  const [cancelServerError, setCancelServerError] = useState(null);
+  const [historyTab, setHistoryTab] = useState('ACTIVITY'); // 'ACTIVITY' | 'CANCELLED'
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyByOffice, setHistoryByOffice] = useState({}); // { [officeId]: Array }
   const [emptyNote, setEmptyNote] = useState(false);
-  const [now, setNow] = useState(() => Date.now());
-
-  // Isolated client-side sample queue preview (never mutates backend records)
-  const [demoByOffice, setDemoByOffice] = useState({}); // { [officeId]: { board, history } }
 
   useEffect(() => {
     let active = true;
@@ -78,6 +86,9 @@ export default function QueuePanel({ user }) {
       })
       .catch(() => {
         if (active) setOffices([]);
+      })
+      .finally(() => {
+        if (active) setOfficesLoading(false);
       });
 
     listCounters(isSuperAdmin ? undefined : user.officeId)
@@ -134,9 +145,7 @@ export default function QueuePanel({ user }) {
         officeId,
         data,
         message: null,
-        offset: Date.parse(data.now) - Date.now(),
       });
-      setNow(Date.now());
     } catch (err) {
       const message = err?.status === 403
         ? QUEUE_DENIED
@@ -144,7 +153,7 @@ export default function QueuePanel({ user }) {
       setBoard((b) => (
         b.officeId === officeId
           ? { ...b, message }
-          : { officeId, data: null, message, offset: 0 }
+          : { officeId, data: null, message }
       ));
     }
   }, [officeId]);
@@ -182,50 +191,9 @@ export default function QueuePanel({ user }) {
     });
   }
 
-  const demoEntry = officeId ? demoByOffice[officeId] ?? null : null;
-  const isDemoActive = Boolean(demoEntry);
-
-  function handleLoadSampleQueue() {
-    const targetOffice = officeId
-      ? activeOffice
-      : offices[0] ?? {
-          office_id: 'demo-office-acad',
-          office_code: 'PUP-ACAD',
-          office_name: 'Campus Academic Office',
-          is_active: true,
-        };
-    const targetId = targetOffice.office_id;
-    if (!officeId && targetId) {
-      setOfficeId(targetId);
-    }
-    const sample = buildSampleQueueBoard(targetOffice, Date.now());
-    const notesPatch = {};
-    for (const t of [...sample.board.called, ...sample.board.waiting]) {
-      if (t.note) notesPatch[t.ticket_no] = t.note;
-    }
-    setTicketNotes((prev) => ({ ...prev, ...notesPatch }));
-    setDemoByOffice((prev) => ({ ...prev, [targetId]: sample }));
-    notify.success(`Loaded sample queue for ${targetOffice.office_name}.`);
-  }
-
-  function handleResetEmptyState() {
-    if (officeId && demoByOffice[officeId]) {
-      setDemoByOffice((prev) => {
-        const next = { ...prev };
-        delete next[officeId];
-        return next;
-      });
-      notify.success('Exited sample preview and restored live queue state.');
-      load();
-      return;
-    }
-    setDemoByOffice({});
-    setEmptyNote(false);
-    if (officeId) load();
-  }
-
   async function run(kind, action, success) {
-    if (busy) return;
+    if (busyRef.current) return;
+    busyRef.current = kind;
     setBusy(kind);
     setEmptyNote(false);
     try {
@@ -238,6 +206,7 @@ export default function QueuePanel({ user }) {
           : err?.message || 'That did not work. Please try again.',
       );
     } finally {
+      busyRef.current = null;
       setBusy(null);
       load();
     }
@@ -245,56 +214,6 @@ export default function QueuePanel({ user }) {
 
   function callNext() {
     if (!officeId) return;
-    if (isDemoActive) {
-      const currentDemo = demoByOffice[officeId];
-      const waitingList = [...(currentDemo?.board?.waiting ?? [])];
-      const calledList = [...(currentDemo?.board?.called ?? [])];
-      const prevServed = Number(currentDemo?.board?.counts?.served ?? 0);
-      if (waitingList.length === 0) {
-        setEmptyNote(true);
-        return;
-      }
-      const nextTicket = {
-        ...waitingList.shift(),
-        status: 'CALLED',
-        called_at: new Date().toISOString(),
-        skippable_at: new Date(Date.now() - 1000).toISOString(),
-        can_skip: true,
-        call_count: 1,
-      };
-      const completedFromCall = calledList.map((c) => ({
-        id: `demo-served-${c.ticket_id}-${Date.now()}`,
-        ticket_id: c.ticket_id,
-        ticket_no: c.ticket_no,
-        lane: c.lane,
-        action: 'SERVED',
-        timestamp: new Date().toISOString(),
-        note: ticketNotes[c.ticket_no] || c.note || 'Completed at counter',
-      }));
-      const nextCalled = [nextTicket];
-      const nextServed = prevServed + calledList.length;
-      setDemoByOffice((prev) => ({
-        ...prev,
-        [officeId]: {
-          board: {
-            ...currentDemo.board,
-            called: nextCalled,
-            waiting: waitingList,
-            counts: {
-              waiting: waitingList.length,
-              waiting_priority: waitingList.filter((t) => t.lane === 'PRIORITY').length,
-              called: nextCalled.length,
-              served: nextServed,
-            },
-            queue_empty: waitingList.length === 0,
-          },
-          history: [...completedFromCall, ...(currentDemo.history ?? [])],
-        },
-      }));
-      notify.success(`Now calling ${nextTicket.ticket_no}`);
-      return;
-    }
-
     run(
       'call',
       () => callNextTicket(officeId),
@@ -312,54 +231,6 @@ export default function QueuePanel({ user }) {
     if (!officeId) return;
     const trimmedNote = visitorNote.trim();
     const effectivePriority = lineType === 'PRIORITY' ? (priorityGroup || 'SENIOR_CITIZEN') : '';
-
-    if (isDemoActive) {
-      const currentDemo = demoByOffice[officeId];
-      const lane = effectivePriority ? 'PRIORITY' : 'REGULAR';
-      const seq = (currentDemo.board.waiting.length + currentDemo.board.called.length + currentDemo.board.counts.served + 2);
-      const ticketNo = `${activeMeta.shortCode}-${String(seq).padStart(3, '0')}`;
-      const newTicket = {
-        ticket_id: `demo-issued-${Date.now()}`,
-        ticket_no: ticketNo,
-        office_id: officeId,
-        lane,
-        status: 'WAITING',
-        queue_date: currentDemo.board.queue_date,
-        issued_at: new Date().toISOString(),
-        called_at: null,
-        skippable_at: null,
-        can_skip: false,
-        call_count: 0,
-        skip_count: 0,
-        version: 1,
-        note: trimmedNote || null,
-      };
-      if (trimmedNote) {
-        setTicketNotes((prev) => ({ ...prev, [ticketNo]: trimmedNote }));
-      }
-      setVisitorNote('');
-      const mergedWaiting = [...currentDemo.board.waiting, newTicket].sort((a, b) => (
-        a.lane === b.lane ? 0 : a.lane === 'PRIORITY' ? -1 : 1
-      ));
-      setDemoByOffice((prev) => ({
-        ...prev,
-        [officeId]: {
-          ...currentDemo,
-          board: {
-            ...currentDemo.board,
-            waiting: mergedWaiting,
-            counts: {
-              ...currentDemo.board.counts,
-              waiting: mergedWaiting.length,
-              waiting_priority: mergedWaiting.filter((t) => t.lane === 'PRIORITY').length,
-            },
-            queue_empty: false,
-          },
-        },
-      }));
-      notify.success(`Ticket ${ticketNo} issued (${laneLabel(lane).toLowerCase()} line)`);
-      return;
-    }
 
     run(
       'issue',
@@ -380,51 +251,6 @@ export default function QueuePanel({ user }) {
   function skipConfirmed(ticket) {
     if (!ticket || !officeId) return;
     setConfirmSkipTarget(null);
-
-    if (isDemoActive) {
-      const currentDemo = demoByOffice[officeId];
-      const nextCalled = currentDemo.board.called.filter((c) => c.ticket_id !== ticket.ticket_id);
-      const skippedTicket = {
-        ...ticket,
-        status: 'WAITING',
-        called_at: null,
-        skippable_at: null,
-        can_skip: false,
-        skip_count: Number(ticket.skip_count ?? 0) + 1,
-      };
-      const nextWaiting = [...currentDemo.board.waiting, skippedTicket].sort((a, b) => (
-        a.lane === b.lane ? 0 : a.lane === 'PRIORITY' ? -1 : 1
-      ));
-      const logEntry = {
-        id: `demo-skip-${ticket.ticket_id}-${Date.now()}`,
-        ticket_id: ticket.ticket_id,
-        ticket_no: ticket.ticket_no,
-        lane: ticket.lane,
-        action: 'SKIPPED',
-        timestamp: new Date().toISOString(),
-        note: ticketNotes[ticket.ticket_no] || ticket.note || 'Skipped (no-show)',
-      };
-      setDemoByOffice((prev) => ({
-        ...prev,
-        [officeId]: {
-          board: {
-            ...currentDemo.board,
-            called: nextCalled,
-            waiting: nextWaiting,
-            counts: {
-              ...currentDemo.board.counts,
-              called: nextCalled.length,
-              waiting: nextWaiting.length,
-              waiting_priority: nextWaiting.filter((t) => t.lane === 'PRIORITY').length,
-            },
-            queue_empty: nextWaiting.length === 0,
-          },
-          history: [logEntry, ...(currentDemo.history ?? [])],
-        },
-      }));
-      notify.success(`${ticket.ticket_no} moved to the end of the ${laneLabel(ticket.lane).toLowerCase()} line`);
-      return;
-    }
 
     run(
       ticket.ticket_id,
@@ -448,54 +274,6 @@ export default function QueuePanel({ user }) {
     if (!entry || !officeId) return;
     setConfirmReinstateTarget(null);
 
-    if (isDemoActive) {
-      const currentDemo = demoByOffice[officeId];
-      const alreadyWaiting = currentDemo.board.waiting.some((t) => t.ticket_no === entry.ticket_no);
-      const nextHistory = (currentDemo.history ?? []).map((h) => (
-        h.id === entry.id ? { ...h, action: 'REINSTATED' } : h
-      ));
-      let nextWaiting = [...currentDemo.board.waiting];
-      if (!alreadyWaiting) {
-        nextWaiting.push({
-          ticket_id: entry.ticket_id || `demo-reinstated-${Date.now()}`,
-          ticket_no: entry.ticket_no,
-          office_id: officeId,
-          lane: entry.lane || 'REGULAR',
-          status: 'WAITING',
-          queue_date: currentDemo.board.queue_date,
-          issued_at: new Date().toISOString(),
-          called_at: null,
-          skippable_at: null,
-          can_skip: false,
-          call_count: 1,
-          skip_count: 1,
-          version: 2,
-          note: entry.note,
-        });
-        nextWaiting = nextWaiting.sort((a, b) => (
-          a.lane === b.lane ? 0 : a.lane === 'PRIORITY' ? -1 : 1
-        ));
-      }
-      setDemoByOffice((prev) => ({
-        ...prev,
-        [officeId]: {
-          board: {
-            ...currentDemo.board,
-            waiting: nextWaiting,
-            counts: {
-              ...currentDemo.board.counts,
-              waiting: nextWaiting.length,
-              waiting_priority: nextWaiting.filter((t) => t.lane === 'PRIORITY').length,
-            },
-            queue_empty: nextWaiting.length === 0,
-          },
-          history: nextHistory,
-        },
-      }));
-      notify.success(`${entry.ticket_no} reinstated in the waiting queue.`);
-      return;
-    }
-
     setHistoryByOffice((prev) => ({
       ...prev,
       [officeId]: (prev[officeId] ?? []).map((h) => (
@@ -506,22 +284,80 @@ export default function QueuePanel({ user }) {
     load();
   }
 
-  const current = isDemoActive || board.officeId === officeId;
-  const data = isDemoActive ? demoEntry.board : (board.officeId === officeId ? board.data : null);
-  const serverNow = now + (isDemoActive ? 0 : board.offset);
+  function openStaffCancelModal(ticket) {
+    setConfirmCancelTarget(ticket);
+    setCancelReasonCode('');
+    setCancelExplanation('');
+    setCancelTouched(false);
+    setCancelServerError(null);
+  }
 
-  // The once-a-second redraw is only needed while a called ticket is counting down to "Skip available".
-  const countdownPending = Boolean(data?.called?.some((t) => t?.skippable_at && Date.parse(t.skippable_at) > serverNow));
-  useEffect(() => {
-    if (!countdownPending) return undefined;
-    const tick = setInterval(() => { if (document.visibilityState !== 'hidden') setNow(Date.now()); }, 1000);
-    return () => clearInterval(tick);
-  }, [countdownPending]);
+  function closeStaffCancelModal() {
+    if (busy === confirmCancelTarget?.ticket_id) return;
+    setConfirmCancelTarget(null);
+    setCancelReasonCode('');
+    setCancelExplanation('');
+    setCancelTouched(false);
+    setCancelServerError(null);
+  }
+
+  const cancelCheck = validateStaffQueueCancel({ reasonCode: cancelReasonCode, explanation: cancelExplanation });
+  const cancelReasonError = cancelServerError ?? (cancelTouched ? cancelCheck.error : null);
+
+  async function submitStaffCancel() {
+    if (!confirmCancelTarget || !officeId || busyRef.current) return;
+    setCancelTouched(true);
+    setCancelServerError(null);
+    if (!cancelCheck.valid) return;
+
+    const target = confirmCancelTarget;
+    busyRef.current = target.ticket_id;
+    setBusy(target.ticket_id);
+    try {
+      const response = await cancelStaffQueueTicket(target.ticket_id, {
+        reason_code: cancelCheck.reasonCode,
+        ...(cancelCheck.reasonCode === 'OTHER' ? { explanation: cancelCheck.explanation } : {}),
+        version: target.version,
+      });
+      setConfirmCancelTarget(null);
+      setCancelReasonCode('');
+      setCancelExplanation('');
+      setCancelTouched(false);
+      setCancelServerError(null);
+      notify.success(`Ticket ${response?.ticket?.ticket_no ?? target.ticket_no} cancelled and removed from the waiting queue.`);
+      load();
+    } catch (err) {
+      if (err?.status === 400 && (err?.details?.reason_code || err?.details?.explanation || err?.details?.reason)) {
+        setCancelServerError(err.details.explanation || err.details.reason_code || err.details.reason);
+      } else {
+        setConfirmCancelTarget(null);
+        notify.error(err?.message || 'That did not work. Please try again.');
+        load();
+      }
+    } finally {
+      busyRef.current = null;
+      setBusy(null);
+    }
+  }
+
+  const current = board.officeId === officeId;
+  const data = current ? board.data : null;
 
   const officeHistory = useMemo(() => {
     if (!officeId) return [];
-    if (isDemoActive) return demoEntry?.history ?? [];
     const recorded = historyByOffice[officeId] ?? [];
+    const servedFromBoard = (data?.served_recent ?? [])
+      .filter((t) => !recorded.some((r) => r.ticket_no === t.ticket_no && r.action === 'SERVED'))
+      .map((t) => ({
+        id: `board-served-${t.ticket_id}`,
+        ticket_id: t.ticket_id,
+        ticket_no: t.ticket_no,
+        lane: t.lane,
+        action: 'SERVED',
+        timestamp: t.served_at || t.issued_at,
+        note: ticketNotes[t.ticket_no]
+          || (Array.isArray(t.services) && t.services.length > 0 ? t.services.map((s) => s.service_name).join(' · ') : 'Served at counter'),
+      }));
     const skippedInWaiting = (data?.waiting ?? [])
       .filter((t) => Number(t.skip_count) > 0 && !recorded.some((r) => r.ticket_no === t.ticket_no))
       .map((t) => ({
@@ -533,86 +369,128 @@ export default function QueuePanel({ user }) {
         timestamp: t.issued_at,
         note: ticketNotes[t.ticket_no] || `Skipped ${t.skip_count} time${t.skip_count === 1 ? '' : 's'} (re-queued)`,
       }));
-    return [...recorded, ...skippedInWaiting];
-  }, [officeId, isDemoActive, demoEntry, historyByOffice, data?.waiting, ticketNotes]);
+    return [...recorded, ...skippedInWaiting, ...servedFromBoard];
+  }, [officeId, historyByOffice, data?.waiting, data?.served_recent, ticketNotes]);
+
+  const cancelledHistory = Array.isArray(data?.cancelled) ? data.cancelled : [];
 
   const regularWaiting = data
     ? Math.max(0, Number(data.counts.waiting ?? 0) - Number(data.counts.waiting_priority ?? 0))
     : 0;
 
+  function renderHistoryRow(item, showReinstate) {
+    return (
+      <li
+        key={item.id}
+        className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+      >
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
+          <span className="font-sans text-sm font-bold tabular-nums text-[#202938]">
+            {item.ticket_no}
+          </span>
+          {item.lane ? (
+            <StatusBadge variant={item.lane === 'PRIORITY' ? 'priority' : 'regular'}>
+              {laneLabel(item.lane)}
+            </StatusBadge>
+          ) : null}
+          <StatusBadge
+            variant={
+              item.action === 'SERVED'
+                ? 'served'
+                : item.action === 'REINSTATED'
+                  ? 'reinstated'
+                  : 'skipped'
+            }
+          >
+            {item.action === 'SERVED'
+              ? 'Served'
+              : item.action === 'REINSTATED'
+                ? 'Reinstated'
+                : 'Skipped (No-Show)'}
+          </StatusBadge>
+          {item.note ? (
+            <span className="font-sans text-xs break-words text-[#55637A]">
+              &middot; {item.note}
+            </span>
+          ) : null}
+        </div>
+
+        <div className="flex shrink-0 flex-wrap items-center gap-3">
+          {item.timestamp ? (
+            <span className="font-sans text-xs tabular-nums text-[#55637A]">
+              {formatDateTime(item.timestamp)}
+            </span>
+          ) : null}
+          {showReinstate && item.action === 'SKIPPED' ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              data-testid={`queue-reinstate-${item.ticket_no}`}
+              onClick={() => setConfirmReinstateTarget(item)}
+            >
+              Reinstate
+            </Button>
+          ) : null}
+        </div>
+      </li>
+    );
+  }
+
   return (
     <div className="space-y-4" data-testid="queue-management">
-      {/* Top Status & Demo Controls Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {officeId && activeOffice ? (
+      {/* Top Active Office Status Bar */}
+      {officeId && activeOffice ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             <span
               data-testid="queue-active-office-pill"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#F3C5C5] bg-[#FDF2F2] px-3 py-1 font-sans text-xs font-semibold text-[#800000]"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#F3C5C5] bg-[#FDF2F2] px-3 py-1 font-sans text-xs font-semibold text-pup-maroon"
             >
               <span className="font-bold">{activeMeta.shortCode}</span>
               <span>&middot;</span>
               <span>{activeOffice.office_name}</span>
             </span>
-          ) : null}
 
-          {isSuperAdmin && officeId ? (
-            <button
-              type="button"
-              data-testid="queue-back-offices"
-              onClick={() => selectOffice('')}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1 font-sans text-xs font-semibold text-[#202938] transition-colors hover:border-[#800000] hover:text-[#800000] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000]"
+            {isSuperAdmin ? (
+              <button
+                type="button"
+                data-testid="queue-back-offices"
+                onClick={() => selectOffice('')}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1 font-sans text-xs font-semibold text-[#202938] transition-colors hover:border-pup-maroon hover:text-pup-maroon focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon"
+              >
+                <span aria-hidden="true">&larr;</span>
+                <span>All Offices</span>
+              </button>
+            ) : null}
+
+            <Link
+              href={`/queue/${encodeURIComponent(activeOffice.office_code)}/now-serving`}
+              target="_blank"
+              rel="noreferrer"
+              data-testid="queue-open-now-serving"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1 font-sans text-xs font-semibold text-[#202938] transition-colors hover:border-pup-maroon hover:text-pup-maroon focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon"
             >
-              <span aria-hidden="true">&larr;</span>
-              <span>All Offices</span>
-            </button>
-          ) : null}
+              <span aria-hidden="true">&#8599;</span>
+              <span>Open TV display</span>
+            </Link>
+          </div>
+          <p className="w-full basis-full font-sans text-[11px] text-[#55637A]">
+            Open this on the waiting-area TV. It updates by itself.
+          </p>
         </div>
-
-        <div
-          data-testid="queue-state-controls"
-          className="inline-flex flex-wrap items-center gap-2 rounded-xl border border-[#E2E8F0] bg-white px-3 py-1.5 shadow-2xs"
-        >
-          <span className="font-sans text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
-            Queue State:
-          </span>
-          <button
-            type="button"
-            data-testid="queue-demo-load"
-            onClick={handleLoadSampleQueue}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#800000] px-3 py-1.5 font-sans text-xs font-semibold text-white transition-colors hover:bg-[#600000] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000]"
-          >
-            <span>Demo: Load Sample Queue</span>
-          </button>
-          <button
-            type="button"
-            data-testid="queue-demo-reset"
-            onClick={handleResetEmptyState}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 font-sans text-xs font-semibold text-[#202938] transition-colors hover:bg-[#F8FAFC] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000]"
-          >
-            <span>Reset Empty State</span>
-          </button>
-        </div>
-      </div>
-
-      {isDemoActive ? (
-        <StatusBanner
-          variant="warning"
-          message={`Sample Queue Preview Active for ${activeOffice?.office_name || 'Selected Office'}: actions in this preview do not modify live production queue records. Click "Reset Empty State" to return to live data.`}
-        />
       ) : null}
 
       {/* Active Service Counter Office Selection Card */}
       <section
         aria-label="Active service counter office"
         data-testid="queue-office-selector-card"
-        className="rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-2xs"
+        className="card p-5"
       >
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="w-full lg:max-w-md">
             <label
               htmlFor={isSuperAdmin ? 'queue-office' : undefined}
-              className="block font-sans text-[11px] font-bold uppercase tracking-wider text-[#64748B]"
+              className="block font-sans text-[11px] font-bold uppercase tracking-wider text-[#55637A]"
             >
               Active Service Counter Office
             </label>
@@ -636,7 +514,7 @@ export default function QueuePanel({ user }) {
               </div>
             ) : (
               <div className="mt-1.5 flex items-center gap-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2">
-                <span className="inline-flex items-center rounded border border-[#F3C5C5] bg-[#FDF2F2] px-2 py-0.5 font-sans text-xs font-bold text-[#800000]">
+                <span className="inline-flex items-center rounded border border-[#F3C5C5] bg-[#FDF2F2] px-2 py-0.5 font-sans text-xs font-bold text-pup-maroon">
                   {activeMeta.shortCode}
                 </span>
                 <span className="font-sans text-sm font-semibold text-[#202938]">
@@ -652,7 +530,7 @@ export default function QueuePanel({ user }) {
             className="grid grid-cols-3 divide-x divide-[#E2E8F0] rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-2.5 text-left"
           >
             <div className="px-3">
-              <span className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+              <span className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#55637A]">
                 Ticket Prefix
               </span>
               <span className="mt-0.5 block font-sans text-xs font-bold tabular-nums text-[#202938] sm:text-sm">
@@ -661,7 +539,7 @@ export default function QueuePanel({ user }) {
             </div>
 
             <div className="px-3">
-              <span className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+              <span className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#55637A]">
                 Counter Window
               </span>
               {activeMeta.activeCounters.length > 1 ? (
@@ -685,8 +563,8 @@ export default function QueuePanel({ user }) {
             </div>
 
             <div className="px-3">
-              <span className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
-                Routing Policy
+              <span className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#55637A]">
+                Call order
               </span>
               <span className="mt-0.5 inline-flex items-center gap-1 font-sans text-xs font-bold text-[#B45309] sm:text-sm">
                 <span aria-hidden="true">&#8645;</span>
@@ -702,7 +580,7 @@ export default function QueuePanel({ user }) {
             data-testid="queue-quick-jump"
             className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-[#E2E8F0] pt-3.5"
           >
-            <span className="mr-1 font-sans text-xs font-medium text-[#64748B]">
+            <span className="mr-1 font-sans text-xs font-medium text-[#55637A]">
               Quick jump:
             </span>
             {offices.map((o, idx) => {
@@ -714,13 +592,13 @@ export default function QueuePanel({ user }) {
                   type="button"
                   data-testid={`queue-quick-jump-${meta.shortCode}`}
                   onClick={() => selectOffice(o.office_id)}
-                  className={`cursor-pointer rounded-lg border px-2.5 py-1 font-sans text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000] ${
+                  className={`cursor-pointer rounded-lg border px-2.5 py-1 font-sans text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon ${
                     selected
-                      ? 'border-[#800000] bg-[#FDF2F2] font-semibold text-[#800000]'
-                      : 'border-[#E2E8F0] bg-[#F8FAFC] font-medium text-[#202938] hover:border-[#800000] hover:bg-[#FDF2F2]/50 hover:text-[#800000]'
+                      ? 'border-pup-maroon bg-[#FDF2F2] font-semibold text-pup-maroon'
+                      : 'border-[#E2E8F0] bg-[#F8FAFC] font-medium text-[#202938] hover:border-pup-maroon hover:bg-[#FDF2F2]/50 hover:text-pup-maroon'
                   }`}
                 >
-                  {shortOfficeName(o.office_name, o.office_code)}
+                  {o.office_name}
                 </button>
               );
             })}
@@ -733,9 +611,9 @@ export default function QueuePanel({ user }) {
         <section
           aria-labelledby="queue-landing-heading"
           data-testid="queue-landing-card"
-          className="rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-2xs"
+          className="card p-6"
         >
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F3C5C5] bg-[#FDF2F2] px-3 py-1 font-sans text-xs font-semibold text-[#800000]">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F3C5C5] bg-[#FDF2F2] px-3 py-1 font-sans text-xs font-semibold text-pup-maroon">
             <span>Counter Console Ready</span>
           </span>
 
@@ -745,7 +623,7 @@ export default function QueuePanel({ user }) {
           >
             Choose an office to open its live counter queue
           </h2>
-          <p className="mt-1 max-w-2xl font-sans text-sm text-[#64748B]">
+          <p className="mt-1 max-w-2xl font-sans text-sm text-[#55637A]">
             Select any PUP Quezon City service desk below to view waiting visitors, call the next ticket number, or issue a walk-in queue slip.
           </p>
 
@@ -753,7 +631,9 @@ export default function QueuePanel({ user }) {
             data-testid="queue-office-grid"
             className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
           >
-            {offices.map((o, idx) => {
+            {officesLoading ? (
+              [0, 1, 2, 3].map((i) => <div key={i} className="h-32 animate-pulse rounded-xl bg-slate-100" />)
+            ) : offices.map((o, idx) => {
               const meta = deriveOfficeCounterMeta(o, idx, counters);
               return (
                 <button
@@ -761,39 +641,27 @@ export default function QueuePanel({ user }) {
                   type="button"
                   data-testid={`queue-office-card-${meta.shortCode}`}
                   onClick={() => selectOffice(o.office_id)}
-                  className="group flex h-full cursor-pointer flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-4 text-left transition-colors hover:border-[#800000] hover:bg-[#FDF2F2]/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000]"
+                  className="group flex h-full cursor-pointer flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-4 text-left transition-colors hover:border-pup-maroon hover:bg-[#FDF2F2]/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center rounded-md border border-[#F3C5C5] bg-[#FDF2F2] px-2 py-0.5 font-sans text-[11px] font-bold tracking-wide text-[#800000]">
+                      <span className="inline-flex items-center rounded-md border border-[#F3C5C5] bg-[#FDF2F2] px-2 py-0.5 font-sans text-[11px] font-bold tracking-wide text-pup-maroon">
                         {meta.shortCode}
                       </span>
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-sans text-[11px] font-semibold ${
-                          meta.ready
-                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                            : 'border-slate-200 bg-slate-100 text-slate-600'
-                        }`}
-                      >
-                        <span
-                          aria-hidden="true"
-                          className={`h-1.5 w-1.5 rounded-full ${
-                            meta.ready ? 'bg-emerald-500' : 'bg-slate-400'
-                          }`}
-                        />
-                        <span>{meta.ready ? 'Ready' : 'Unavailable'}</span>
-                      </span>
+                      <StatusBadge variant={meta.ready ? 'ready' : 'inactive'}>
+                        {meta.ready ? 'Ready' : 'Unavailable'}
+                      </StatusBadge>
                     </div>
 
-                    <h3 className="mt-3 font-sans text-sm font-bold leading-snug text-[#202938] group-hover:text-[#800000]">
+                    <h3 className="mt-3 font-sans text-sm font-bold leading-snug text-[#202938] group-hover:text-pup-maroon">
                       {o.office_name}
                     </h3>
-                    <p className="mt-1 font-sans text-xs text-[#64748B]">
+                    <p className="mt-1 font-sans text-xs text-[#55637A]">
                       {meta.counterWindow}
                     </p>
                   </div>
 
-                  <div className="mt-4 flex items-center justify-between border-t border-[#E2E8F0] pt-3 font-sans text-xs font-semibold text-[#202938] group-hover:text-[#800000]">
+                  <div className="mt-4 flex items-center justify-between border-t border-[#E2E8F0] pt-3 font-sans text-xs font-semibold text-[#202938] group-hover:text-pup-maroon">
                     <span>Open counter console</span>
                     <span aria-hidden="true">&rarr;</span>
                   </div>
@@ -805,7 +673,7 @@ export default function QueuePanel({ user }) {
       ) : null}
 
       {/* Error & Loading States */}
-      {officeId && !isDemoActive && current && board.message ? (
+      {officeId && current && board.message ? (
         board.message === QUEUE_DENIED && canRequestAccess(user.role)
           ? <LockedNotice permissionKey="VIEW_OFFICE_QUEUE" role={user.role} message="You don’t have access to this office queue yet." />
           : <StatusBanner variant="error" message={board.message} />
@@ -824,9 +692,9 @@ export default function QueuePanel({ user }) {
             data-testid="queue-counts"
           >
             {/* Waiting Card */}
-            <div className="flex items-start justify-between rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-2xs">
+            <div className="card flex items-start justify-between p-5">
               <div>
-                <span className="block font-sans text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                <span className="block font-sans text-[11px] font-bold uppercase tracking-wider text-[#55637A]">
                   Waiting
                 </span>
                 <p
@@ -839,7 +707,7 @@ export default function QueuePanel({ user }) {
                   <span className="inline-flex items-center rounded-md border border-[#E2E8F0] bg-[#F4F5F8] px-2 py-0.5 font-semibold tabular-nums text-[#202938]">
                     {data.counts.waiting_priority} priority
                   </span>
-                  <span className="text-[#64748B]">&middot; {regularWaiting} regular</span>
+                  <span className="text-[#55637A]">&middot; {regularWaiting} regular</span>
                 </div>
               </div>
               <div
@@ -856,18 +724,18 @@ export default function QueuePanel({ user }) {
             </div>
 
             {/* Called Card */}
-            <div className="flex items-start justify-between rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-2xs">
+            <div className="card flex items-start justify-between p-5">
               <div>
-                <span className="block font-sans text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                <span className="block font-sans text-[11px] font-bold uppercase tracking-wider text-[#55637A]">
                   Called
                 </span>
                 <p
                   data-testid="queue-count-called"
-                  className="mt-1 font-sans text-3xl font-bold tabular-nums text-[#800000]"
+                  className="mt-1 font-sans text-3xl font-bold tabular-nums text-pup-maroon"
                 >
                   {data.counts.called}
                 </p>
-                <p className="mt-2 font-sans text-xs text-[#64748B]">
+                <p className="mt-2 font-sans text-xs text-[#55637A]">
                   {data.called.length > 0
                     ? `Now serving ${data.called[0].ticket_no} (${activeWindowLabel})`
                     : 'Counter currently idle'}
@@ -875,7 +743,7 @@ export default function QueuePanel({ user }) {
               </div>
               <div
                 aria-hidden="true"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#F3C5C5] bg-[#FDF2F2] text-[#800000]"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#F3C5C5] bg-[#FDF2F2] text-pup-maroon"
               >
                 <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M3 11V9a1 1 0 0 1 1-1h2.5L12 4.5v11L6.5 12H4a1 1 0 0 1-1-1Z" />
@@ -885,9 +753,9 @@ export default function QueuePanel({ user }) {
             </div>
 
             {/* Served Card */}
-            <div className="flex items-start justify-between rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-2xs">
+            <div className="card flex items-start justify-between p-5">
               <div>
-                <span className="block font-sans text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                <span className="block font-sans text-[11px] font-bold uppercase tracking-wider text-[#55637A]">
                   Served
                 </span>
                 <p
@@ -896,7 +764,7 @@ export default function QueuePanel({ user }) {
                 >
                   {data.counts.served}
                 </p>
-                <p className="mt-2 font-sans text-xs text-[#64748B]">
+                <p className="mt-2 font-sans text-xs text-[#55637A]">
                   Completed today ({formatDate(data.queue_date) || '-'})
                 </p>
               </div>
@@ -912,460 +780,577 @@ export default function QueuePanel({ user }) {
             </div>
           </section>
 
-          {/* 2. Queue Operations and Ticket Issuance Bar */}
-          <section
-            aria-label="Queue operations and ticket issuance"
-            data-testid="queue-operations-card"
-            className="rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-2xs"
-          >
-            <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
-              {/* Left Section: Today status & Call Next Ticket */}
-              <div className="flex flex-1 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between xl:pr-4">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="font-sans text-base font-bold text-[#202938]">
-                      Today, {formatDate(data.queue_date) || '-'}
-                    </h2>
-                    <span
-                      className={`inline-flex items-center rounded-md border px-2 py-0.5 font-sans text-xs font-semibold ${
-                        data.queue_empty
-                          ? 'border-[#E2E8F0] bg-[#F4F5F8] text-[#64748B]'
-                          : 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                      }`}
-                    >
-                      {data.queue_empty ? 'Queue empty' : `${data.counts.waiting} waiting`}
-                    </span>
-                  </div>
-
-                  {data.queue_empty || emptyNote ? (
-                    <p
-                      className="mt-1 font-sans text-xs text-[#64748B]"
-                      data-testid="queue-empty"
-                      aria-live="polite"
-                    >
-                      No one is waiting in the queue. Issue a walk-in ticket to begin.
-                    </p>
-                  ) : (
-                    <p className="mt-1 font-sans text-xs text-[#64748B]" aria-live="polite">
-                      Next in call order:{' '}
-                      <span className="font-bold text-[#202938]">{data.waiting[0]?.ticket_no}</span>{' '}
-                      ({laneLabel(data.waiting[0]?.lane)} lane).
-                    </p>
-                  )}
-                </div>
-
-                <Button
-                  data-testid="queue-call-next"
-                  onClick={callNext}
-                  disabled={busy !== null}
-                  loading={busy === 'call'}
-                  loadingLabel="Calling…"
-                  className={
-                    data.queue_empty
-                      ? 'border border-[#E2E8F0] bg-[#F4F5F8] text-[#64748B] hover:bg-[#E2E8F0]/60'
-                      : ''
-                  }
-                >
-                  Call Next Ticket
-                </Button>
-              </div>
-
-              {/* Divider on desktop */}
-              <div aria-hidden="true" className="hidden h-14 w-px bg-[#E2E8F0] xl:block" />
-
-              {/* Right Section: Issue a Ticket */}
-              <div className="flex flex-col gap-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 sm:flex-row sm:flex-wrap sm:items-end">
-                {/* Line Type Segmented Toggle */}
-                <div>
-                  <span className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
-                    Issue a Ticket &middot; Line Type
-                  </span>
-                  <div className="mt-1.5 inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-[#F4F5F8] p-1">
-                    <button
-                      type="button"
-                      data-testid="queue-line-regular"
-                      onClick={() => setLineType('REGULAR')}
-                      className={`cursor-pointer rounded-md px-3 py-1 font-sans text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000] ${
-                        lineType === 'REGULAR'
-                          ? 'bg-white font-semibold text-[#202938] shadow-2xs'
-                          : 'font-medium text-[#64748B] hover:text-[#202938]'
-                      }`}
-                    >
-                      Regular Line
-                    </button>
-                    <button
-                      type="button"
-                      data-testid="queue-line-priority"
-                      onClick={() => setLineType('PRIORITY')}
-                      className={`inline-flex cursor-pointer items-center gap-1 rounded-md px-3 py-1 font-sans text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000] ${
-                        lineType === 'PRIORITY'
-                          ? 'border border-[#F0DDB0] bg-[#FFFBEB] font-semibold text-[#92400E] shadow-2xs'
-                          : 'font-medium text-[#64748B] hover:text-[#202938]'
-                      }`}
-                    >
-                      <span>Priority (SC/PWD)</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Statutory Priority Category Selector when Priority is chosen */}
-                {lineType === 'PRIORITY' ? (
-                  <div className="w-full sm:w-44">
-                    <label
-                      htmlFor="queue-priority"
-                      className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#64748B]"
-                    >
-                      Priority Category
-                    </label>
-                    <select
-                      id="queue-priority"
-                      data-testid="queue-priority-select"
-                      value={priorityGroup}
-                      onChange={(e) => setPriorityGroup(e.target.value)}
-                      className="input select-chevron mt-1.5 h-9 py-1 font-sans text-xs"
-                    >
-                      {PRIORITY_GROUPS_ONLY.map((o) => (
-                        <option key={o.value} value={o.value}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                ) : null}
-
-                {/* Service / Visitor Note (Optional) */}
-                <div className="min-w-[13rem] flex-1">
-                  <label
-                    htmlFor="queue-visitor-note"
-                    className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#64748B]"
-                  >
-                    Service / Visitor Note (Optional)
-                  </label>
-                  <input
-                    id="queue-visitor-note"
-                    data-testid="queue-visitor-note"
-                    type="text"
-                    maxLength={80}
-                    value={visitorNote}
-                    onChange={(e) => setVisitorNote(e.target.value)}
-                    placeholder="e.g., Grade Correction / TOR..."
-                    className="input mt-1.5 h-9 py-1 font-sans text-xs"
-                  />
-                </div>
-
-                <Button
-                  data-testid="queue-issue-btn"
-                  onClick={issue}
-                  disabled={busy !== null}
-                  loading={busy === 'issue'}
-                  loadingLabel="Issuing…"
-                >
-                  Issue Ticket
-                </Button>
-              </div>
-            </div>
-          </section>
-
-          {/* 3 & 4. Side-by-Side Called / Now Serving & Waiting Queue Panels */}
-          <div className="grid gap-4 lg:grid-cols-12">
-            {/* Left: Called / Now Serving Panel */}
-            <section
-              aria-labelledby="queue-called-heading"
-              data-testid="queue-called-panel"
-              className="flex flex-col rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-2xs lg:col-span-5"
-            >
-              <div className="flex items-center justify-between gap-2 pb-4">
-                <div className="flex items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className={`h-2.5 w-2.5 rounded-full ${
-                      data.called.length > 0 ? 'bg-[#800000]' : 'bg-slate-300'
-                    }`}
-                  />
-                  <h2 id="queue-called-heading" className="font-sans text-sm font-bold text-[#202938]">
-                    Called / Now Serving
-                  </h2>
-                </div>
-                <span className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-0.5 font-sans text-xs font-medium text-[#64748B]">
-                  {activeWindowLabel}
-                </span>
-              </div>
-
-              {data.called.length === 0 ? (
-                <EmptyState
-                  surface="subtle"
-                  size="compact"
-                  icon="clock"
-                  title="No Ticket Currently Called"
-                  className="flex flex-1 flex-col justify-center"
-                >
-                  {data.waiting.length === 0
-                    ? 'The waiting queue is currently empty.'
-                    : 'Select "Call Next Ticket" above to call the next waiting visitor.'}
-                </EmptyState>
-              ) : (
-                <ul className="space-y-3">
-                  {data.called.map((t) => {
-                    const countdown = skipCountdown(t, serverNow);
-                    const noteText = ticketNotes[t.ticket_no] || t.note || null;
-                    const canSkipNow = isDemoActive || Boolean(countdown?.ready);
-                    return (
-                      <li
-                        key={t.ticket_id}
-                        data-testid="called-ticket"
-                        className="rounded-xl border border-[#F3C5C5] bg-[#FDF2F2]/40 p-4"
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-sans text-2xl font-bold tabular-nums text-[#800000]">
-                                {t.ticket_no}
-                              </span>
-                              <StatusBadge variant={t.lane === 'PRIORITY' ? 'priority' : 'regular'}>
-                                {laneLabel(t.lane)}
-                              </StatusBadge>
-                            </div>
-                            {noteText ? (
-                              <p className="mt-1 font-sans text-xs font-semibold text-[#202938]">
-                                {noteText}
-                              </p>
-                            ) : null}
-                            <p className="mt-1 font-sans text-xs text-[#64748B]">
-                              Called {formatDateTime(t.called_at) || '-'}
-                              {t.skip_count
-                                ? ` · skipped ${t.skip_count} time${t.skip_count === 1 ? '' : 's'}`
-                                : ''}
-                            </p>
-                            {countdown?.text ? (
-                              <p className="mt-0.5 font-sans text-xs text-[#64748B]" aria-live="polite">
-                                {countdown.text}
-                              </p>
-                            ) : null}
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-2">
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              data-testid="queue-skip-btn"
-                              onClick={() => setConfirmSkipTarget(t)}
-                              disabled={busy !== null || !canSkipNow}
-                              loading={busy === t.ticket_id}
-                              loadingLabel="Skipping…"
-                            >
-                              Skip (no-show)
-                            </Button>
-                            {!isDemoActive ? (
-                              <Link
-                                href="/transactions/new"
-                                className="btn btn-primary btn-sm"
-                              >
-                                Start Transaction
-                              </Link>
-                            ) : null}
-                          </div>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </section>
-
-            {/* Right: Waiting, in call order Panel */}
-            <section
-              aria-labelledby="queue-waiting-heading"
-              data-testid="queue-waiting-panel"
-              className="flex flex-col rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-2xs lg:col-span-7"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-4">
-                <div className="flex items-center gap-2">
-                  <h2 id="queue-waiting-heading" className="font-sans text-sm font-bold text-[#202938]">
-                    Waiting, in call order
-                  </h2>
-                  <span className="inline-flex items-center rounded-full border border-[#E2E8F0] bg-[#F4F5F8] px-2 py-0.5 font-sans text-xs font-bold tabular-nums text-[#202938]">
-                    {data.waiting.length}
-                  </span>
-                </div>
-                <span className="inline-flex items-center gap-1 font-sans text-xs font-medium text-[#B45309]">
-                  <span aria-hidden="true">&#8645;</span>
-                  <span>Priority tickets auto-route to top</span>
-                </span>
-              </div>
-
-              {data.waiting.length === 0 ? (
-                <EmptyState
-                  surface="subtle"
-                  size="compact"
-                  icon="users"
-                  title="No Visitors Waiting"
-                  className="flex flex-1 flex-col justify-center"
-                >
-                  Issue a walk-in ticket using the control bar above, or load a sample queue to preview priority call ordering.
-                </EmptyState>
-              ) : (
-                <ol className="grid gap-2.5 sm:grid-cols-2">
-                  {data.waiting.map((t, i) => {
-                    const noteText = ticketNotes[t.ticket_no] || t.note || null;
-                    return (
-                      <li
-                        key={t.ticket_id}
-                        data-testid="waiting-ticket"
-                        className="flex items-center justify-between gap-3 rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-3 transition-colors hover:border-slate-300"
-                      >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="inline-flex h-5 min-w-5 items-center justify-center rounded bg-[#F4F5F8] px-1.5 font-sans text-xs font-bold tabular-nums text-[#64748B]">
-                              {i + 1}
-                            </span>
-                            <span className="font-sans text-sm font-bold tabular-nums text-[#202938]">
-                              {t.ticket_no}
-                            </span>
-                            {t.skip_count > 0 ? (
-                              <span className="rounded bg-amber-50 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-amber-800">
-                                Re-queued
-                              </span>
-                            ) : null}
-                          </div>
-                          {noteText ? (
-                            <p className="mt-1 truncate font-sans text-xs text-[#64748B]">
-                              {noteText}
-                            </p>
-                          ) : null}
-                        </div>
-                        <StatusBadge variant={t.lane === 'PRIORITY' ? 'priority' : 'regular'}>
-                          {laneLabel(t.lane)}
-                        </StatusBadge>
-                      </li>
-                    );
-                  })}
-                </ol>
-              )}
-            </section>
+          {/* Today status line (applies to the whole workflow below, not one stage) */}
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-sans text-sm font-bold text-[#202938]">
+              Today, {formatDate(data.queue_date) || '-'}
+            </h2>
+            <StatusBadge variant={data.queue_empty ? 'neutral' : 'waiting'}>
+              {data.queue_empty ? 'Queue empty' : `${data.counts.waiting} waiting`}
+            </StatusBadge>
+            {Number(data.counts?.cancelled ?? 0) > 0 ? (
+              <StatusBadge variant="cancelled" data-testid="queue-count-cancelled">
+                {data.counts.cancelled} cancelled
+              </StatusBadge>
+            ) : null}
+            {data.queue_empty || emptyNote ? (
+              <span
+                className="font-sans text-xs text-[#55637A]"
+                data-testid="queue-empty"
+                aria-live="polite"
+              >
+                No one is waiting in the queue. Issue a walk-in ticket to begin.
+              </span>
+            ) : null}
           </div>
 
-          {/* 5. Collapsible Recently Served & Skipped No-Show Log */}
-          <section
-            aria-label="Recently served and skipped no-show log"
-            data-testid="queue-history-section"
-            className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-2xs"
-          >
-            <button
-              type="button"
-              data-testid="queue-history-toggle"
-              aria-expanded={historyOpen}
-              onClick={() => setHistoryOpen((open) => !open)}
-              className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors hover:bg-[#F8FAFC] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000]"
+          {/* 1-5. Responsive 2-column workflow grid (Left: Stages 1 & 2, Right: Stages 3 & 4, Bottom full-width: Stage 5).
+              Uses container queries so the breakpoint responds to actual content width next to the sidebar. */}
+          <div className="@container w-full min-w-0">
+            <div
+              data-testid="queue-workflow-grid"
+              className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
             >
-              <div className="flex items-center gap-2.5">
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 20 20"
-                  className="h-4 w-4 text-[#64748B]"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
+              {/* Left Column: Stage 1 (Issue Ticket) + Stage 2 (Waiting, in call order) */}
+              <div data-testid="queue-workflow-left" className="flex min-w-0 flex-col gap-4">
+                {/* Stage 1: Issue Ticket */}
+                <QueueWorkflowStage
+                  stage={1}
+                  eyebrow="Stage 1 of 5"
+                  title="Issue Ticket"
+                  headingId="queue-issue-heading"
+                  data-testid="queue-stage-1"
                 >
-                  <path d="M3.5 10a6.5 6.5 0 1 0 2-4.6" />
-                  <path d="M3.5 3.5v3h3" />
-                  <path d="M10 6.5V10l2.5 1.5" />
-                </svg>
-                <span className="font-sans text-xs font-bold text-[#202938]">
-                  Recently Served &amp; Skipped No-Show Log
-                </span>
-                <span className="inline-flex items-center rounded-full border border-[#E2E8F0] bg-[#F4F5F8] px-2 py-0.5 font-sans text-[11px] font-bold tabular-nums text-[#64748B]">
-                  {officeHistory.length}
-                </span>
-              </div>
+                  <div className="flex flex-col gap-3.5">
+                    {/* Line Type Segmented Toggle */}
+                    <div>
+                      <span className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#55637A]">
+                        Line Type
+                      </span>
+                      <div className="mt-1.5 grid w-full grid-cols-2 gap-1 rounded-lg border border-[#E2E8F0] bg-[#F4F5F8] p-1">
+                        <button
+                          type="button"
+                          data-testid="queue-line-regular"
+                          onClick={() => setLineType('REGULAR')}
+                          className={`inline-flex cursor-pointer items-center justify-center rounded-md px-3 py-1.5 text-center font-sans text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon ${
+                            lineType === 'REGULAR'
+                              ? 'bg-white font-semibold text-[#202938] shadow-2xs'
+                              : 'font-medium text-[#55637A] hover:text-[#202938]'
+                          }`}
+                        >
+                          Regular Line
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="queue-line-priority"
+                          onClick={() => setLineType('PRIORITY')}
+                          className={`inline-flex cursor-pointer items-center justify-center gap-1 rounded-md px-3 py-1.5 text-center font-sans text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon ${
+                            lineType === 'PRIORITY'
+                              ? 'border border-[#F0DDB0] bg-[#FFFBEB] font-semibold text-[#92400E] shadow-2xs'
+                              : 'font-medium text-[#55637A] hover:text-[#202938]'
+                          }`}
+                        >
+                          <span>Priority (senior, PWD, pregnant)</span>
+                        </button>
+                      </div>
+                    </div>
 
-              <div className="flex items-center gap-2 font-sans text-xs text-[#64748B]">
-                <span>Reinstate skipped visitors if they return</span>
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 20 20"
-                  className={`h-4 w-4 transition-transform ${historyOpen ? 'rotate-180' : ''}`}
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="m5 8 5 5 5-5" />
-                </svg>
-              </div>
-            </button>
+                    {/* Statutory Priority Category Selector when Priority is chosen */}
+                    {lineType === 'PRIORITY' ? (
+                      <div>
+                        <label
+                          htmlFor="queue-priority"
+                          className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#55637A]"
+                        >
+                          Priority Category
+                        </label>
+                        <select
+                          id="queue-priority"
+                          data-testid="queue-priority-select"
+                          value={priorityGroup}
+                          onChange={(e) => setPriorityGroup(e.target.value)}
+                          className="input select-chevron mt-1.5 font-sans text-sm"
+                        >
+                          {PRIORITY_GROUPS_ONLY.map((o) => (
+                            <option key={o.value} value={o.value}>
+                              {o.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    ) : null}
 
-            {historyOpen ? (
-              <div
-                data-testid="queue-history-panel"
-                className="border-t border-[#E2E8F0] bg-[#F8FAFC] px-5 py-4"
-              >
-                {officeHistory.length === 0 ? (
-                  <EmptyState surface="plain" size="compact" icon="clock" title="No Queue Activity Yet">
-                    No served or skipped no-show tickets have been logged in this session yet.
-                  </EmptyState>
-                ) : (
-                  <ul className="divide-y divide-[#E2E8F0] rounded-xl border border-[#E2E8F0] bg-white">
-                    {officeHistory.map((item) => (
-                      <li
-                        key={item.id}
-                        className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                    {/* Service / Visitor Note (Optional) */}
+                    <div>
+                      <label
+                        htmlFor="queue-visitor-note"
+                        className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#55637A]"
                       >
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          <span className="font-sans text-sm font-bold tabular-nums text-[#202938]">
-                            {item.ticket_no}
-                          </span>
-                          <StatusBadge variant={item.lane === 'PRIORITY' ? 'priority' : 'regular'}>
-                            {laneLabel(item.lane)}
-                          </StatusBadge>
-                          <StatusBadge
-                            variant={
-                              item.action === 'SERVED'
-                                ? 'success'
-                                : item.action === 'REINSTATED'
-                                  ? 'info'
-                                  : 'warning'
-                            }
-                          >
-                            {item.action === 'SERVED'
-                              ? 'Served'
-                              : item.action === 'REINSTATED'
-                                ? 'Reinstated'
-                                : 'Skipped (No-Show)'}
-                          </StatusBadge>
-                          {item.note ? (
-                            <span className="font-sans text-xs text-[#64748B]">
-                              &middot; {item.note}
-                            </span>
-                          ) : null}
-                        </div>
+                        Service / Visitor Note (Optional)
+                      </label>
+                      <input
+                        id="queue-visitor-note"
+                        data-testid="queue-visitor-note"
+                        type="text"
+                        maxLength={80}
+                        value={visitorNote}
+                        onChange={(e) => setVisitorNote(e.target.value)}
+                        placeholder="e.g., Grade Correction / TOR..."
+                        className="input mt-1.5 font-sans text-sm"
+                      />
+                    </div>
 
-                        <div className="flex items-center gap-3">
-                          {item.timestamp ? (
-                            <span className="font-sans text-xs text-[#64748B]">
-                              {formatDateTime(item.timestamp)}
-                            </span>
-                          ) : null}
-                          {item.action === 'SKIPPED' ? (
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              data-testid={`queue-reinstate-${item.ticket_no}`}
-                              onClick={() => setConfirmReinstateTarget(item)}
+                    <Button
+                      data-testid="queue-issue-btn"
+                      onClick={issue}
+                      disabled={busy === 'issue'}
+                      loading={busy === 'issue'}
+                      loadingLabel="Issuing…"
+                      className="mt-0.5 w-full"
+                    >
+                      Issue Ticket
+                    </Button>
+                  </div>
+                </QueueWorkflowStage>
+
+                {/* Stage 2: Waiting */}
+                <QueueWorkflowStage
+                  stage={2}
+                  eyebrow="Stage 2 of 5"
+                  title="Waiting, in call order"
+                  headingId="queue-waiting-heading"
+                  data-testid="queue-stage-2"
+                >
+                  <section
+                    aria-labelledby="queue-waiting-heading"
+                    data-testid="queue-waiting-panel"
+                    className="flex flex-col"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+                      <span className="inline-flex items-center rounded-full border border-[#E2E8F0] bg-[#F4F5F8] px-2 py-0.5 font-sans text-xs font-bold tabular-nums text-[#202938]">
+                        {data.waiting.length}
+                      </span>
+                      <span className="inline-flex items-center gap-1 font-sans text-xs font-medium text-[#B45309]">
+                        <span aria-hidden="true">&#8645;</span>
+                        <span>Priority tickets are called first</span>
+                      </span>
+                    </div>
+
+                    {data.waiting.length === 0 ? (
+                      <EmptyState
+                        surface="subtle"
+                        size="compact"
+                        icon="users"
+                        title="No Visitors Waiting"
+                        className="flex flex-col justify-center"
+                      >
+                        Issue a walk-in ticket using Stage 1, or wait for a visitor to take a ticket.
+                      </EmptyState>
+                    ) : (
+                      <ol className="grid gap-2.5">
+                        {data.waiting.map((t, i) => {
+                          const staffNote = ticketNotes[t.ticket_no] || t.note || null;
+                          return (
+                            <li
+                              key={t.ticket_id}
+                              data-testid="waiting-ticket"
+                              className="rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-3 transition-colors hover:border-slate-300"
                             >
-                              Reinstate
-                            </Button>
-                          ) : null}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded bg-[#F4F5F8] px-1.5 font-sans text-xs font-bold tabular-nums text-[#55637A]">
+                                    {i + 1}
+                                  </span>
+                                  <span className="font-sans text-sm font-semibold tabular-nums text-[#202938]">
+                                    {t.ticket_no}
+                                  </span>
+                                  {t.skip_count > 0 ? (
+                                    <StatusBadge variant="requeued">
+                                      Re-queued
+                                    </StatusBadge>
+                                  ) : null}
+                                </div>
+                                <StatusBadge variant={t.lane === 'PRIORITY' ? 'priority' : 'regular'}>
+                                  {laneLabel(t.lane)}
+                                </StatusBadge>
+                              </div>
+
+                              <TicketRequestedServices ticket={t} variant="waiting" />
+
+                              {staffNote ? (
+                                <p className="mt-1.5 font-sans text-xs leading-snug break-words text-[#55637A]">
+                                  Note: {staffNote}
+                                </p>
+                              ) : null}
+
+                              <div className="mt-2.5 flex justify-end">
+                                <button
+                                  type="button"
+                                  data-testid="queue-cancel-ticket-btn"
+                                  aria-label={`Cancel or remove ticket ${t.ticket_no}`}
+                                  onClick={() => openStaffCancelModal(t)}
+                                  disabled={busy === t.ticket_id}
+                                  className="inline-flex cursor-pointer items-center justify-center rounded-lg border border-red-200 bg-white px-2.5 py-1 font-sans text-xs font-semibold text-red-700 transition-colors hover:border-red-300 hover:bg-red-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                  Cancel / Remove
+                                </button>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    )}
+                  </section>
+                </QueueWorkflowStage>
               </div>
-            ) : null}
-          </section>
+
+              {/* Right Column: Stage 3 (Call Next) + Stage 4 (Called / Now Serving) */}
+              <div data-testid="queue-workflow-right" className="flex min-w-0 flex-col gap-4">
+                {/* Stage 3: Call Next */}
+                <QueueWorkflowStage
+                  stage={3}
+                  eyebrow="Stage 3 of 5"
+                  title="Call Next"
+                  headingId="queue-call-next-heading"
+                  tone={data.queue_empty ? 'muted' : 'default'}
+                  data-testid="queue-stage-3"
+                >
+                  <div className="flex flex-col">
+                    <div
+                      className={`rounded-xl border border-[#E2E8F0] ${
+                        data.queue_empty ? 'bg-white' : 'bg-[#F8FAFC]'
+                      } px-4 py-4 text-center`}
+                    >
+                      <span className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#55637A]">
+                        Next Eligible Ticket
+                      </span>
+                      {data.waiting[0] ? (
+                        <>
+                          <p className="mt-1.5 font-sans text-3xl font-bold tabular-nums text-[#202938]">
+                            {data.waiting[0].ticket_no}
+                          </p>
+                          <div className="mt-1.5 flex items-center justify-center">
+                            <StatusBadge variant={data.waiting[0].lane === 'PRIORITY' ? 'priority' : 'regular'}>
+                              {laneLabel(data.waiting[0].lane)} lane
+                            </StatusBadge>
+                          </div>
+                        </>
+                      ) : (
+                        <p className="mt-1.5 font-sans text-sm font-semibold text-[#55637A]">
+                          No one is waiting
+                        </p>
+                      )}
+                    </div>
+
+                    {data.waiting[0] ? (
+                      <Button
+                        data-testid="queue-call-next"
+                        onClick={callNext}
+                        disabled={busy === 'call'}
+                        loading={busy === 'call'}
+                        loadingLabel="Calling…"
+                        className="mt-3.5 w-full"
+                      >
+                        Call {data.waiting[0].ticket_no}
+                      </Button>
+                    ) : (
+                      <Button
+                        data-testid="queue-call-next"
+                        onClick={callNext}
+                        disabled={busy === 'call'}
+                        loading={busy === 'call'}
+                        loadingLabel="Calling…"
+                        variant="secondary"
+                        className="mt-3.5 w-full"
+                      >
+                        Call Next Ticket
+                      </Button>
+                    )}
+                  </div>
+                </QueueWorkflowStage>
+
+                {/* Stage 4: Now Serving */}
+                <QueueWorkflowStage
+                  stage={4}
+                  eyebrow="Stage 4 of 5"
+                  title="Called / Now Serving"
+                  headingId="queue-called-heading"
+                  data-testid="queue-stage-4"
+                >
+                  <section
+                    aria-labelledby="queue-called-heading"
+                    data-testid="queue-called-panel"
+                    className="flex flex-col"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
+                      <div className="flex items-center gap-2">
+                        <span
+                          aria-hidden="true"
+                          className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                            data.called.length > 0 ? 'bg-pup-maroon' : 'bg-slate-300'
+                          }`}
+                        />
+                        <span className="font-sans text-xs font-medium text-[#55637A]">
+                          {data.called.length > 0 ? `${data.called.length} active at counter` : 'Counter idle'}
+                        </span>
+                      </div>
+                      <span className="rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-0.5 font-sans text-xs font-medium text-[#55637A]">
+                        {activeWindowLabel}
+                      </span>
+                    </div>
+
+                    {data.called.length === 0 ? (
+                      <EmptyState
+                        surface="subtle"
+                        size="compact"
+                        icon="clock"
+                        title="No Ticket Currently Called"
+                        className="flex flex-col justify-center"
+                      >
+                        {data.waiting.length === 0
+                          ? 'The waiting queue is currently empty.'
+                          : 'Use Stage 3 to call the next waiting visitor.'}
+                      </EmptyState>
+                    ) : (
+                      <ul className="space-y-3">
+                        {data.called.map((t) => {
+                          const staffNote = ticketNotes[t.ticket_no] || t.note || null;
+                          return (
+                            <li
+                              key={t.ticket_id}
+                              data-testid="called-ticket"
+                              className="rounded-xl border border-[#F3C5C5] bg-[#FDF2F2]/40 p-4"
+                            >
+                              <div className="flex flex-col gap-3">
+                                <div>
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="font-sans text-2xl font-semibold tabular-nums text-pup-maroon">
+                                      {t.ticket_no}
+                                    </span>
+                                    <StatusBadge variant={t.lane === 'PRIORITY' ? 'priority' : 'regular'}>
+                                      {laneLabel(t.lane)}
+                                    </StatusBadge>
+                                  </div>
+
+                                  <TicketRequestedServices ticket={t} variant="called" />
+
+                                  {staffNote ? (
+                                    <p className="mt-1.5 font-sans text-xs leading-snug break-words text-[#55637A]">
+                                      Note: {staffNote}
+                                    </p>
+                                  ) : null}
+
+                                  <p className="mt-2 font-sans text-xs text-[#55637A]">
+                                    Called {formatDateTime(t.called_at) || '-'}
+                                    {t.skip_count
+                                      ? ` · skipped ${t.skip_count} time${t.skip_count === 1 ? '' : 's'}`
+                                      : ''}
+                                  </p>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    data-testid="queue-skip-btn"
+                                    onClick={() => setConfirmSkipTarget(t)}
+                                    disabled={busy === t.ticket_id}
+                                    loading={busy === t.ticket_id}
+                                    loadingLabel="Skipping…"
+                                  >
+                                    Skip (no-show)
+                                  </Button>
+                                  <Link
+                                    href={buildStartTransactionHref(t)}
+                                    data-testid="queue-start-transaction-link"
+                                    className="btn btn-primary btn-sm"
+                                  >
+                                    Start Transaction
+                                  </Link>
+                                </div>
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </section>
+                </QueueWorkflowStage>
+              </div>
+
+              {/* Stage 5: Recently Served (Full-Width Bottom Section) */}
+              <QueueWorkflowStage
+                stage={5}
+                eyebrow="Stage 5 of 5"
+                title="Recently Served"
+                headingId="queue-recently-served-heading"
+                data-testid="queue-stage-5"
+                className="w-full @3xl:col-span-2"
+              >
+                <section
+                  aria-label="Recently served, skipped, and cancelled tickets"
+                  data-testid="queue-history-section"
+                  className="flex flex-col"
+                >
+                  <div
+                    role="tablist"
+                    aria-label="Queue history category"
+                    data-testid="queue-history-filter"
+                    className="mb-3 inline-flex w-fit flex-wrap gap-1 rounded-lg border border-[#E2E8F0] bg-[#F4F5F8] p-1"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={historyTab === 'ACTIVITY'}
+                      data-testid="queue-history-tab-activity"
+                      onClick={() => setHistoryTab('ACTIVITY')}
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 font-sans text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon ${
+                        historyTab === 'ACTIVITY'
+                          ? 'bg-white font-semibold text-[#202938] shadow-2xs'
+                          : 'font-medium text-[#55637A] hover:text-[#202938]'
+                      }`}
+                    >
+                      <span>Served &amp; Skipped</span>
+                      <span className="rounded-full bg-[#F4F5F8] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#55637A]">
+                        {officeHistory.length}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={historyTab === 'CANCELLED'}
+                      data-testid="queue-history-tab-cancelled"
+                      onClick={() => setHistoryTab('CANCELLED')}
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 font-sans text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon ${
+                        historyTab === 'CANCELLED'
+                          ? 'bg-white font-semibold text-pup-maroon shadow-2xs'
+                          : 'font-medium text-[#55637A] hover:text-[#202938]'
+                      }`}
+                    >
+                      <span>Cancelled</span>
+                      <span className="rounded-full bg-[#FDF2F2] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-pup-maroon">
+                        {cancelledHistory.length}
+                      </span>
+                    </button>
+                  </div>
+
+                  {historyTab === 'CANCELLED' ? (
+                    <div data-testid="queue-cancelled-panel" className="space-y-3">
+                      {cancelledHistory.length === 0 ? (
+                        <EmptyState surface="subtle" size="compact" icon="clock" title="No Cancelled Tickets Today" className="flex flex-col justify-center">
+                          Cancelled waiting tickets for this office are recorded separately here and never mixed with served or no-show records.
+                        </EmptyState>
+                      ) : (
+                        <ul
+                          data-testid="queue-cancelled-list"
+                          className="divide-y divide-[#E2E8F0] rounded-xl border border-[#E2E8F0] bg-white"
+                        >
+                          {cancelledHistory.map((item) => {
+                            const serviceSummary = Array.isArray(item.services) && item.services.length > 0
+                              ? item.services.map((s) => s.service_name).join(' · ')
+                              : null;
+                            return (
+                              <li
+                                key={item.ticket_id}
+                                data-testid="queue-cancelled-row"
+                                className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                              >
+                                <div className="min-w-0 flex-1 space-y-1">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="font-sans text-sm font-bold tabular-nums text-[#202938]">
+                                      {item.ticket_no}
+                                    </span>
+                                    <StatusBadge variant={item.lane === 'PRIORITY' ? 'priority' : 'regular'}>
+                                      {laneLabel(item.lane)}
+                                    </StatusBadge>
+                                    <StatusBadge variant="cancelled">
+                                      Cancelled
+                                    </StatusBadge>
+                                    <span className="inline-flex items-center rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 font-sans text-[11px] font-semibold text-[#55637A]">
+                                      {item.cancelled_via === 'CLIENT' ? 'Cancelled by client' : 'Removed by staff'}
+                                    </span>
+                                  </div>
+                                  {serviceSummary ? (
+                                    <p className="font-sans text-xs font-medium text-[#202938]">
+                                      Services: {serviceSummary}
+                                    </p>
+                                  ) : null}
+                                  {item.cancel_reason ? (
+                                    <p className="font-sans text-xs break-words text-[#55637A]">
+                                      Reason: {item.cancel_reason}
+                                    </p>
+                                  ) : null}
+                                </div>
+                                <div className="shrink-0 font-sans text-xs tabular-nums text-[#55637A]">
+                                  {item.cancelled_at ? formatDateTime(item.cancelled_at) : '-'}
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </div>
+                  ) : (
+                    <>
+                      {officeHistory.length === 0 ? (
+                        <EmptyState surface="subtle" size="compact" icon="clock" title="No Queue Activity Yet" className="flex flex-col justify-center">
+                          No served or skipped tickets have been logged today yet.
+                        </EmptyState>
+                      ) : (
+                        <ul className="divide-y divide-[#E2E8F0] rounded-xl border border-[#E2E8F0] bg-white">
+                          {officeHistory.slice(0, 3).map((item) => renderHistoryRow(item, !historyOpen))}
+                        </ul>
+                      )}
+
+                      <button
+                        type="button"
+                        data-testid="queue-history-toggle"
+                        aria-expanded={historyOpen}
+                        onClick={() => setHistoryOpen((open) => !open)}
+                        className="mt-3 flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 text-left font-sans text-xs font-semibold text-[#202938] transition-colors hover:bg-[#F4F5F8] focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon"
+                      >
+                        <span>
+                          Recently served and skipped tickets ({officeHistory.length})
+                        </span>
+                        <svg
+                          aria-hidden="true"
+                          viewBox="0 0 20 20"
+                          className={`h-4 w-4 shrink-0 transition-transform ${historyOpen ? 'rotate-180' : ''}`}
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.8"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="m5 8 5 5 5-5" />
+                        </svg>
+                      </button>
+
+                      {historyOpen ? (
+                        <div
+                          data-testid="queue-history-panel"
+                          className="mt-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 sm:p-4"
+                        >
+                          <p className="mb-2.5 font-sans text-[11px] text-[#55637A]">
+                            Reinstate skipped visitors if they return.
+                          </p>
+                          {officeHistory.length === 0 ? (
+                            <EmptyState surface="plain" size="compact" icon="clock" title="No Queue Activity Yet">
+                              No served or skipped tickets have been logged today yet.
+                            </EmptyState>
+                          ) : (
+                            <ul className="divide-y divide-[#E2E8F0] rounded-xl border border-[#E2E8F0] bg-white">
+                              {officeHistory.map((item) => renderHistoryRow(item, true))}
+                            </ul>
+                          )}
+                        </div>
+                      ) : null}
+                    </>
+                  )}
+                </section>
+              </QueueWorkflowStage>
+            </div>
+          </div>
         </>
       ) : null}
 
@@ -1396,6 +1381,136 @@ export default function QueuePanel({ user }) {
         onConfirm={() => reinstateConfirmed(confirmReinstateTarget)}
         onCancel={() => setConfirmReinstateTarget(null)}
       />
+
+      {/* Confirmation Dialog for Staff Queue Ticket Cancellation / Removal */}
+      <ConfirmDialog
+        open={Boolean(confirmCancelTarget)}
+        title="Cancel / Remove waiting ticket?"
+        confirmLabel="Cancel Ticket"
+        danger={true}
+        busy={Boolean(confirmCancelTarget && busy === confirmCancelTarget.ticket_id)}
+        busyLabel="Cancelling…"
+        onConfirm={submitStaffCancel}
+        onCancel={closeStaffCancelModal}
+      >
+        {confirmCancelTarget ? (
+          <div className="space-y-3 font-sans text-xs text-[#202938]" data-testid="staff-cancel-modal-details">
+            <div className="space-y-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-[#55637A]">
+                    Ticket number
+                  </span>
+                  <span className="text-lg font-bold tabular-nums text-pup-maroon">
+                    {confirmCancelTarget.ticket_no}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <StatusBadge variant={confirmCancelTarget.lane === 'PRIORITY' ? 'priority' : 'regular'}>
+                    {laneLabel(confirmCancelTarget.lane)}
+                  </StatusBadge>
+                  <StatusBadge variant="waiting">Waiting</StatusBadge>
+                </div>
+              </div>
+
+              <div>
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-[#55637A]">
+                  Office
+                </span>
+                <span className="font-semibold">{activeOffice?.office_name || 'Assigned Office'}</span>
+              </div>
+
+              <div>
+                <span className="block text-[10px] font-bold uppercase tracking-wider text-[#55637A]">
+                  Requested services
+                </span>
+                {Array.isArray(confirmCancelTarget.services) && confirmCancelTarget.services.length > 0 ? (
+                  <ul className="mt-1 space-y-0.5">
+                    {confirmCancelTarget.services.map((svc) => (
+                      <li key={svc.service_id}>&bull; {svc.service_name}</li>
+                    ))}
+                  </ul>
+                ) : (
+                  <span className="text-[#55637A]">
+                    {ticketNotes[confirmCancelTarget.ticket_no] || confirmCancelTarget.note || 'Walk-in queue ticket'}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-red-900">
+              Cancelling removes this ticket from the active waiting queue while preserving its historical record, selected services, and audit trail.
+            </p>
+
+            <div>
+              <label
+                htmlFor="queue-cancel-reason"
+                className="block text-[11px] font-bold uppercase tracking-wider text-[#55637A]"
+              >
+                Cancellation Reason *
+              </label>
+              <select
+                id="queue-cancel-reason"
+                data-testid="queue-cancel-reason-select"
+                value={cancelReasonCode}
+                disabled={busy === confirmCancelTarget.ticket_id}
+                onChange={(e) => {
+                  setCancelReasonCode(e.target.value);
+                  setCancelTouched(true);
+                  setCancelServerError(null);
+                }}
+                aria-invalid={Boolean(cancelReasonError && cancelReasonCode !== 'OTHER')}
+                aria-describedby={cancelReasonError ? 'queue-cancel-error' : undefined}
+                className="input select-chevron mt-1.5 text-sm"
+              >
+                <option value="">Select a reason...</option>
+                {STAFF_CANCEL_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {cancelReasonCode === 'OTHER' ? (
+              <div>
+                <label
+                  htmlFor="queue-cancel-explanation"
+                  className="block text-[11px] font-bold uppercase tracking-wider text-[#55637A]"
+                >
+                  Explanation *
+                </label>
+                <textarea
+                  id="queue-cancel-explanation"
+                  data-testid="queue-cancel-explanation-input"
+                  rows={3}
+                  maxLength={480}
+                  value={cancelExplanation}
+                  disabled={busy === confirmCancelTarget.ticket_id}
+                  onChange={(e) => {
+                    setCancelExplanation(e.target.value);
+                    setCancelTouched(true);
+                    setCancelServerError(null);
+                  }}
+                  placeholder="Enter why this waiting ticket is being cancelled..."
+                  aria-invalid={Boolean(cancelReasonError)}
+                  aria-describedby={cancelReasonError ? 'queue-cancel-error' : undefined}
+                  className="input mt-1.5 min-h-20 text-sm"
+                />
+                <p className="mt-1 text-[11px] text-[#55637A]">
+                  {cancelExplanation.trim().length}/480
+                </p>
+              </div>
+            ) : null}
+
+            {cancelReasonError ? (
+              <p id="queue-cancel-error" role="alert" className="text-xs font-medium text-red-700">
+                {cancelReasonError}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+      </ConfirmDialog>
     </div>
   );
 }

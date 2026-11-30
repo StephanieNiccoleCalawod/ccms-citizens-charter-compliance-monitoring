@@ -48,7 +48,7 @@ export default function ReceiptPanel({ transactionId, serviceId = null }) {
       const { receipt } = await getReceipt(transactionId);
       setState({ loading: false, receipt, message: null });
     } catch (err) {
-      setState({ loading: false, receipt: null, message: err?.status === 403 ? null : 'The receipt details could not be loaded.' });
+      setState({ loading: false, receipt: null, message: err?.status === 403 ? null : 'The proof of payment details could not be loaded.' });
     }
   }, [transactionId]);
   useEffect(() => {
@@ -67,7 +67,7 @@ export default function ReceiptPanel({ transactionId, serviceId = null }) {
       setState({ loading: false, receipt, message: null });
       setForm({ ...EMPTY_RECEIPT_FORM });
       if (fileInput.current) fileInput.current.value = '';
-      notify.success('Receipt attached.');
+      notify.success('Proof of payment attached.');
     } catch (err) {
       const { fields, message } = receiptFailure(err);
       setErrors(fields);
@@ -86,7 +86,7 @@ export default function ReceiptPanel({ transactionId, serviceId = null }) {
       forget();
       setImageUrl(URL.createObjectURL(blob));
     } catch (err) {
-      notify.error(err?.message || 'The receipt photo could not be loaded.');
+      notify.error(err?.message || 'The proof of payment photo could not be loaded.');
       if (err?.status === 404) load();
     } finally {
       setBusy(null);
@@ -94,14 +94,15 @@ export default function ReceiptPanel({ transactionId, serviceId = null }) {
   }
 
   async function remove() {
+    if (busy) return;
     setBusy('delete');
     try {
       await deleteReceipt(transactionId);
       forget();
       setState({ loading: false, receipt: null, message: null });
-      notify.success('Receipt deleted.');
+      notify.success('Proof of payment deleted.');
     } catch (err) {
-      notify.error(err?.message || 'The receipt could not be deleted.');
+      notify.error(err?.message || 'The proof of payment could not be deleted.');
       load();
     } finally {
       setBusy(null);
@@ -118,36 +119,37 @@ export default function ReceiptPanel({ transactionId, serviceId = null }) {
   return (
     <section className="mt-6 border-t border-line pt-4" aria-labelledby="receipt-heading" data-testid="receipt-panel">
       <h3 id="receipt-heading" className="text-sm font-semibold text-slate-700">Proof of payment</h3>
+      <p className="mt-0.5 text-xs text-slate-500">Attach the official payment receipt (OR) when this service has a fee.</p>
       {state.loading ? <p className="mt-2 text-sm text-slate-500">Loading…</p> : null}
       {state.message ? <StatusBanner variant="error" message={state.message} /> : null}
       {!state.loading && receipt ? (
         <div className="mt-2 space-y-3">
           <dl className="grid gap-4 sm:grid-cols-3">
-            <div><dt className={LABEL}>OR number</dt><dd className="font-mono text-sm text-slate-800" data-testid="receipt-or">{receipt.or_number}</dd></div>
+            <div><dt className={LABEL}>Official receipt (OR) number</dt><dd className="font-mono text-sm text-slate-800" data-testid="receipt-or">{receipt.or_number}</dd></div>
             <div><dt className={LABEL}>Amount</dt><dd className="text-sm text-slate-800" data-testid="receipt-amount">{formatAmount(receipt.amount)}</dd></div>
-            <div><dt className={LABEL}>Receipt date</dt><dd className="text-sm text-slate-800">{formatDate(receipt.receipt_date) || '-'}</dd></div>
+            <div><dt className={LABEL}>Date on official receipt</dt><dd className="text-sm text-slate-800">{formatDate(receipt.receipt_date) || '-'}</dd></div>
           </dl>
-          <p className="text-xs text-slate-500">Attached {formatDateTime(receipt.uploaded_at) || '-'} (Asia/Manila).</p>
+          <p className="text-xs text-slate-500">Attached {formatDateTime(receipt.uploaded_at) || '-'} (Philippine time).</p>
           <div className="flex flex-wrap gap-3">
             <button type="button" className="btn-secondary" onClick={imageUrl ? forget : view} disabled={busy !== null}>
               {busy === 'view' ? 'Loading photo…' : imageUrl ? 'Hide photo' : 'View photo'}
             </button>
-            <button type="button" className="btn-danger" onClick={() => setConfirmDelete(true)} disabled={busy !== null}>Delete receipt</button>
+            <button type="button" className="btn-danger" onClick={() => setConfirmDelete(true)} disabled={busy !== null}>Delete proof of payment</button>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element -- a private, session-fetched object URL; not an optimisable asset */}
-          {imageUrl ? <img src={imageUrl} alt={`Cashier receipt ${receipt.or_number}`} className="max-h-[32rem] max-w-full rounded border border-slate-200" /> : null}
+          {imageUrl ? <img src={imageUrl} alt={`Official receipt ${receipt.or_number}`} className="max-h-[32rem] max-w-full rounded border border-slate-200" /> : null}
         </div>
       ) : null}
       {!state.loading && !receipt && !state.message ? (
-        <form className="mt-2 grid max-w-xl gap-3" onSubmit={submit} noValidate aria-label="Attach a receipt">
+        <form className="mt-2 grid max-w-xl gap-3" onSubmit={submit} noValidate aria-label="Attach proof of payment">
           <div>
-            <label className="label" htmlFor="receipt-file">Receipt photo (JPG or PNG, up to 2 MB)</label>
+            <label className="label" htmlFor="receipt-file">Photo of proof of payment (JPG or PNG, up to 2 MB)</label>
             <input ref={fileInput} id="receipt-file" type="file" accept={RECEIPT_ACCEPT} className="input" onChange={(e) => setForm((f) => ({ ...f, file: e.target.files?.[0] ?? null }))} {...field('file')} />
             {fieldError('file')}
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
-              <label className="label" htmlFor="receipt-or_number">OR number</label>
+              <label className="label" htmlFor="receipt-or_number">Official receipt (OR) number</label>
               <input id="receipt-or_number" className="input font-mono" inputMode="text" maxLength={30} value={form.or_number} onChange={(e) => setForm((f) => ({ ...f, or_number: e.target.value }))} {...field('or_number')} />
               {fieldError('or_number')}
             </div>
@@ -157,20 +159,20 @@ export default function ReceiptPanel({ transactionId, serviceId = null }) {
               {fieldError('amount')}
             </div>
             <div>
-              <label className="label" htmlFor="receipt-receipt_date">Receipt date</label>
+              <label className="label" htmlFor="receipt-receipt_date">Date on official receipt</label>
               <input id="receipt-receipt_date" type="date" className="input" max={todayManila()} value={form.receipt_date} onChange={(e) => setForm((f) => ({ ...f, receipt_date: e.target.value }))} aria-invalid={errors.receipt_date ? true : undefined} aria-describedby={errors.receipt_date ? 'receipt-receipt_date-error' : undefined} />
               {fieldError('receipt_date')}
             </div>
           </div>
           <div>
-            <button type="submit" className="btn-primary" disabled={busy !== null} aria-busy={busy === 'upload' || undefined}>{busy === 'upload' ? 'Attaching…' : 'Attach receipt'}</button>
+            <button type="submit" className="btn-primary" disabled={busy !== null} aria-busy={busy === 'upload' || undefined}>{busy === 'upload' ? 'Attaching…' : 'Attach proof of payment'}</button>
           </div>
         </form>
       ) : null}
       <ConfirmDialog
         open={confirmDelete}
-        title="Delete receipt"
-        message="Delete this receipt photo and its details? This cannot be undone."
+        title="Delete proof of payment"
+        message="Delete this proof of payment photo and its details? This cannot be undone."
         confirmLabel="Delete"
         busy={busy === 'delete'}
         busyLabel="Deleting…"

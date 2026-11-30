@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import ErrorBanner from '../../../components/feedback/ErrorBanner.js';
 import Button from '../../../components/ui/Button.js';
+import StatusBadge from '../../../components/ui/StatusBadge.js';
 import TableShell, { Table, Th } from '../../../components/ui/TableShell.js';
 import TableState from '../../../components/ui/TableState.js';
 import { apiFetch } from '../../../lib/auth/session.js';
@@ -11,16 +12,18 @@ import { formatDateTime } from '../../../lib/ui/date-format.js';
 import { ACCENTS, TONES, eventCount, systemCards } from '../../../lib/ui/sync-status.js';
 import { externalSystemLabel } from '../../../lib/constants/brand.js';
 
-const STATUS_CLASS = {
-  FAILED: 'badge bg-red-50 text-red-700',
-  KEY_REJECTED: 'badge bg-red-50 text-red-700',
-  ACKNOWLEDGED: 'badge bg-emerald-50 text-emerald-700',
-  SENT: 'badge bg-emerald-50 text-emerald-700',
-  PENDING: 'badge bg-slate-100 text-slate-600',
+const SYNC_STATUS_VARIANT = {
+  FAILED: 'failed',
+  KEY_REJECTED: 'rejected',
+  ACKNOWLEDGED: 'synced',
+  SENT: 'synced',
+  PENDING: 'pending',
 };
 
-function StatusBadge({ status }) {
-  return <span className={STATUS_CLASS[status] ?? 'badge bg-slate-100 text-slate-600'}>{status === 'KEY_REJECTED' ? 'Key refused' : SYNC_LABELS[status] ?? status}</span>;
+function SyncRowBadge({ status }) {
+  const variant = SYNC_STATUS_VARIANT[status] ?? 'neutral';
+  const label = status === 'KEY_REJECTED' ? 'Key refused' : SYNC_LABELS[status] ?? status;
+  return <StatusBadge variant={variant}>{label}</StatusBadge>;
 }
 
 // Cards have a border and no fill of their own, so they take the page's background.
@@ -34,7 +37,7 @@ function SystemCard({ card }) {
         <h3 className="text-base font-bold text-slate-900">
           {card.title} <span className="font-normal text-slate-500">({card.short})</span>
         </h3>
-        <span className={`rounded-full border px-3 py-1 text-xs font-bold ${TONES[card.tone]}`} data-testid={`badge-${card.id}`}>{card.badge}</span>
+        <span className={`inline-flex min-h-[22px] items-center rounded-full px-2.5 py-0.5 font-sans text-xs font-semibold leading-tight select-none ${TONES[card.tone]}`} data-testid={`badge-${card.id}`}>{card.badge}</span>
       </div>
       <p
         className="mt-2 text-sm text-slate-700"
@@ -48,14 +51,17 @@ function SystemCard({ card }) {
   );
 }
 
+let cachedSyncData = null;
+
 export default function SyncPanel({ refreshKey }) {
-  const [state, setState] = useState({ loading: true, data: null, error: null });
+  const [state, setState] = useState(() => ({ loading: cachedSyncData === null, data: cachedSyncData, error: null }));
   const [open, setOpen] = useState(false); // the Sync activity list is closed until asked for
   const [retrying, setRetrying] = useState(null);
 
   const load = useCallback(async () => {
     try {
       const data = await apiFetch('/api/calendar/sync/status');
+      cachedSyncData = data;
       setState({ loading: false, data, error: null });
     } catch (err) {
       setState((current) => ({ ...current, loading: false, error: err.message }));
@@ -129,11 +135,11 @@ export default function SyncPanel({ refreshKey }) {
                       data.recent.map((row) => (
                         <tr key={row.sync_id} className={`tr-row ${row.status === 'FAILED' ? 'bg-red-50' : ''}`}>
                           <td className="td td-primary">
-                            {externalSystemLabel(row.consumer_system)} <span className="badge bg-slate-100 text-slate-600">External system</span>
+                            {externalSystemLabel(row.consumer_system)} <span className="badge-neutral">External system</span>
                           </td>
                           <td className="td">{row.event_type}</td>
                           <td className="td">
-                            <StatusBadge status={row.error_code ?? row.status} />
+                            <SyncRowBadge status={row.error_code ?? row.status} />
                             {row.error_code === 'KEY_REJECTED' ? (
                               <button type="button" className="ml-2 text-xs font-semibold text-maroon-800 underline disabled:opacity-50"
                                 disabled={retrying !== null} onClick={() => requeue(row.sync_id)}>

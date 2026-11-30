@@ -102,8 +102,8 @@ export default function UnusualCasesPanel({
         : <span className="td-id">{r.tracking_no}</span>),
     },
     { key: 'service', header: 'Service', render: (r) => <span className="td-medium">{label(r.service_id, names.services, r.service_code)}</span> },
-    { key: 'elapsed', header: 'Took', align: 'right', render: (r) => <span className="td-num font-semibold">{minutesText(r.elapsed_minutes)}</span> },
-    { key: 'limit', header: 'Charter limit', align: 'right', className: 'tabular-nums', render: (r) => minutesText(r.limit_minutes) },
+    { key: 'elapsed', header: 'Took (working time)', align: 'right', render: (r) => <span className="td-num font-semibold">{minutesText(r.elapsed_minutes)}</span> },
+    { key: 'limit', header: 'Charter time limit', align: 'right', className: 'tabular-nums', render: (r) => minutesText(r.limit_minutes) },
     { key: 'ended', header: 'Finished', className: 'tabular-nums', render: (r) => formatDateTime(r.ended_at) },
   ];
 
@@ -151,12 +151,19 @@ export default function UnusualCasesPanel({
     />
   );
 
+  const footnote = (
+    <p className="mt-2 font-sans text-xs text-[#55637A]">
+      Check whether delays came from missing requirements or bottlenecks. Unusual cases are excluded from future request forecasts.
+    </p>
+  );
+
   if (embedded) {
     return (
       <div className="pt-2" data-testid="insights-unusual">
         <h4 className="title-card">Unusual Delays</h4>
-        <p className="mt-0.5 text-xs text-[#64748B]">{description}</p>
+        <p className="mt-0.5 text-xs text-[#55637A]">{description}</p>
         <div className="mt-2">{table}</div>
+        {footnote}
       </div>
     );
   }
@@ -165,12 +172,13 @@ export default function UnusualCasesPanel({
     <Card id="unusual" as="section" aria-label="Unusual delays" padding="md" className="space-y-4 sm:p-6" data-testid="insights-unusual">
       <div>
         <div className="flex items-center gap-2">
-          <h3 className="font-serif text-2xl font-normal leading-tight text-[#202938]">Unusual Delays</h3>
+          <h3 className="title-card text-[#202938]">Unusual Delays</h3>
           <CalculationInfo calculation={overview?.calculations?.charter_summary ?? null} subject="the unusual delays" testId="unusual-calc" />
         </div>
-        <p className="mt-1 font-sans text-sm text-[#64748B]">{description}</p>
+        <p className="mt-1 font-sans text-sm text-[#55637A]">{description}</p>
       </div>
       {table}
+      {footnote}
     </Card>
   );
 }

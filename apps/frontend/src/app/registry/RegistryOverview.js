@@ -255,11 +255,11 @@ export default function RegistryOverview({ summary, onImportClick }) {
                           type="button"
                           data-testid={`inspect-program-${p.program_code}`}
                           onClick={() => inspectProgram(p.program_code)}
-                          className="group flex w-full cursor-pointer items-center gap-3 rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000]"
+                          className="group flex w-full cursor-pointer items-center gap-3 rounded-lg text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon"
                         >
                           <span
                             data-testid={`program-badge-${p.program_code}`}
-                            className="inline-flex min-w-[3.75rem] shrink-0 items-center justify-center rounded-md border border-[#F3C5C5] bg-[#FDF2F2] px-2.5 py-1 font-sans text-xs font-bold tracking-wide text-[#800000]"
+                            className="inline-flex min-w-[3.75rem] shrink-0 items-center justify-center rounded-md border border-[#F3C5C5] bg-[#FDF2F2] px-2.5 py-1 font-sans text-xs font-bold tracking-wide text-pup-maroon"
                           >
                             {p.program_code}
                           </span>
@@ -320,7 +320,7 @@ export default function RegistryOverview({ summary, onImportClick }) {
                 className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3"
               >
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="inline-flex items-center rounded-md border border-[#F3C5C5] bg-[#FDF2F2] px-2.5 py-0.5 font-sans text-xs font-bold tracking-wide text-[#800000]">
+                  <span className="inline-flex items-center rounded-md border border-[#F3C5C5] bg-[#FDF2F2] px-2.5 py-0.5 font-sans text-xs font-bold tracking-wide text-pup-maroon">
                     {selectedProgram}
                   </span>
                   <span className="font-sans text-sm font-semibold text-[#202938]">
@@ -336,7 +336,7 @@ export default function RegistryOverview({ summary, onImportClick }) {
                   type="button"
                   data-testid="registry-clear-program-filter"
                   onClick={() => setSelectedProgram('')}
-                  className="cursor-pointer font-sans text-xs font-semibold text-[#800000] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000]"
+                  className="cursor-pointer font-sans text-xs font-semibold text-pup-maroon hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon"
                 >
                   Show all programs
                 </button>
@@ -424,7 +424,7 @@ export default function RegistryOverview({ summary, onImportClick }) {
                     </td>
                     <td className="td">
                       <div className="flex items-center gap-2">
-                        <span className="inline-flex shrink-0 items-center rounded border border-[#F3C5C5] bg-[#FDF2F2] px-2 py-0.5 font-sans text-xs font-bold tracking-wide text-[#800000]">
+                        <span className="inline-flex shrink-0 items-center rounded border border-[#F3C5C5] bg-[#FDF2F2] px-2 py-0.5 font-sans text-xs font-bold tracking-wide text-pup-maroon">
                           {person.program}
                         </span>
                         <span className="whitespace-normal break-words td-muted">
@@ -436,19 +436,19 @@ export default function RegistryOverview({ summary, onImportClick }) {
                       {person.year_level ? `Year ${person.year_level}` : '—'}
                     </td>
                     <td className="td text-center">
-                      <StatusBadge variant={person.status === 'ENROLLED' ? 'success' : 'neutral'}>
+                      <StatusBadge variant={person.status === 'ENROLLED' ? 'enrolled' : 'neutral'}>
                         {person.status === 'ENROLLED' ? 'Enrolled' : 'Alumni'}
                       </StatusBadge>
                     </td>
                     <td className="td text-center tabular-nums">
                       {person.is_expired ? (
-                        <span className="font-semibold text-amber-800">
+                        <StatusBadge variant="warning">
                           Expired{person.valid_until ? ` (${formatDate(person.valid_until)})` : ''}
-                        </span>
+                        </StatusBadge>
                       ) : person.valid_until ? (
-                        <span className="text-emerald-700">
+                        <StatusBadge variant="active">
                           Valid until {formatDate(person.valid_until)}
-                        </span>
+                        </StatusBadge>
                       ) : (
                         <span className="td-muted">Permanent alumni record</span>
                       )}

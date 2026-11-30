@@ -329,6 +329,30 @@ export const QueueTicket = new EntitySchema({
     servedAt: { name: 'served_at', type: 'timestamptz', nullable: true },
     transactionId: { name: 'transaction_id', type: 'uuid', nullable: true },
     version: { type: 'int', default: 1 },
+    // Service-First Ticketing: sha256 of the public client's anonymous browser token, never the raw token. NULL
+    // for staff-issued tickets. The partial unique index enforcing one active ticket per token per office lives
+    // in after-sync / migrations/1795478500000-QueueDeviceToken.js (TypeORM cannot declare partial indexes).
+    deviceTokenHash: { name: 'device_token_hash', type: 'varchar', length: 64, nullable: true },
+    // Multi-Service Selection Management: links sibling office tickets created or updated in the same visit.
+    visitId: { name: 'visit_id', type: 'uuid', nullable: true },
+    // Queue ticket cancellation metadata (keep identical to migrations/1795950000000-QueueTicketCancellation.js).
+    cancelledAt: { name: 'cancelled_at', type: 'timestamptz', nullable: true },
+    cancelledVia: { name: 'cancelled_via', type: 'varchar', length: 6, nullable: true },
+    cancelledBy: { name: 'cancelled_by', type: 'uuid', nullable: true },
+    cancelReason: { name: 'cancel_reason', type: 'text', nullable: true },
+  },
+});
+
+export const QueueTicketService = new EntitySchema({
+  name: 'QueueTicketService',
+  tableName: 'queue_ticket_services',
+  columns: {
+    itemId: { name: 'item_id', type: 'uuid', primary: true, primaryKeyConstraintName: 'queue_ticket_services_pkey' },
+    ticketId: { name: 'ticket_id', type: 'uuid' },
+    serviceId: { name: 'service_id', type: 'uuid' },
+    serviceName: { name: 'service_name', type: 'text' },
+    addedAt: { name: 'added_at', type: 'timestamptz' },
+    removedAt: { name: 'removed_at', type: 'timestamptz', nullable: true },
   },
 });
 
@@ -380,4 +404,4 @@ export const ServiceRating = new EntitySchema({
 
 export const entities = [TransactionSettings, Counter, TrackingSequence, Transaction, OutboxEvent, RateLimitHit, ForecastRun,
   AnalyticsOutboxEvent, RegistryImport, RegistryPerson, TransactionEmail, SeedRun, SeededTransaction, LateRiskRun, LateRiskScoreCache,
-  QueueSequence, QueueTicket, TransactionReceipt, ServiceRating];
+  QueueSequence, QueueTicket, QueueTicketService, TransactionReceipt, ServiceRating];

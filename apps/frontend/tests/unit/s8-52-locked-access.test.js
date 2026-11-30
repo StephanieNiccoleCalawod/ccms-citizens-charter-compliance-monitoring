@@ -35,11 +35,14 @@ describe('extra access from /me', () => {
     assert.equal(hasExtraAccess(extraAccessKeys(me), 'EXPORT_CSV'), false);
     assert.equal(hasExtraAccess(null, 'EXPORT_CSV'), false);
   });
-  it('a granted "Reports per person" opens the Reports page for Office Staff, like the switch does', () => {
+  it('any active report-access grant opens the Reports page for Office Staff, like the switch does', () => {
     assert.equal(staffAccessFrom({ what_i_can_do: [] }).reports, false);
-    assert.equal(staffAccessFrom(me).reports, true);
+    assert.equal(staffAccessFrom(me).reports, true); // me has REPORTS_PER_PERSON
     assert.equal(staffAccessFrom({ what_i_can_do: [{ switch_key: 'STAFF_VIEW_REPORTS', switch_on: true }] }).reports, true);
-    assert.equal(staffAccessFrom({ extra_access: [{ permission_key: 'EXPORT_CSV' }] }).reports, false);
+    // §4/§7: nav follows "at least one relevant report-access capability" — EXPORT_CSV alone opens Reports too.
+    assert.equal(staffAccessFrom({ extra_access: [{ permission_key: 'EXPORT_CSV' }] }).reports, true);
+    // A grant that is not report-related does not open Reports.
+    assert.equal(staffAccessFrom({ extra_access: [{ permission_key: 'RECORD_PAST_TRANSACTIONS' }] }).reports, false);
   });
   it('is asked once a minute, and a failed call means none', async () => {
     let calls = 0; let clock = 1_000_000;

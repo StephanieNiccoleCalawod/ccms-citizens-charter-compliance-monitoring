@@ -1,5 +1,6 @@
 // CC039: queue number without an account. AC1 issuance (public + staff, one sequence, per office, per Manila date, concurrent,
 // rate limited), AC2 priority lane and arrival order, AC3 Call next, the 3-minute Skip, competing calls and the access rules.
+import { randomUUID } from 'node:crypto';
 import { strict as assert } from 'node:assert';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { createMemoryStore, createRateLimiter } from 'ccms-shared';
@@ -11,15 +12,18 @@ import { POST as skipRoute } from '../src/app/api/queue/tickets/[id]/skip/route.
 import { setQueueLimiter } from '../src/modules/queue/limit.js';
 import { createCoreClient } from '../src/modules/transaction/core-client.js';
 import {
-  PRIORITY_GROUPS, QUEUE_SKIP_GRACE_MS, callNextTicket, issueTicket, parseIssueInput, readNowServing, skipTicket, sortForCalling,
+  PRIORITY_GROUPS, QUEUE_SKIP_GRACE_MS, assertOfficeOpenForTicket, callNextTicket, issueTicket, parseIssueInput, readNowServing, skipTicket, sortForCalling,
 } from '../src/modules/queue/tickets.js';
-import { OFFICE_A, OFFICE_B, USERS, admin, call, ctx, head, req, resetData, setupTestEnv, staff, tokens } from './helpers.js';
+import { OFFICE_A, OFFICE_B, SERVICE_A, SERVICE_B, USERS, admin, call, ctx, head, req, resetData, seedCoreServices, setupTestEnv, staff, tokens } from './helpers.js';
 
 let env;
 let core;
 before(async () => {
   env = await setupTestEnv();
   core = createCoreClient();
+  // Service-First Ticketing: the public route now takes a service_id, resolved server-side to its office.
+  // SERVICE_A/SERVICE_B are the standard fixture services of OFFICE_A/OFFICE_B (see helpers.js).
+  seedCoreServices(env.core);
 });
 after(async () => {
   setQueueLimiter(null);
@@ -33,7 +37,16 @@ beforeEach(async () => {
 });
 
 const ip = (n = 1) => ({ 'x-forwarded-for': `203.0.113.${n}` });
-const takePublic = (body, n = 1) => call(publicIssueRoute, req('POST', '/queue/public/tickets', { body, headers: ip(n) }));
+// Service-First Ticketing: the public route takes service_id, not office_id. Most of this file's tests only care
+// about which OFFICE a ticket lands in, so this translates an office_id (if given) to that office's fixture
+// service_id, keeping the rest of the test bodies unchanged; anything else (an invalid/unknown id, or no office_id
+// at all) passes through untouched so the validation-error tests below still exercise the same bad input.
+const OFFICE_TO_SERVICE = { [OFFICE_A]: SERVICE_A, [OFFICE_B]: SERVICE_B };
+const takePublic = (body = {}, n = 1) => {
+  const { office_id: officeId, ...rest } = body;
+  const translated = officeId === undefined ? body : { ...rest, service_id: OFFICE_TO_SERVICE[officeId] ?? officeId };
+  return call(publicIssueRoute, req('POST', '/queue/public/tickets', { body: translated, headers: ip(n) }));
+};
 const takeStaff = (body = {}, token = tokens.officeStaffA) => call(staffIssueRoute, req('POST', '/queue/tickets', { token, body }));
 const callNext = (body = {}, token = tokens.officeStaffA) => call(callNextRoute, req('POST', '/queue/call-next', { token, body }));
 const skip = (id, body = {}, token = tokens.officeStaffA) => call(skipRoute, req('POST', `/queue/tickets/${id}/skip`, { token, body }), ctx(id));
@@ -136,7 +149,7 @@ describe('CC039 AC1: one sequence per office and Manila date', () => {
     try {
       const inactive = await takePublic({ office_id: OFFICE_B });
       assert.equal(inactive.status, 400);
-      assert.equal(inactive.body.error.details.office_id, 'Choose an office from the list.');
+      assert.equal(inactive.body.error.details.service_id, 'Choose a service from the list.');
     } finally {
       env.core.state.offices.get(OFFICE_B).is_active = true;
     }
@@ -145,6 +158,98 @@ describe('CC039 AC1: one sequence per office and Manila date', () => {
     assert.equal(down.status, 503);
     assert.equal(down.body.error.code, 'QUEUE_UNAVAILABLE');
     assert.equal(await ticketCount(), 0);
+  });
+});
+
+describe('Service-First Ticketing: public tickets resolve the office from the service', () => {
+  it('issuing with service_id routes to that service\'s office', async () => {
+    const r = await call(publicIssueRoute, req('POST', '/queue/public/tickets', { body: { service_id: SERVICE_B }, headers: ip(201) }));
+    assert.equal(r.status, 201, JSON.stringify(r.body));
+    assert.equal(r.body.ticket_no, 'PUP-ACAD-001');
+  });
+
+  it('an inactive service is refused even when its office is active', async () => {
+    env.core.state.services.get(SERVICE_A).is_active = false;
+    try {
+      const r = await call(publicIssueRoute, req('POST', '/queue/public/tickets', { body: { service_id: SERVICE_A }, headers: ip(202) }));
+      assert.equal(r.status, 400);
+      assert.equal(r.body.error.details.service_id, 'Choose a service from the list.');
+    } finally {
+      env.core.state.services.get(SERVICE_A).is_active = true;
+    }
+  });
+
+  it('an unknown service_id is refused, and office_id is no longer accepted from the public client', async () => {
+    assert.equal((await call(publicIssueRoute, req('POST', '/queue/public/tickets', { body: { service_id: randomUUID() }, headers: ip(203) }))).status, 400);
+    const rejected = await call(publicIssueRoute, req('POST', '/queue/public/tickets', { body: { office_id: OFFICE_A }, headers: ip(204) }));
+    assert.equal(rejected.status, 400);
+    assert.equal(rejected.body.error.details.office_id, 'This field is not accepted');
+    assert.equal(rejected.body.error.details.service_id, 'Choose a service from the list.');
+  });
+
+  it('a QR office mismatch is refused and creates no ticket; a matching QR office succeeds', async () => {
+    const before = await ticketCount();
+    const mismatch = await call(publicIssueRoute, req('POST', '/queue/public/tickets', { body: { service_id: SERVICE_A, qr_office_code: 'PUP-ACAD' }, headers: ip(206) }));
+    assert.equal(mismatch.status, 400);
+    assert.equal(mismatch.body.error.details.qr_office_code, 'This service is not offered at the scanned office. Please search again.');
+    assert.equal(await ticketCount(), before, 'a QR office mismatch issues nothing');
+
+    const matching = await call(publicIssueRoute, req('POST', '/queue/public/tickets', { body: { service_id: SERVICE_A, qr_office_code: 'pup-osas' }, headers: ip(207) }));
+    assert.equal(matching.status, 201, JSON.stringify(matching.body));
+  });
+
+  it('duplicate active ticket from the same browser token and office is refused; a different office is allowed', async () => {
+    const token = { 'x-queue-device-token': 'device-token-abc12345' };
+    const before = await ticketCount();
+    const first = await call(publicIssueRoute, req('POST', '/queue/public/tickets', { body: { service_id: SERVICE_A }, headers: { ...ip(208), ...token } }));
+    assert.equal(first.status, 201, JSON.stringify(first.body));
+
+    const duplicate = await call(publicIssueRoute, req('POST', '/queue/public/tickets', { body: { service_id: SERVICE_A }, headers: { ...ip(209), ...token } }));
+    assert.equal(duplicate.status, 409);
+    assert.equal(duplicate.body.error.code, 'DUPLICATE_DEVICE_TICKET');
+    assert.equal(duplicate.body.error.details.ticket_no, first.body.ticket_no);
+    assert.equal(await ticketCount(), before + 1, 'the duplicate attempt issues nothing');
+
+    // Same token, a different office: allowed.
+    const otherOffice = await call(publicIssueRoute, req('POST', '/queue/public/tickets', { body: { service_id: SERVICE_B }, headers: { ...ip(210), ...token } }));
+    assert.equal(otherOffice.status, 201, JSON.stringify(otherOffice.body));
+
+    // No token at all: never blocked by this rule (only the IP limiter applies).
+    const noToken = await call(publicIssueRoute, req('POST', '/queue/public/tickets', { body: { service_id: SERVICE_A }, headers: ip(211) }));
+    assert.equal(noToken.status, 201);
+  });
+});
+
+describe('Service-First Ticketing: office-hours validation', () => {
+  // assertOfficeOpenForTicket takes an injectable `now`, unlike the route (which always uses the real clock via
+  // runtimeDeps), so the closed-hours case is exercised at the function level for a deterministic date.
+  it('open now is allowed; closed under the office\'s working hours is refused with OFFICE_CLOSED', async () => {
+    const open = clock('2026-11-13T04:00:00.000Z'); // Friday - the default fixture (campusHours off) is always open
+    await assert.doesNotReject(assertOfficeOpenForTicket(core, { officeId: OFFICE_A, officeName: 'Student Affairs', now: open }));
+
+    env.core.useCampusHours(true);
+    try {
+      const sunday = clock('2026-11-14T20:00:00.000Z'); // 2026-11-15 04:00 Manila - Sunday, closed under fixture W
+      await assert.rejects(
+        assertOfficeOpenForTicket(core, { officeId: OFFICE_A, officeName: 'Student Affairs', now: sunday }),
+        (err) => err.code === 'OFFICE_CLOSED' && err.message.includes('Student Affairs'),
+      );
+    } finally {
+      env.core.useCampusHours(false);
+    }
+  });
+
+  it('Core unavailable is a distinct, retryable failure (503 QUEUE_UNAVAILABLE), never OFFICE_CLOSED', async () => {
+    const now = clock('2026-11-13T04:00:00.000Z');
+    env.core.setMode('down');
+    try {
+      await assert.rejects(
+        assertOfficeOpenForTicket(core, { officeId: OFFICE_A, officeName: 'Student Affairs', now }),
+        (err) => err.status === 503 && err.code === 'QUEUE_UNAVAILABLE',
+      );
+    } finally {
+      env.core.setMode('up');
+    }
   });
 });
 
@@ -316,12 +421,33 @@ describe('CC039 AC3: Call next and Skip', () => {
 });
 
 describe('CC059 handoff', () => {
-  it('readNowServing gives the current ticket and the next three display numbers, nothing else', async () => {
+  it('readNowServing gives the current called tickets, full priority-first waiting queue, and counts, with no personal data', async () => {
     const now = clock('2026-11-13T04:00:00.000Z');
-    assert.deepEqual(await readNowServing(env.ds, OFFICE_A, { now: now() }), { queue_date: '2026-11-13', current: null, next: [] });
+    assert.deepEqual(await readNowServing(env.ds, OFFICE_A, { now: now() }), {
+      queue_date: '2026-11-13',
+      server_time: '2026-11-13T04:00:00.000Z',
+      current: null,
+      next: [],
+      called: [],
+      waiting: [],
+      counts: { called: 0, waiting: 0, waiting_priority: 0, waiting_regular: 0, served: 0 },
+    });
     for (const lane of ['REGULAR', 'REGULAR', 'PRIORITY', 'REGULAR', 'REGULAR']) await issueAt(now, OFFICE_A, lane);
     await callNextTicket(env.ds, { now }, staff(USERS.staffA), {});
     const view = await readNowServing(env.ds, OFFICE_A, { now: now() });
-    assert.deepEqual(view, { queue_date: '2026-11-13', current: 'PUP-OSAS-003', next: ['PUP-OSAS-001', 'PUP-OSAS-002', 'PUP-OSAS-004'] });
+    assert.deepEqual(view, {
+      queue_date: '2026-11-13',
+      server_time: '2026-11-13T04:00:00.000Z',
+      current: 'PUP-OSAS-003',
+      next: ['PUP-OSAS-001', 'PUP-OSAS-002', 'PUP-OSAS-004'],
+      called: [{ ticket_no: 'PUP-OSAS-003', lane: 'PRIORITY', window_label: 'Window 1', state: 'CALLED' }],
+      waiting: [
+        { position: 1, ticket_no: 'PUP-OSAS-001', lane: 'REGULAR', requeued: false },
+        { position: 2, ticket_no: 'PUP-OSAS-002', lane: 'REGULAR', requeued: false },
+        { position: 3, ticket_no: 'PUP-OSAS-004', lane: 'REGULAR', requeued: false },
+        { position: 4, ticket_no: 'PUP-OSAS-005', lane: 'REGULAR', requeued: false },
+      ],
+      counts: { called: 1, waiting: 4, waiting_priority: 0, waiting_regular: 4, served: 0 },
+    });
   });
 });

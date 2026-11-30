@@ -18,7 +18,7 @@ import {
 } from '../../lib/ui/account.js';
 
 function ModuleIcon({ group }) {
-  const common = 'h-4 w-4 shrink-0 text-[#800000]';
+  const common = 'h-4 w-4 shrink-0 text-pup-maroon';
   switch (group) {
     case 'Administration':
       return (
@@ -126,7 +126,7 @@ function PermissionCellBadge({ cell, switchOn }) {
   return (
     <span
       title={meta.tooltip}
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 font-sans text-xs font-semibold ${meta.className}`}
+      className={`inline-flex min-h-[22px] items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 font-sans text-xs font-semibold leading-tight select-none ${meta.className}`}
     >
       <ScopeIcon kind={meta.kind} />
       <span>{meta.label}</span>
@@ -210,10 +210,10 @@ export default function RolesMatrix({
               tabIndex={category === 'ALL' ? 0 : -1}
               data-testid="roles-category-ALL"
               onClick={() => setCategory('ALL')}
-              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1.5 font-sans text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000] ${
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1.5 font-sans text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon ${
                 category === 'ALL'
-                  ? 'border-[#800000] bg-[#800000] font-semibold text-white'
-                  : 'border-[#E2E8F0] bg-white font-medium text-[#202938] hover:border-[#800000]/50 hover:bg-[#F8FAFC]'
+                  ? 'border-pup-maroon bg-pup-maroon font-semibold text-white'
+                  : 'border-[#E2E8F0] bg-white font-medium text-[#202938] hover:border-pup-maroon/50 hover:bg-[#F8FAFC]'
               }`}
             >
               <span>All</span>
@@ -237,10 +237,10 @@ export default function RolesMatrix({
                   tabIndex={active ? 0 : -1}
                   data-testid={`roles-category-${cat.name}`}
                   onClick={() => setCategory(cat.name)}
-                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1.5 font-sans text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000] ${
+                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1.5 font-sans text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon ${
                     active
-                      ? 'border-[#800000] bg-[#800000] font-semibold text-white'
-                      : 'border-[#E2E8F0] bg-white font-medium text-[#202938] hover:border-[#800000]/50 hover:bg-[#F8FAFC]'
+                      ? 'border-pup-maroon bg-pup-maroon font-semibold text-white'
+                      : 'border-[#E2E8F0] bg-white font-medium text-[#202938] hover:border-pup-maroon/50 hover:bg-[#F8FAFC]'
                   }`}
                 >
                   <span>{cat.name}</span>
@@ -401,7 +401,7 @@ export default function RolesMatrix({
                       aria-expanded={!isCollapsed}
                       data-testid={`roles-collapse-${group.name}`}
                       onClick={() => toggleGroup(group.name)}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 font-sans text-xs font-medium text-[#64748B] hover:bg-white hover:text-[#202938] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000]"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 font-sans text-xs font-medium text-[#64748B] hover:bg-white hover:text-[#202938] focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon"
                     >
                       <span>{isCollapsed ? 'Expand' : 'Collapse'}</span>
                       <svg
@@ -494,8 +494,8 @@ export default function RolesMatrix({
                                       data-testid={`roles-switch-${switchKey}`}
                                       disabled={isBusy}
                                       onClick={() => onToggleSwitch({ row, role: r, switchKey, nextEnabled: !isEnabled })}
-                                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000] focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60 ${
-                                        isEnabled ? 'bg-[#800000]' : 'bg-slate-300 hover:bg-slate-400'
+                                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60 ${
+                                        isEnabled ? 'bg-pup-maroon' : 'bg-slate-300 hover:bg-slate-400'
                                       }`}
                                     >
                                       <span
@@ -515,7 +515,7 @@ export default function RolesMatrix({
                                         data-testid={`roles-scope-${switchKey}`}
                                         title={scopeBadge.title}
                                         onClick={() => onToggleSwitch({ row, role: r, switchKey, nextEnabled: true })}
-                                        className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-sans text-[11px] font-medium text-slate-600 transition-colors hover:border-[#800000]/40 hover:bg-maroon-50 hover:text-maroon-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000] disabled:cursor-not-allowed disabled:opacity-60"
+                                        className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-sans text-[11px] font-medium text-slate-600 transition-colors hover:border-pup-maroon/40 hover:bg-maroon-50 hover:text-maroon-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon disabled:cursor-not-allowed disabled:opacity-60"
                                       >
                                         {scopeBadge.label}
                                       </button>

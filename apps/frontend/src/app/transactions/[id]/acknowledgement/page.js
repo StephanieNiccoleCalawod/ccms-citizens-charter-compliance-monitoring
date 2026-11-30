@@ -11,7 +11,12 @@ import AcknowledgementSlip from '../../../../components/transactions/Acknowledge
 export default function AcknowledgementPage() {
   const { id } = useParams();
   return (
-    <AppShell title="Acknowledgement" subtitle="Print and give it to the client." allowedRoles={TRANSACTION_OPERATOR_ROLES}>
+    <AppShell
+      title="Acknowledgement slip"
+      subtitle="Print and give it to the client."
+      breadcrumb={[{ label: 'Transactions', href: '/transactions' }, { label: 'Acknowledgement slip' }]}
+      allowedRoles={TRANSACTION_OPERATOR_ROLES}
+    >
       {() => <AcknowledgementSlip key={id} id={id} />}
     </AppShell>
   );

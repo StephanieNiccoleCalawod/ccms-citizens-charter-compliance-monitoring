@@ -50,7 +50,8 @@ runBoundarySuite({
       otherOfficeMarker: SECRET,
       invoke: (token, which) => getRoute(req('GET', `/accounts/${target(which).accountId}`, { token }), ctx(target(which).accountId)),
     },
-    { name: 'GET /accounts', superAdminOnly: true, invoke: (token) => listRoute(req('GET', '/accounts', { token })) },
+    // GET /accounts: Office Staff/Executive 403 and Office Head's own-office scoping are covered below (S8-22) - not
+    // superAdminOnly any more, so it is left out of this generic table.
     { name: 'POST /accounts', write: true, superAdminOnly: true, invoke: (token) => createRoute(req('POST', '/accounts', { token, body: { ...valid(), password: 'Password123!' } })) },
     {
       name: 'PUT /accounts/:id',
@@ -91,6 +92,21 @@ describe('CC004 office scoping details', () => {
     // Office Staff have no account-lookup access at all.
     const staff = await getRoute(req('GET', `/accounts/${own.accountId}`, { token: tokens.officeStaffA }), ctx(own.accountId));
     assert.equal(staff.status, 403);
+  });
+
+  it('S8-22: GET /accounts - Office Staff and Executive get 403; Office Head lists only their own office', async () => {
+    assert.equal((await listRoute(req('GET', '/accounts', { token: tokens.officeStaffA }))).status, 403);
+    assert.equal((await listRoute(req('GET', '/accounts', { token: tokens.executive }))).status, 403);
+
+    const asHead = await listRoute(req('GET', '/accounts', { token: tokens.officeHeadA }));
+    assert.equal(asHead.status, 200);
+    const body = await asHead.json();
+    assert.ok(body.items.every((a) => a.office_id === OFFICE_A));
+    assert.ok(!(JSON.stringify(body)).includes(SECRET));
+
+    // Asking for office B by query is ignored, not a leak.
+    const overridden = await (await listRoute(req('GET', `/accounts?office_id=${OFFICE_B}`, { token: tokens.officeHeadA }))).json();
+    assert.ok(overridden.items.every((a) => a.office_id === OFFICE_A));
   });
 
   it('AC2: an Executive can read but any create, update or delete is 403', async () => {

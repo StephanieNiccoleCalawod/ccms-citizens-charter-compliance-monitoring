@@ -9,7 +9,11 @@
   --color-maroon-50: #fbf2f2;
   --color-gold-400: #e5b53a;
   --color-gold-500: #d4a017;
-  /* CCMS Brand palette */
+  /* CCMS Brand palette.
+     --color-pup-maroon (#800000) is THE official reusable primary brand color: reference it everywhere via the
+     Tailwind utilities it generates (bg-pup-maroon / text-pup-maroon / border-pup-maroon / ring-pup-maroon …)
+     rather than hardcoding the hex. For canvas/SVG/chart contexts that can't use a utility, import BRAND_MAROON
+     from lib/constants/brand.js (kept in sync with this value). --color-pup-maroon-dark is its hover/active shade. */
   --color-pup-maroon: #800000;
   --color-pup-maroon-dark: #4A0808;
   --color-pup-maroon-active: #8f2020;
@@ -45,7 +49,7 @@
   --color-surface: #FFFFFF;
   --color-surface-muted: #F8FAFC;
   --color-ink: #202938;
-  --color-ink-muted: #64748B;
+  --color-ink-muted: #55637A;
   --color-success: #16a34a;
   --color-warning: #d97706;
   --color-danger: #dc2626;
@@ -59,6 +63,26 @@
   --color-tag-border: #f0ddb0;
   --color-tag-bg: #fbefcf;
   --color-tag-text: #5c3b00;
+
+  /* Centralized semantic badge palette (WCAG AA/AAA contrast on light surfaces) */
+  --color-badge-success-bg: #DCFCE7;
+  --color-badge-success-text: #166534;
+  --color-badge-success-border: #BBF7D0;
+  --color-badge-info-bg: #DBEAFE;
+  --color-badge-info-text: #1D4ED8;
+  --color-badge-info-border: #BFDBFE;
+  --color-badge-warning-bg: #FEF3C7;
+  --color-badge-warning-text: #92400E;
+  --color-badge-warning-border: #FDE68A;
+  --color-badge-danger-bg: #FEE2E2;
+  --color-badge-danger-text: #B91C1C;
+  --color-badge-danger-border: #FECACA;
+  --color-badge-neutral-bg: #F1F5F9;
+  --color-badge-neutral-text: #475569;
+  --color-badge-neutral-border: #CBD5E1;
+  --color-badge-violet-bg: #F3E8FF;
+  --color-badge-violet-text: #6B21A8;
+  --color-badge-violet-border: #E9D5FF;
 }
 
 /* inline: the font variable is set by next/font on <html> (see layout.js).
@@ -154,16 +178,31 @@
   @apply rounded-xl border border-line bg-surface shadow-card;
 }
 @utility badge {
-  @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold;
+  @apply inline-flex min-h-[22px] items-center gap-1.5 rounded-full px-2.5 py-0.5 font-sans text-xs font-semibold leading-tight select-none;
+}
+@utility badge-success {
+  @apply badge border border-[#BBF7D0] bg-[#DCFCE7] text-[#166534];
+}
+@utility badge-info {
+  @apply badge border border-[#BFDBFE] bg-[#DBEAFE] text-[#1D4ED8];
+}
+@utility badge-warning {
+  @apply badge border border-[#FDE68A] bg-[#FEF3C7] text-[#92400E];
+}
+@utility badge-danger {
+  @apply badge border border-[#FECACA] bg-[#FEE2E2] text-[#B91C1C];
+}
+@utility badge-neutral {
+  @apply badge border border-[#CBD5E1] bg-[#F1F5F9] text-[#475569];
+}
+@utility badge-violet {
+  @apply badge border border-[#E9D5FF] bg-[#F3E8FF] text-[#6B21A8];
 }
 @utility badge-active {
-  @apply badge bg-emerald-50 text-emerald-700;
+  @apply badge-success;
 }
 @utility badge-inactive {
-  @apply badge bg-slate-100 text-slate-500;
-}
-@utility badge-role {
-  @apply badge bg-maroon-50 text-maroon-800;
+  @apply badge-neutral;
 }
 /* A highlighted label that is not a status (an audit log action name, a "Mandatory" document flag): soft gold, bordered. */
 @utility badge-tag {
@@ -219,7 +258,7 @@
 }
 @utility page-size-select {
   @apply appearance-none rounded-full border border-line bg-white bg-[length:0.875rem] bg-[right_0.5rem_center] bg-no-repeat py-1.5 pl-3 pr-7 text-xs font-medium text-ink transition-colors hover:border-slate-300 focus:border-pup-maroon focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2364748b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2355637a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
 }
 @utility page-arrow {
   @apply inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-table-hover hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-transparent;
@@ -267,7 +306,7 @@
 /* A <select> drawn like .input, with its arrow placed inside the field (the browser's own arrow hugs the edge and differs between systems). */
 @utility select-chevron {
   @apply appearance-none bg-[length:1rem] bg-[right_0.75rem_center] bg-no-repeat pr-9;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2364748b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2355637a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
 }
 
 /* The office list in the public directory sidebar: a slim, rounded scrollbar in a soft light tone that sits beside the list, not on it. */
@@ -314,8 +353,9 @@
   .ack-print-area {
     position: absolute;
     inset: 0 auto auto 0;
+    box-sizing: border-box;
     width: 100%;
-    max-width: none;
+    max-width: 100%;
     box-shadow: none;
     border: none;
   }
@@ -330,12 +370,20 @@
   .report-print-area {
     position: absolute;
     inset: 0 auto auto 0;
+    box-sizing: border-box;
     width: 100%;
-    max-width: none;
+    max-width: 100%;
     box-shadow: none;
     border: none;
   }
+  .report-print-area .table-shell,
+  .report-print-area .overflow-x-auto {
+    overflow: visible !important;
+    box-shadow: none;
+  }
   .report-print-area table {
+    min-width: 0 !important;
+    width: 100%;
     break-inside: auto;
   }
   .report-print-area tr {
@@ -365,9 +413,8 @@
     page: report;
   }
 
-  /* The official report is a wide, multi-column table: optimize column widths and type size for A4 landscape
-     instead of shrinking the whole table to fit. The Service column gets the most room for long service names;
-     the ten figure columns share the rest evenly, numbers staying right-aligned and tabular. */
+  /* The official report is a wide, multi-column table: optimize column widths and type size so both US Letter and
+     A4 landscape fit without clipping or horizontal overflow. The Service column gets 20%; figure columns share 80%. */
   .report-print-area [data-testid="report-figures"] table {
     table-layout: fixed;
     width: 100%;
@@ -390,16 +437,114 @@
   .report-print-area [data-testid="report-figures"] td:not(:first-child) {
     width: 8%;
   }
+
+  .report-print-area[data-testid="people-sheet"] table {
+    table-layout: fixed;
+    width: 100%;
+    font-size: 9pt;
+    font-family: var(--font-sans);
+  }
+  .report-print-area[data-testid="people-sheet"] th,
+  .report-print-area[data-testid="people-sheet"] td {
+    padding: 4pt 4pt;
+    white-space: normal;
+    word-break: break-word;
+    line-height: 1.25;
+  }
+  .report-print-area[data-testid="people-sheet"] th:first-child,
+  .report-print-area[data-testid="people-sheet"] td:first-child {
+    width: 18%;
+    text-align: left;
+  }
 }
 
-/* S8-55 / landscape report: A4, landscape, for the official PUP accomplishment report - a wide table of per-service
-   figures needs the extra horizontal room, so the orientation is forced rather than left to the printer. */
+/* S8-55 / P-01 landscape report: landscape orientation without hard-coding A4 only, so both US Letter and ISO A4 print cleanly. */
 @page report {
-  size: A4 landscape;
-  margin: 14mm 12mm 16mm;
+  size: landscape;
+  margin: 12mm 10mm 15mm;
   @bottom-center {
     content: "Page " counter(page) " of " counter(pages);
     font-size: 9pt;
     color: #475569;
+  }
+}
+
+/* Public Queue TV Display: 80:20 responsive layout (4fr queue monitoring left : 1fr full-height QR panel right). */
+.queue-tv-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-height: 100dvh;
+  padding: 12px;
+  overflow-x: clip;
+}
+
+.queue-tv-left {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.queue-monitoring {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.queue-qr-panel {
+  min-width: 0;
+  height: 100%;
+}
+
+@media (min-width: 960px) {
+  .queue-tv-layout {
+    grid-template-columns: minmax(0, 3fr) minmax(256px, 1fr);
+    gap: 16px;
+    padding: 14px 16px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .queue-tv-layout {
+    grid-template-columns: minmax(0, 4fr) minmax(260px, 1fr);
+    gap: 16px;
+    padding: 14px 16px;
+  }
+}
+
+@media (min-width: 1536px) {
+  .queue-tv-layout {
+    grid-template-columns: minmax(0, 4fr) minmax(280px, 1fr);
+    gap: 20px;
+    padding: 18px 20px;
+  }
+}
+
+@media (min-width: 960px) and (min-height: 660px) {
+  .queue-tv-layout {
+    height: 100dvh;
+    overflow: hidden;
+  }
+  .queue-monitoring {
+    flex: 1 1 0%;
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 960px) and (max-height: 840px) {
+  .queue-tv-left,
+  .queue-monitoring {
+    gap: 12px;
+  }
+}
+
+@media (min-width: 1536px) and (min-height: 860px) {
+  .queue-tv-left,
+  .queue-monitoring {
+    gap: 20px;
   }
 }

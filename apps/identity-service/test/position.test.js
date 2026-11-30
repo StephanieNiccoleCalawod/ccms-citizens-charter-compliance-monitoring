@@ -168,11 +168,12 @@ describe('CC046 more rules', () => {
     assert.equal((await call('position=_')).total, 0);
   });
 
-  it('only a Super Admin can read the accounts list, with or without the position filter', async () => {
-    for (const token of [tokens.head, tokens.staff]) {
-      assert.equal((await listRoute(req('GET', '/accounts?position=aide', { token }))).status, 403);
-      assert.equal((await listRoute(req('GET', '/accounts', { token }))).status, 403);
-    }
+  it('only a Super Admin or (office-scoped) Office Head can read the accounts list, with or without the position filter', async () => {
+    assert.equal((await listRoute(req('GET', '/accounts?position=aide', { token: tokens.staff }))).status, 403);
+    assert.equal((await listRoute(req('GET', '/accounts', { token: tokens.staff }))).status, 403);
+    // S8-22: an Office Head may list (forced to their own office), but the position filter they send is ignored just like office_id/role/status.
+    assert.equal((await listRoute(req('GET', '/accounts?position=aide', { token: tokens.head }))).status, 200);
+    assert.equal((await listRoute(req('GET', '/accounts', { token: tokens.head }))).status, 200);
     assert.equal((await listRoute(req('GET', '/accounts?position=aide'))).status, 401);
   });
 

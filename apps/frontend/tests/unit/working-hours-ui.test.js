@@ -146,7 +146,7 @@ describe('the "Add working hours" modal: the weekly schedule only', () => {
     assert.match(modal, /<p id="working-days-label" className="label">Working days<\/p>/);
     assert.match(modal, /label="Shift start"/);
     assert.match(modal, /label="Shift end"/);
-    assert.equal(SAVE_NOTE, 'Saving creates a new record. Results already computed won\'t change; only later computations follow this schedule. Times are in Asia/Manila.');
+    assert.equal(SAVE_NOTE, 'Saving creates a new record. Results already computed won\'t change; only later computations follow this schedule. Times are in Philippine time.');
     assert.match(modal, /<p>\{SAVE_NOTE\}<\/p>/);
   });
 

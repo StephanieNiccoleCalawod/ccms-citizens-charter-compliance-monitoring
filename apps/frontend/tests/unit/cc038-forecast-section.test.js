@@ -81,7 +81,7 @@ describe('CC038 RequestForecastChart', () => {
   });
 
   it('uses the CCCMS maroon color for the actual line', () => {
-    assert.match(chart, /#800000/);
+    assert.match(chart, /BRAND_MAROON/);
   });
 
   it('forecast line uses a dashed stroke', () => {

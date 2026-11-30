@@ -15,7 +15,7 @@ import { getInsightsOverview } from '../../lib/api/insights.js';
 import { getRatingSummary } from '../../lib/api/ratings.js';
 import { hasSatisfaction, lowRatingRows, withSatisfactionTab } from '../../lib/ui/case-flags.js';
 import { apiFetch } from '../../lib/auth/session.js';
-import { canViewInsights, insightsScope } from '../../lib/ui/analytics.js';
+import { canViewInsights, insightsScope, updatedLabel } from '../../lib/ui/analytics.js';
 import { PERIODS, buildDashboardTabs, dashboardAuditCounts } from '../../lib/ui/insights.js';
 import TermPeriodOptions, { useTerms } from '../forms/TermPeriodOptions.js';
 import { termPeriodText } from '../../lib/ui/term-period.js';
@@ -45,9 +45,9 @@ const ANCHOR_TO_TAB = Object.freeze({
   unusual: 'unusual',
 });
 
-// The analytics half of the Dashboard. Every section sits in a grid: one column on a phone, two equal columns from the lg size
-// (a tablet's sidebar is usually collapsed, so two columns fit there too). Cards in a row stretch to the same height.
-export const TWO_COLUMNS = 'grid items-stretch gap-4 lg:grid-cols-2';
+// The analytics half of the Dashboard. Every section sits in a grid: one column on a phone, two columns from the lg size
+// with items-start so short or empty cards do not stretch to match tall neighbours.
+export const TWO_COLUMNS = 'grid items-start gap-4 lg:grid-cols-2';
 
 function Loading() {
   return (
@@ -95,10 +95,7 @@ function LiveDashboardAnalytics({ user }) {
 
   const modelReqSeqRef = useRef(0);
   const loadedModelOfficeRef = useRef('');
-  const defaultCampusOffice = isCampusRole && !selectedOfficeId ? (offices[0]?.office_id ?? '') : '';
-  const modelOffice = scope.kind === 'office'
-    ? (scope.officeId ?? '')
-    : (selectedOfficeId || defaultCampusOffice);
+  const modelOffice = scope.kind === 'office' ? (scope.officeId ?? '') : selectedOfficeId;
   const modelOfficeRef = useRef(modelOffice);
   useEffect(() => {
     modelOfficeRef.current = modelOffice;
@@ -156,22 +153,14 @@ function LiveDashboardAnalytics({ user }) {
     deps: [period, selectedOfficeId, scope.kind, scope.officeId],
     load: async () => {
       const requestedOffice = isCampusRole ? selectedOfficeId : '';
-      const activeTarget = isCampusRole ? (selectedOfficeId || modelOfficeRef.current) : (scope.officeId ?? '');
+      const activeTarget = isCampusRole ? selectedOfficeId : (scope.officeId ?? '');
       const background = Boolean(activeTarget) && loadedModelOfficeRef.current === activeTarget;
-      // The risk and forecast cards fill in on their own (they have loading states), so the overview is shown as soon as it
-      // arrives instead of waiting for the slower of the three requests.
+      // The risk and forecast cards show "Choose an office" when Whole campus is active instead of defaulting to one office.
       const overviewRequest = getInsightsOverview({ period, officeId: requestedOffice });
-      if (activeTarget) loadModels(activeTarget, { background }).catch(() => {});
+      loadModels(activeTarget, { background }).catch(() => {});
       return overviewRequest;
     },
   });
-
-  // When a campus user lands with "Whole campus" selected, fetch models once the first active office arrives.
-  useEffect(() => {
-    if (!scope.ok || !isCampusRole || selectedOfficeId || !defaultCampusOffice) return;
-    if (loadedModelOfficeRef.current === defaultCampusOffice) return;
-    Promise.resolve().then(() => loadModels(defaultCampusOffice, { background: false }));
-  }, [scope.ok, isCampusRole, selectedOfficeId, defaultCampusOffice, loadModels]);
 
   const names = useMemo(() => ({
     offices: Object.fromEntries(offices.map((o) => [o.office_id, o.office_name])),
@@ -195,11 +184,9 @@ function LiveDashboardAnalytics({ user }) {
   const lateRiskView = useMemo(
     () => dashboardLateRisk({
       lateRisk: models.lateRisk,
-      officeName: isCampusRole && !selectedOfficeId && activeModelOfficeName
-        ? `Showing ${activeModelOfficeName} (choose an office above to change)`
-        : activeModelOfficeName,
+      officeName: activeModelOfficeName,
     }),
-    [models.lateRisk, isCampusRole, selectedOfficeId, activeModelOfficeName],
+    [models.lateRisk, activeModelOfficeName],
   );
   const insightItems = useMemo(
     () => dashboardKeyInsights({
@@ -236,8 +223,8 @@ function LiveDashboardAnalytics({ user }) {
   }, [ratingFrom, ratingTo, selectedOfficeId, ratingKey]);
   const showSatisfaction = hasSatisfaction(ratings);
   const dashboardTabs = useMemo(
-    () => withSatisfactionTab(buildDashboardTabs(tabCounts), showSatisfaction, lowRatingRows(ratings, effectiveScope).length),
-    [tabCounts, showSatisfaction, ratings, effectiveScope],
+    () => withSatisfactionTab(buildDashboardTabs({ ...tabCounts, isCampusRole }), showSatisfaction, lowRatingRows(ratings, effectiveScope).length),
+    [tabCounts, isCampusRole, showSatisfaction, ratings, effectiveScope],
   );
 
   const navigateAnchor = useCallback((anchorId) => {
@@ -271,9 +258,7 @@ function LiveDashboardAnalytics({ user }) {
   if (status === 'loading' && !overview) return <Loading />;
   if (status === 'error' && !overview) return <StatusBanner variant="error" message={error} />;
 
-  const forecastScopeNote = isCampusRole && !selectedOfficeId && activeModelOfficeName
-    ? `Showing ${activeModelOfficeName} (choose an office above to switch)`
-    : activeModelOfficeName;
+  const forecastScopeNote = activeModelOfficeName;
 
   return (
     <div
@@ -295,7 +280,7 @@ function LiveDashboardAnalytics({ user }) {
       {refreshError ? (
         <StatusBanner
           variant="error"
-          message={`The latest refresh failed, so these figures are from ${lastUpdated ? 'the previous update' : 'earlier'}. ${refreshError}`}
+          message={`The latest refresh failed, so these figures are from ${lastUpdated ? updatedLabel(lastUpdated).replace(/^Updated /, '') : 'earlier'}. ${refreshError}`}
         />
       ) : null}
 
@@ -340,7 +325,7 @@ function LiveDashboardAnalytics({ user }) {
         tabs={dashboardTabs}
         value={activeTab}
         onChange={setActiveTab}
-        supportingText="Select a service for details"
+        supportingText={activeTab === 'charter' ? 'Select a service for details' : null}
       />
 
       <div {...tabPanelProps('dashboard', 'overview')} hidden={activeTab !== 'overview'} className="space-y-4 focus:outline-none">

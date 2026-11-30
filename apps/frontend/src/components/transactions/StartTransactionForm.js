@@ -53,7 +53,7 @@ import {
 
 // The element to focus for each field error, so a keyboard or screen-reader user lands on the first problem.
 const FIELD_ID = { queue_ticket: 'start-queue-ticket', started_at: 'start-past-start', ended_at: 'start-past-end', backdate_reason: 'start-past-reason', service: 'start-service', client_type: 'start-client-type', registry: 'start-registry', registry_miss_reason: 'start-registry-reason', registry_miss_note: 'start-registry-note', client_reference: 'start-reference', client_email: 'start-email', counter: 'start-counter', requirements: 'start-requirements' };
-const FIELD_ORDER = ['service', 'queue_ticket', 'standard', 'started_at', 'ended_at', 'backdate_reason', 'client_type', 'registry', 'registry_miss_reason', 'registry_miss_note', 'client_reference', 'client_email', 'requirements', 'counter'];
+const FIELD_ORDER = ['service', 'queue_ticket', 'standard', 'requirements', 'client_type', 'registry', 'registry_miss_reason', 'registry_miss_note', 'client_reference', 'client_email', 'started_at', 'ended_at', 'backdate_reason', 'counter'];
 
 // A titled block of the form: a card on the page, and in the modal a plain block with a thin divider (no card borders), like the
 // other CCMS modal forms.
@@ -88,7 +88,9 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
   const [counters, setCounters] = useState({ state: 'idle', items: [], message: null }); // idle | loading | ready | failed
   // CC040: today's tickets of the chosen service's office (optional; a failure never blocks a Start without a ticket).
   const [tickets, setTickets] = useState({ state: 'idle', officeId: null, options: [] }); // idle | loading | ready | failed
+  const [ticketRequestedServices, setTicketRequestedServices] = useState([]);
   const latestTickets = useRef(0);
+  const prefilledRef = useRef(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const [banner, setBanner] = useState(null); // { kind, message, conflict }
   const [submitting, setSubmitting] = useState(false);
@@ -205,6 +207,66 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
     loadForService(serviceId, service.office_id);
     if (past.enabled) loadPastStandard(serviceId, past.started_at);
   }
+
+  const prefillActionsRef = useRef({ loadForService, loadTickets });
+  useEffect(() => {
+    prefillActionsRef.current = { loadForService, loadTickets };
+  });
+
+  // Preselect queue_ticket_id and its persisted service_id when navigated from Queue Management's Start Transaction link.
+  useEffect(() => {
+    if (embedded || prefilledRef.current || services.loading || (!settings.loaded && !settings.error)) return undefined;
+    if (typeof window === 'undefined') return undefined;
+    const params = new URLSearchParams(window.location.search);
+    const ticketIdParam = (params.get('queue_ticket_id') ?? '').trim();
+    const serviceIdParam = (params.get('service_id') ?? '').trim();
+    const officeIdParam = (params.get('office_id') ?? '').trim();
+    if (!ticketIdParam && !serviceIdParam) return undefined;
+
+    prefilledRef.current = true;
+    let alive = true;
+    const pickSelectable = (id, expectedOffice = null) =>
+      services.items.find(
+        (s) => s.service_id === id && isSelectable(s) && (!expectedOffice || s.office_id === expectedOffice),
+      ) ?? null;
+
+    const initialService = serviceIdParam ? pickSelectable(serviceIdParam, officeIdParam || null) ?? pickSelectable(serviceIdParam, null) : null;
+    const boardOfficeId = officeIdParam || initialService?.office_id || user.officeId || '';
+    const boardPromise = ticketIdParam && boardOfficeId
+      ? getQueueBoard(boardOfficeId).catch(() => null)
+      : Promise.resolve(null);
+
+    boardPromise.then((boardData) => {
+      if (!alive) return;
+      const allTickets = [...(boardData?.called ?? []), ...(boardData?.waiting ?? [])];
+      const matchedTicket = ticketIdParam ? allTickets.find((t) => t.ticket_id === ticketIdParam) ?? null : null;
+      const persistedServices = Array.isArray(matchedTicket?.services) ? matchedTicket.services : [];
+      const fallbackServiceId = persistedServices[0]?.service_id ?? '';
+      const targetService = pickSelectable(serviceIdParam || fallbackServiceId, boardData?.office_id || null)
+        ?? (serviceIdParam ? pickSelectable(serviceIdParam, null) : null)
+        ?? (fallbackServiceId ? pickSelectable(fallbackServiceId, null) : null);
+      const effectiveOfficeId = targetService?.office_id ?? boardData?.office_id ?? (officeIdParam || null);
+
+      setTicketRequestedServices(persistedServices);
+      if (boardData && effectiveOfficeId) {
+        latestTickets.current += 1;
+        setTickets({ state: 'ready', officeId: effectiveOfficeId, options: ticketPickerOptions(boardData) });
+      } else if (effectiveOfficeId) {
+        prefillActionsRef.current.loadTickets(effectiveOfficeId);
+      }
+
+      setForm((f) => ({
+        ...f,
+        ...(targetService ? { service_id: targetService.service_id } : {}),
+        ...(ticketIdParam ? { queue_ticket_id: matchedTicket ? matchedTicket.ticket_id : ticketIdParam } : {}),
+      }));
+      if (targetService) {
+        prefillActionsRef.current.loadForService(targetService.service_id, targetService.office_id);
+      }
+    });
+
+    return () => { alive = false; };
+  }, [embedded, services.loading, services.items, settings.loaded, settings.error, user.officeId]);
 
   const set = (name) => (e) => {
     setForm((f) => ({ ...f, [name]: e.target.value }));
@@ -377,6 +439,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
     setCounters({ state: 'idle', items: [], message: null });
     latestTickets.current += 1;
     setTickets({ state: 'idle', officeId: null, options: [] });
+    setTicketRequestedServices([]);
     setPast({ ...EMPTY_PAST });
     setPastStandard({ state: 'idle', data: null, message: null });
     setLock(null);
@@ -408,7 +471,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
             </div>
             <div>
               <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Started</dt>
-              <dd className="text-sm text-slate-800">{formatDateTime(result.started_at) || '-'} (Asia/Manila)</dd>
+              <dd className="text-sm text-slate-800">{formatDateTime(result.started_at) || '-'} (Philippine time)</dd>
             </div>
             <div>
               <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Client type</dt>
@@ -417,12 +480,12 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
             {result.ended_at ? (
               <div>
                 <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Ended</dt>
-                <dd className="text-sm text-slate-800" data-testid="ended-at">{formatDateTime(result.ended_at) || '-'} (Asia/Manila)</dd>
+                <dd className="text-sm text-slate-800" data-testid="ended-at">{formatDateTime(result.ended_at) || '-'} (Philippine time)</dd>
               </div>
             ) : null}
             {result.is_backdated === true ? (
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Entered after the fact</dt>
+                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Late entry</dt>
                 <dd className="text-sm text-slate-800" data-testid="backdated">Yes{result.backdate_reason ? <span className="block whitespace-pre-line text-xs text-slate-600" data-testid="backdate-reason">{result.backdate_reason}</span> : null}</dd>
               </div>
             ) : null}
@@ -524,6 +587,32 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
             clearLabel="Clear the chosen service"
           />
           <FieldError id="start-service-error">{fieldErrors.service}</FieldError>
+          {ticketRequestedServices.length > 1 ? (
+            <div className="mt-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3" data-testid="linked-ticket-services">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#55637A]">
+                Requested on linked ticket ({ticketRequestedServices.length})
+              </p>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {ticketRequestedServices.map((svc) => {
+                  const active = form.service_id === svc.service_id;
+                  return (
+                    <button
+                      key={svc.service_id}
+                      type="button"
+                      onClick={() => chooseService(svc.service_id)}
+                      className={`cursor-pointer rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                        active
+                          ? 'border-[#800000] bg-[#FDF2F2] text-[#800000]'
+                          : 'border-[#E2E8F0] bg-white text-[#202938] hover:border-[#800000]'
+                      }`}
+                    >
+                      {svc.service_name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
         </div>
       </Section>
 
@@ -547,77 +636,6 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
         </Section>
       ) : null}
 
-      {!pastAllowed && grantKeys !== null && canRequestAccess(user.role)
-        ? <LockedNotice permissionKey="RECORD_PAST_TRANSACTIONS" role={user.role} message="Recording a transaction that already happened is not open for your office. You don’t have access to this yet." />
-        : null}
-      {pastAllowed ? <Section flat={embedded} title="Late entry" id="past-heading">
-        <Checkbox
-          id="start-past"
-          checked={past.enabled}
-          onChange={(e) => togglePast(e.target.checked)}
-          label="This was already done. I am recording it now."
-          description="Enter the real start and end time. A reason is required, and this transaction will be marked as a late entry in the records. Times are Philippine time. The service standard that was in effect on the start date is used automatically."
-        />
-        {past.enabled ? (
-          <div className="mt-4 space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label className="label" htmlFor="start-past-start">Started (Manila time)</label>
-                <input id="start-past-start" type="datetime-local" className="input" value={past.started_at} onChange={(e) => setPastField('started_at', e.target.value)} onBlur={() => validatePastField('started_at')} aria-invalid={fieldErrors.started_at ? true : undefined} aria-describedby={fieldErrors.started_at ? 'start-past-start-error' : undefined} />
-                <FieldError id="start-past-start-error">{fieldErrors.started_at}</FieldError>
-              </div>
-              <div>
-                <div className="pt-6">
-                  <Checkbox id="start-manual-end" checked={past.manual_end} onChange={(e) => setPast((p) => ({ ...p, manual_end: e.target.checked, ended_at: e.target.checked ? p.ended_at : '' }))} label="Enter end time manually" />
-                </div>
-              </div>
-            </div>
-            {past.manual_end ? (
-              <div className="sm:w-1/2">
-                <label className="label" htmlFor="start-past-end">Ended (Manila time)</label>
-                <input id="start-past-end" type="datetime-local" className="input" value={past.ended_at} onChange={(e) => setPastField('ended_at', e.target.value)} onBlur={() => validatePastField('ended_at')} aria-invalid={fieldErrors.ended_at ? true : undefined} aria-describedby={fieldErrors.ended_at ? 'start-past-end-error' : undefined} />
-                <FieldError id="start-past-end-error">{fieldErrors.ended_at}</FieldError>
-                <p className="mt-1 text-xs text-slate-500">With an end time, the transaction is recorded as completed in one step and the system works out the result.</p>
-              </div>
-            ) : null}
-            <div>
-              <label className="label" htmlFor="start-past-reason">Why is this entered after the fact?</label>
-              <textarea id="start-past-reason" className="input min-h-20" value={past.reason} maxLength={BACKDATE_REASON_MAX} onChange={(e) => setPastField('reason', e.target.value)} onBlur={() => validatePastField('backdate_reason')} aria-invalid={fieldErrors.backdate_reason ? true : undefined} aria-describedby={fieldErrors.backdate_reason ? 'start-past-reason-error' : undefined} />
-              <FieldError id="start-past-reason-error">{fieldErrors.backdate_reason}</FieldError>
-            </div>
-          </div>
-        ) : null}
-      </Section> : null}
-
-      {lock ? (
-        <section className="card border-amber-300 p-5" aria-labelledby="lock-heading" data-testid="unclear-write">
-          <h2 id="lock-heading" className="mb-2 text-lg">Check before trying again</h2>
-          <p className="text-sm text-slate-700">{BACKDATE_MESSAGES.ambiguous}</p>
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            <button type="button" className="btn-secondary" onClick={checkSavedRecords} disabled={lock.state === 'loading' || !manilaDateOf(past.started_at)}>
-              {lock.state === 'loading' ? 'Checking…' : lock.checked ? 'Check again' : 'Check saved records'}
-            </button>
-            {lock.state === 'failed' ? <span className="text-sm text-red-700">{BACKDATE_MESSAGES.checkFailed}</span> : null}
-          </div>
-          {lock.checked ? (
-            <div className="mt-3 text-sm text-slate-700" data-testid="saved-records">
-              {lock.records.length === 0 ? <p>No record of this service starting on that day was found. You can submit again.</p> : (
-                <>
-                  <p>Records of this service that started on that day (if yours is here, do not submit again):</p>
-                  <ul className="mt-2 space-y-1">
-                    {lock.records.map((r) => (
-                      <li key={r.transaction_id}>
-                        <span className="font-mono font-semibold">{r.tracking_no}</span> ({statusLabel(r.status)}, started {formatDateTime(r.started_at) || '-'}){r.is_backdated ? ', entered after the fact' : ''}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-            </div>
-          ) : null}
-        </section>
-      ) : null}
-
       {/* Shown only after a service is chosen; no empty card or "choose a service" text before that. */}
       {form.service_id ? (
         <Section flat={embedded} title={past.enabled ? 'Standard in force on the day of the start' : 'Standard in force today'} id="standard-heading">
@@ -634,7 +652,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
                   </div>
                   <div>
                     <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Classification</dt>
-                    <dd className="text-sm text-slate-800">{classificationLabel(pastStandard.data.classification)}</dd>
+                    <dd className="mt-1"><StatusBadge variant={pastStandard.data.classification}>{classificationLabel(pastStandard.data.classification)}</StatusBadge></dd>
                   </div>
                   <div>
                     <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Office</dt>
@@ -666,7 +684,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
                 </div>
                 <div>
                   <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Classification</dt>
-                  <dd className="text-sm text-slate-800">{classificationLabel(std.classification)}</dd>
+                  <dd className="mt-1"><StatusBadge variant={std.classification}>{classificationLabel(std.classification)}</StatusBadge></dd>
                 </div>
                 <div>
                   <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Office</dt>
@@ -741,12 +759,84 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
             <FieldError id="start-email-error">{fieldErrors.client_email}</FieldError>
           </div>
           <div>
-            <label className="label" htmlFor="start-reference">Client reference (optional): student number or ID</label>
+            <label className="label" htmlFor="start-reference">Client reference (optional)</label>
+            <p className="mb-1 text-xs text-ink-muted">Student number or ID</p>
             <input id="start-reference" className="input" value={form.client_reference} onChange={set('client_reference')} maxLength={REFERENCE_MAX} autoComplete="off" aria-invalid={fieldErrors.client_reference ? true : undefined} aria-describedby={fieldErrors.client_reference ? 'start-reference-error' : undefined} />
             <FieldError id="start-reference-error">{fieldErrors.client_reference}</FieldError>
           </div>
         </div>
       </Section>
+
+      {!pastAllowed && grantKeys !== null && canRequestAccess(user.role)
+        ? <LockedNotice permissionKey="RECORD_PAST_TRANSACTIONS" role={user.role} message="Recording a transaction that already happened is not open for your office. You don’t have access to this yet." />
+        : null}
+      {pastAllowed ? <Section flat={embedded} title="Late entry" id="past-heading">
+        <Checkbox
+          id="start-past"
+          checked={past.enabled}
+          onChange={(e) => togglePast(e.target.checked)}
+          label="This was already done. I am recording it now."
+          description="Enter the real start and end time. A reason is required, and this transaction will be marked as a late entry in the records. Times are Philippine time. The service standard that was in effect on the start date is used automatically."
+        />
+        {past.enabled ? (
+          <div className="mt-4 space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="label" htmlFor="start-past-start">Started (Philippine time)</label>
+                <input id="start-past-start" type="datetime-local" className="input" value={past.started_at} onChange={(e) => setPastField('started_at', e.target.value)} onBlur={() => validatePastField('started_at')} aria-invalid={fieldErrors.started_at ? true : undefined} aria-describedby={fieldErrors.started_at ? 'start-past-start-error' : undefined} />
+                <FieldError id="start-past-start-error">{fieldErrors.started_at}</FieldError>
+              </div>
+              <div>
+                <div className="pt-6">
+                  <Checkbox id="start-manual-end" checked={past.manual_end} onChange={(e) => setPast((p) => ({ ...p, manual_end: e.target.checked, ended_at: e.target.checked ? p.ended_at : '' }))} label="Enter end time manually" />
+                </div>
+              </div>
+            </div>
+            {past.manual_end ? (
+              <div className="sm:w-1/2">
+                <label className="label" htmlFor="start-past-end">Ended (Philippine time)</label>
+                <input id="start-past-end" type="datetime-local" className="input" value={past.ended_at} onChange={(e) => setPastField('ended_at', e.target.value)} onBlur={() => validatePastField('ended_at')} aria-invalid={fieldErrors.ended_at ? true : undefined} aria-describedby={fieldErrors.ended_at ? 'start-past-end-error' : undefined} />
+                <FieldError id="start-past-end-error">{fieldErrors.ended_at}</FieldError>
+                <p className="mt-1 text-xs text-slate-500">With an end time, the transaction is recorded as completed in one step and the system works out the result.</p>
+              </div>
+            ) : null}
+            <div>
+              <label className="label" htmlFor="start-past-reason">Reason for late entry</label>
+              <textarea id="start-past-reason" className="input min-h-20" value={past.reason} maxLength={BACKDATE_REASON_MAX} onChange={(e) => setPastField('reason', e.target.value)} onBlur={() => validatePastField('backdate_reason')} aria-invalid={fieldErrors.backdate_reason ? true : undefined} aria-describedby={fieldErrors.backdate_reason ? 'start-past-reason-error' : undefined} />
+              <FieldError id="start-past-reason-error">{fieldErrors.backdate_reason}</FieldError>
+            </div>
+          </div>
+        ) : null}
+      </Section> : null}
+
+      {lock ? (
+        <section className="card border-amber-300 p-5" aria-labelledby="lock-heading" data-testid="unclear-write">
+          <h2 id="lock-heading" className="mb-2 text-lg">Check before trying again</h2>
+          <p className="text-sm text-slate-700">{BACKDATE_MESSAGES.ambiguous}</p>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <button type="button" className="btn-secondary" onClick={checkSavedRecords} disabled={lock.state === 'loading' || !manilaDateOf(past.started_at)}>
+              {lock.state === 'loading' ? 'Checking…' : lock.checked ? 'Check again' : 'Check saved records'}
+            </button>
+            {lock.state === 'failed' ? <span className="text-sm text-red-700">{BACKDATE_MESSAGES.checkFailed}</span> : null}
+          </div>
+          {lock.checked ? (
+            <div className="mt-3 text-sm text-slate-700" data-testid="saved-records">
+              {lock.records.length === 0 ? <p>No record of this service starting on that day was found. You can submit again.</p> : (
+                <>
+                  <p>Records of this service that started on that day (if yours is here, do not submit again):</p>
+                  <ul className="mt-2 space-y-1">
+                    {lock.records.map((r) => (
+                      <li key={r.transaction_id}>
+                        <span className="font-mono font-semibold">{r.tracking_no}</span> ({statusLabel(r.status)}, started {formatDateTime(r.started_at) || '-'}){r.is_backdated ? ', late entry' : ''}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </div>
+          ) : null}
+        </section>
+      ) : null}
 
       {countersEnabled ? (
         <Section flat={embedded} title="Counter" id="counter-heading">
@@ -780,7 +870,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
       <div className={embedded ? 'flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-slate-200 bg-white px-6 py-4' : 'flex flex-wrap items-center gap-3'}>
         {embedded && onCancel ? (
           <button type="button" className="btn-secondary order-2" onClick={onCancel} disabled={submitting}>
-            Cancel
+            Close
           </button>
         ) : null}
         <SubmitButton
@@ -790,7 +880,21 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
           busyLabel="Creating…"
           className={`btn-primary${embedded ? ' order-3' : ''}`}
         />
-        {!ready && form.service_id ? <span className={`text-sm text-slate-500${embedded ? ' order-1 mr-auto' : ''}`}>Confirm every required document to continue.</span> : null}
+        {!ready ? (
+          <span className={`text-sm text-ink-muted${embedded ? ' order-1 mr-auto' : ''}`}>
+            {!form.service_id
+              ? 'Choose a service above to begin.'
+              : documents.state === 'loading' || standard.state === 'loading'
+                ? 'Loading service details…'
+                : !documentsReady
+                  ? 'Required documents must load before starting.'
+                  : !allConfirmed(items, checks)
+                    ? 'Confirm every required document above to continue.'
+                    : locked
+                      ? 'Check saved records above before trying again.'
+                      : 'Complete the required fields to continue.'}
+          </span>
+        ) : null}
       </div>
       <ConfirmDialog
         open={outsideDraft !== null}

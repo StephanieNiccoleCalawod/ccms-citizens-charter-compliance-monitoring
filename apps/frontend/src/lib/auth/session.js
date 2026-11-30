@@ -49,6 +49,16 @@ let sessionLimitsOn = false;
 let refreshing = null;
 let hydrated = false;
 let rejection = null;
+let verifiedSessionUser = null;
+
+/** Active verified session user cached post-hydration across client navigations (null on SSR/first hydration). */
+export function getVerifiedSessionUser() {
+  return verifiedSessionUser;
+}
+
+export function setVerifiedSessionUser(user) {
+  verifiedSessionUser = user ?? null;
+}
 
 /** Why the last token was refused (ROLE_NOT_RECOGNIZED), or null. Lets screens explain a sign-out. */
 export function sessionRejection() {
@@ -89,6 +99,7 @@ function persist() {
 export function clearToken() {
   accessToken = null;
   expiresAt = 0;
+  verifiedSessionUser = null;
   persist();
 }
 
@@ -201,7 +212,9 @@ function storeToken(data) {
   accessToken = data.access_token;
   expiresAt = Date.now() + data.expires_in * 1000;
   renewedAt = Date.now();
-  if (!tokenUser()) return false;
+  const user = tokenUser();
+  if (!user) return false;
+  if (verifiedSessionUser !== null) verifiedSessionUser = user;
   rejection = null;
   persist();
   return true;

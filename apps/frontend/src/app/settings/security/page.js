@@ -10,16 +10,24 @@ import TableState from '../../../components/ui/TableState.js';
 import { getSessionPolicy } from '../../../lib/api/account.js';
 import { SESSION_POLICY_OFF_NOTE, formatLimit } from '../../../lib/ui/account.js';
 
+let cachedSessionPolicy = null;
+
 // S8-34: the sign-in limits the server enforces for each role, read-only. The values come from Identity, never from this page.
 export function SecurityAndSessions() {
-  const [policy, setPolicy] = useState(null);
+  const [policy, setPolicy] = useState(() => cachedSessionPolicy);
   const [error, setError] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
     getSessionPolicy()
-      .then((data) => !cancelled && setPolicy(data))
-      .catch((err) => !cancelled && setError(err.message));
+      .then((data) => {
+        if (cancelled) return;
+        cachedSessionPolicy = data;
+        setPolicy(data);
+      })
+      .catch((err) => {
+        if (!cancelled && !cachedSessionPolicy) setError(err.message);
+      });
     return () => { cancelled = true; };
   }, []);
 

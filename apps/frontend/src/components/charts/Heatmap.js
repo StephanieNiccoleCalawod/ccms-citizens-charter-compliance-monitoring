@@ -9,18 +9,29 @@ const NO_DATA_FILL = 'repeating-linear-gradient(45deg,#f1efe9,#f1efe9 3px,#d9d6c
 
 export function HeatLegend() {
   return (
-    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1" aria-label="Colour legend">
-      {HEAT_BANDS.map((b) => (
-        <li key={b.label} className="inline-flex items-center gap-2 text-xs text-slate-700">
-          <span aria-hidden="true" className="inline-block h-3.5 w-5 rounded-sm border border-black/10" style={{ background: b.bg }} />
-          {b.label}
+    <div className="space-y-1">
+      <ul className="flex flex-wrap items-center gap-x-4 gap-y-1" aria-label="Colour legend">
+        {HEAT_BANDS.map((b) => (
+          <li key={b.label} className="inline-flex items-center gap-1.5 text-xs text-slate-700">
+            <span
+              aria-hidden="true"
+              className="inline-flex h-4 w-5 items-center justify-center rounded-sm border border-black/10 text-[10px] font-bold"
+              style={{ background: b.bg, color: b.fg }}
+            >
+              {b.mark}
+            </span>
+            {b.label}
+          </li>
+        ))}
+        <li className="inline-flex items-center gap-1.5 text-xs text-slate-700">
+          <span aria-hidden="true" className="inline-block h-4 w-5 rounded-sm border border-black/10" style={{ background: NO_DATA_FILL }} />
+          No data
         </li>
-      ))}
-      <li className="inline-flex items-center gap-2 text-xs text-slate-700">
-        <span aria-hidden="true" className="inline-block h-3.5 w-5 rounded-sm border border-black/10" style={{ background: NO_DATA_FILL }} />
-        No data
-      </li>
-    </ul>
+      </ul>
+      <p className="text-xs text-[#55637A]">
+        Needs attention and Delayed use our own starting limits (95% target, 80% floor), not a Citizen&rsquo;s Charter rule.
+      </p>
+    </div>
   );
 }
 
@@ -47,16 +58,16 @@ export default function Heatmap({ periods, rows, caption }) {
               {periods.map((p) => {
                 const value = byPeriod.get(p.key) ?? null;
                 const band = heatBand(value);
-                const label = `${row.officeName}, ${p.label}: ${value === null ? 'no data' : `${value}%`}`;
+                const label = `${row.officeName}, ${p.label}: ${value === null ? 'no data' : `${value}% (${band.label})`}`;
                 return (
                   <td key={p.key} className="group relative p-0.5 text-center">
                     <div
                       tabIndex={0}
                       aria-label={label}
-                      className="rounded-md px-1 py-2 font-sans text-xs font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon"
+                      className="rounded-md px-1.5 py-2 font-sans text-xs font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon"
                       style={band ? { background: band.bg, color: band.fg } : { background: NO_DATA_FILL, color: '#52514e' }}
                     >
-                      {value === null ? '-' : `${value}%`}
+                      {value === null ? '-' : `${band.mark} ${value}%`}
                     </div>
                     <span role="tooltip" className="pointer-events-none absolute left-1/2 top-full z-20 mt-1 hidden -translate-x-1/2 whitespace-nowrap rounded-lg border border-line bg-white px-3 py-1.5 text-xs text-slate-900 shadow-md group-focus-within:block group-hover:block">
                       {label}

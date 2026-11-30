@@ -20,17 +20,18 @@ const staffTab = read('src/components/dashboard/office-head/StaffPerformanceTab.
 const complianceTab = read('src/components/dashboard/office-head/ComplianceServiceTab.js');
 const complaintsTab = read('src/components/dashboard/office-head/ComplaintsTab.js');
 
-describe('navigation and landing change for the Office Head only', () => {
-  it('Office Head lands on the Dashboard and has no separate Office Home item; Office Staff is unchanged', () => {
+describe('navigation and landing for Office Head and Office Staff', () => {
+  it('Office Head and Office Staff both land on the Dashboard and have no separate Office Home item', () => {
     assert.equal(landingForRole(ROLES.OFFICE_HEAD), '/');
-    assert.equal(landingForRole(ROLES.OFFICE_STAFF), '/office');
+    assert.equal(landingForRole(ROLES.OFFICE_STAFF), '/');
 
     const headNav = appNavForRole(ROLES.OFFICE_HEAD);
     assert.equal(headNav.some((i) => i.href === '/office'), false, 'Office Head keeps no /office nav item');
     assert.ok(['/', '/services', '/calendar'].every((href) => headNav.some((i) => i.href === href)));
 
     const staffNav = appNavForRole(ROLES.OFFICE_STAFF);
-    assert.ok(staffNav.some((i) => i.href === '/office' && i.label === 'Office Home'), 'Office Staff keeps Office Home');
+    assert.equal(staffNav.some((i) => i.href === '/office' || i.label === 'Office Home'), false, 'Office Staff has no Office Home item');
+    assert.ok(['/', '/services', '/calendar'].every((href) => staffNav.some((i) => i.href === href)));
   });
 });
 
@@ -40,10 +41,11 @@ describe('app/page.js branches the signed-in Dashboard by role', () => {
   });
 });
 
-describe('app/office/page.js redirects the Office Head, keeps Office Staff on Office Home', () => {
-  it('branches by role inside the render-prop; Office Staff still gets KpiHome', () => {
+describe('app/office/page.js redirects both Office Head and Office Staff to the Dashboard', () => {
+  it('redirects all allowed roles to / instead of rendering KpiHome', () => {
     assert.match(officePage, /allowedRoles=\{\[ROLES\.OFFICE_HEAD, ROLES\.OFFICE_STAFF\]\}/);
-    assert.match(officePage, /user\.role === ROLES\.OFFICE_HEAD \? <RedirectToDashboard \/> : <KpiHome user=\{user\} \/>/);
+    assert.match(officePage, /<RedirectToDashboard \/>/);
+    assert.doesNotMatch(officePage, /<KpiHome/);
     assert.match(officePage, /router\.replace\('\/'\)/);
   });
 });
@@ -56,11 +58,11 @@ describe('the four persistent operational KPI cards', () => {
     assert.match(kpiRow, /tilesFor\(totals\)/);
   });
 
-  it('shows Received, Completed, Pending Now and Late, with Late in the danger tone and Pending Now labelled as current workload', () => {
+  it('shows Received, Completed, Pending Now and Finished late with conditional danger tone and Pending Now labelled as current workload', () => {
     assert.match(kpiRow, /label="Received"/);
     assert.match(kpiRow, /label="Completed"/);
-    assert.match(kpiRow, /label="Pending Now"[\s\S]{0,80}note="Current open workload"/);
-    assert.match(kpiRow, /label="Late"[\s\S]{0,40}tone="danger"/);
+    assert.match(kpiRow, /label="Open now"[\s\S]{0,80}note="Current open workload"/);
+    assert.match(kpiRow, /label="Finished late"[\s\S]{0,80}tone=\{Number\(byKey\.late\?\.value\) > 0 \? 'danger' : 'default'\}/);
   });
 
   it('Pending Now is the current open count, independent of the selected period (tilesFor\'s pending key)', () => {
@@ -71,8 +73,8 @@ describe('the four persistent operational KPI cards', () => {
 });
 
 describe('the five dashboard tabs', () => {
-  it('are Executive Overview, Operations, Staff Performance, Compliance and Service Performance, and Complaints', () => {
-    for (const label of ['Executive Overview', 'Operations', 'Staff Performance', 'Compliance and Service Performance', 'Complaints']) {
+  it('are Overview, Operations, Staff Performance, Compliance and Service Performance, and Complaints', () => {
+    for (const label of ['Overview', 'Operations', 'Staff Performance', 'Compliance and Service Performance', 'Complaints']) {
       assert.ok(dashboard.includes(`label: '${label}'`), `missing tab: ${label}`);
     }
   });

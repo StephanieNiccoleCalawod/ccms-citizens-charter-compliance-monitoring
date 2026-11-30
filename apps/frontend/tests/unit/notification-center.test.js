@@ -72,6 +72,8 @@ describe('Notice details window', () => {
     assert.deepEqual(noticePage({ key: 'complaint:not-an-id:RESOLVED', kind: 'COMPLAINT', href: '/complaints' }), { href: '/complaints', label: 'Complaints' });
     assert.deepEqual(noticePage({ key: 'calendar:9', kind: 'CALENDAR', href: '/calendar' }), { href: '/calendar?tab=holidays', label: 'Holidays and suspensions' });
     assert.deepEqual(noticePage({ href: '/late-risk' }), { href: '/late-risk', label: 'Chance of finishing late' });
+    // S8-52 §6: a report-grant approval links to Reports, so "Where to see it" names a real page instead of "Access".
+    assert.deepEqual(noticePage({ key: 'access:2', kind: 'ACCESS', href: '/reports' }), { href: '/reports', label: 'Reports' });
     assert.equal(noticePage({}), null);
     assert.ok(noticeDetails({ key: 'access:1', kind: 'ACCESS', text: 'x', href: '/access' }).some((r) => r.value === 'Access Notification'));
     assert.equal(noticeDetails({ key: 'k', kind: 'WHAT', text: 'x' }).length, 1); // an unknown kind still opens, with no page button

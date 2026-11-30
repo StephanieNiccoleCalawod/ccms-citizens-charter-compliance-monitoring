@@ -8,7 +8,7 @@ import { activeNavHref, appNavForRole } from '../../lib/auth/permissions.js';
 import { ROLES, ROLE_LABELS } from 'ccms-shared/roles';
 import { BRAND } from '../../lib/constants/brand.js';
 import { ROLE_NOT_RECOGNIZED, ROLE_NOT_RECOGNIZED_MESSAGE, isRoleAllowed } from '../../lib/auth/guards.js';
-import { getAccessToken, redirectToLogin, refreshSession, sessionRejection } from '../../lib/auth/session.js';
+import { getAccessToken, getVerifiedSessionUser, redirectToLogin, refreshSession, sessionRejection, setVerifiedSessionUser } from '../../lib/auth/session.js';
 import { useSignOut } from '../../lib/auth/useSignOut.js';
 import { getMe } from '../../lib/api/account.js';
 import { initials, staffAccessFrom } from '../../lib/ui/account.js';
@@ -36,8 +36,10 @@ let activeSessionUser = null;
 let activeSidebarCollapsed = null;
 
 function getInitialState() {
-  if (activeSessionUser) {
-    return { status: 'ready', user: activeSessionUser, message: null };
+  const verified = getVerifiedSessionUser();
+  const user = verified ? (activeSessionUser ?? verified) : null;
+  if (user) {
+    return { status: 'ready', user, message: null };
   }
   return { status: 'loading', user: null, message: null };
 }
@@ -112,6 +114,7 @@ export default function AppShell({ title, subtitle, eyebrow, breadcrumb, headerR
         if (cancelled) return;
         if (user) {
           activeSessionUser = user;
+          setVerifiedSessionUser(user);
           if (activeSidebarCollapsed === null && typeof window !== 'undefined') {
             try {
               const stored = window.sessionStorage.getItem('ccms_sidebar_collapsed');
@@ -132,15 +135,18 @@ export default function AppShell({ title, subtitle, eyebrow, breadcrumb, headerR
           setState({ status: 'ready', user, message: null });
         } else if (sessionRejection() === ROLE_NOT_RECOGNIZED) {
           activeSessionUser = null;
+          setVerifiedSessionUser(null);
           setState({ status: 'rejected', user: null, message: ROLE_NOT_RECOGNIZED_MESSAGE });
         } else {
           activeSessionUser = null;
+          setVerifiedSessionUser(null);
           redirectToLogin();
         }
       })
       .catch((err) => {
         if (!cancelled) {
           activeSessionUser = null;
+          setVerifiedSessionUser(null);
           setState({ status: 'error', user: null, message: err.message });
         }
       });
@@ -218,7 +224,7 @@ export default function AppShell({ title, subtitle, eyebrow, breadcrumb, headerR
       <aside
         id="app-sidebar"
         aria-label="Sidebar"
-        className={`font-sans fixed inset-y-0 left-0 z-40 w-64 shrink-0 bg-[#3D0606] text-white transition-[transform,width] duration-200 md:sticky md:top-0 md:z-auto md:h-screen md:translate-x-0 md:self-start ${
+        className={`font-sans fixed inset-y-0 left-0 z-40 w-64 shrink-0 bg-pup-maroon text-white transition-[transform,width] duration-200 md:sticky md:top-0 md:z-auto md:h-screen md:translate-x-0 md:self-start ${
           menuOpen ? 'translate-x-0' : '-translate-x-full'
         } ${drawerHidden ? 'invisible md:visible' : ''} ${iconOnly ? 'md:w-[72px]' : 'md:w-64'}`}
       >
@@ -226,7 +232,7 @@ export default function AppShell({ title, subtitle, eyebrow, breadcrumb, headerR
         <div className="flex h-full flex-col overflow-y-auto">
           {/* Branding Header */}
           <div
-            className={`flex h-16 shrink-0 border-b border-white/10 bg-[#3D0606] transition-all duration-200 ${
+            className={`flex h-16 shrink-0 border-b border-white/10 bg-pup-maroon transition-all duration-200 ${
               iconOnly
                 ? 'items-center justify-center px-2'
                 : 'items-center px-4'
@@ -270,7 +276,7 @@ export default function AppShell({ title, subtitle, eyebrow, breadcrumb, headerR
                             onClick={() => setMenuOpen(false)}
                             className={`group relative flex h-[38px] items-center rounded-lg text-sm font-medium transition-all duration-150 focus:outline-none focus-visible:ring-1 focus-visible:ring-[#E5B53A] ${
                               active
-                                ? 'bg-[#783535] text-white shadow-sm font-semibold'
+                                ? 'bg-white/15 text-white shadow-sm font-semibold'
                                 : 'text-white/80 hover:bg-white/10 hover:text-white'
                             } ${
                               iconOnly
@@ -329,7 +335,7 @@ export default function AppShell({ title, subtitle, eyebrow, breadcrumb, headerR
             triggerClassName="flex items-center gap-3 rounded-lg px-1 py-1 text-left hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-maroon-700"
             trigger={
               <>
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-maroon-950 text-sm font-bold text-white" aria-hidden="true">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-pup-maroon text-sm font-bold text-white" aria-hidden="true">
                   {initials(user.fullName)}
                 </span>
                 <span className="hidden min-w-0 sm:block">

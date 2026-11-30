@@ -237,6 +237,12 @@ export default function Holidays({ canWrite = false, onChanged }) {
     setFieldErrors((errors) => ({ ...errors, applies_to: undefined, class_mode: undefined }));
   }
 
+  // A single office can only apply to offices (Core refuses classes/both for office_id). Campus-wide can still choose any option.
+  function setOfficeId(value) {
+    setForm((f) => (value ? { ...f, office_id: value, applies_to: 'WORK', class_mode: '' } : { ...f, office_id: value }));
+    setFieldErrors((errors) => ({ ...errors, office_id: undefined, applies_to: undefined, class_mode: undefined }));
+  }
+
   async function save(event) {
     event.preventDefault();
     if (!canWrite || saving) return;
@@ -279,7 +285,7 @@ export default function Holidays({ canWrite = false, onChanged }) {
   }
 
   async function remove() {
-    if (!canWrite) return;
+    if (!canWrite || saving) return;
     setSaving(true);
     try {
       await apiFetch(`${EXCEPTIONS_API}/${confirm.exception_id}`, { method: 'DELETE' });
@@ -725,7 +731,7 @@ export default function Holidays({ canWrite = false, onChanged }) {
                   <label className="label" htmlFor="office_id">
                     Scope
                   </label>
-                  <select id="office_id" className="input select-chevron" value={form.office_id} onChange={(e) => setForm({ ...form, office_id: e.target.value })}>
+                  <select id="office_id" className="input select-chevron" value={form.office_id} onChange={(e) => setOfficeId(e.target.value)}>
                     <option value="">Campus-wide (all offices)</option>
                     {offices.items.map((o) => (
                       <RecordOption key={o.office_id} record={o} value={o.office_id}>{`${o.office_code} - ${o.office_name}`}</RecordOption>
@@ -772,15 +778,15 @@ export default function Holidays({ canWrite = false, onChanged }) {
                       <label className="label" htmlFor="applies_to">
                         Applies to
                       </label>
-                      <select id="applies_to" className="input select-chevron" value={form.applies_to} onChange={(e) => setAppliesTo(e.target.value)} aria-invalid={fieldErrors.applies_to ? true : undefined} aria-describedby="applies_to-help">
-                        {APPLIES_TO.map((a) => (
+                      <select id="applies_to" className="input select-chevron" value={form.applies_to} onChange={(e) => setAppliesTo(e.target.value)} disabled={Boolean(form.office_id)} aria-invalid={fieldErrors.applies_to ? true : undefined} aria-describedby="applies_to-help">
+                        {(form.office_id ? APPLIES_TO.filter((a) => a.value === 'WORK') : APPLIES_TO).map((a) => (
                           <option key={a.value} value={a.value}>
                             {a.label}
                           </option>
                         ))}
                       </select>
                       <p id="applies_to-help" className="mt-1 text-xs text-slate-500">
-                        {APPLIES_TO.find((a) => a.value === form.applies_to)?.help}
+                        {form.office_id ? 'An entry for one office can only apply to offices; classes are affected campus-wide.' : APPLIES_TO.find((a) => a.value === form.applies_to)?.help}
                       </p>
                       {fieldErrors.applies_to ? <p className="mt-1 text-xs text-red-700">{fieldErrors.applies_to}</p> : null}
                     </div>

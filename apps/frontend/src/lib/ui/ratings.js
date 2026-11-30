@@ -12,7 +12,7 @@ export const showCode = (value) => cleanCode(value).replace(/(.{4})(?=.)/g, '$1-
 export function ratingErrors({ code, stars }) {
   const errors = {};
   const clean = cleanCode(code);
-  if (clean.length !== CODE_LENGTH || !CODE_CHARS.test(clean)) errors.code = 'Enter the 12-character code from your receipt.';
+  if (clean.length !== CODE_LENGTH || !CODE_CHARS.test(clean)) errors.code = 'Enter the 12-character rating code.';
   if (!STAR_VALUES.includes(stars)) errors.stars = 'Choose 1 to 5 stars.';
   return errors;
 }

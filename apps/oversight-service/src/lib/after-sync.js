@@ -1,6 +1,7 @@
 import { migrateSprint4Oversight } from './migrations/sprint4-critical.js';
 import { PURGE_FUNCTION_SQL, PURGE_GRANTS_SQL } from '../../migrations/1794528400000-Tt1AnalyticsTombstones.js';
 import { QUEUE_WAIT_CHECK, QUEUE_WAIT_CHECK_NAME } from '../../migrations/1794900000000-Cc040QueueWait.js';
+import { COMPLAINTS_DEDUPE_INDEX } from '../../migrations/1796000000000-ComplaintsDedupe.js';
 // Runs after TypeORM has created the table. Everything here is idempotent.
 // TypeORM cannot declare descending indexes, CHECK constraints, roles or grants, so the Logs data rules live
 // here (the team has no migrations yet, E22 open).
@@ -127,6 +128,8 @@ async function complaintRules(dataSource) {
     'complaints_status_ck',
     "CHECK (status IN ('RECEIVED', 'ACKNOWLEDGED', 'RESOLVED') AND ((status = 'RECEIVED') = (acknowledged_at IS NULL)) AND ((status = 'RESOLVED') = (resolved_at IS NOT NULL)) AND (status <> 'RESOLVED' OR (reply IS NOT NULL AND char_length(btrim(reply)) >= 1)))",
   );
+  // Global duplicate-request protection (keep identical to migrations/1796000000000-ComplaintsDedupe.js).
+  await dataSource.query(COMPLAINTS_DEDUPE_INDEX);
 }
 
 // Runtime access, after auditLogGrants (which first revokes everything from the runtime roles).

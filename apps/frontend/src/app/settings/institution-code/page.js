@@ -9,14 +9,29 @@ import LoadingState from '../../../components/ui/LoadingState.js';
 import { CATALOGUE_SETTINGS_API } from '../../../lib/api/catalogue.js';
 import { apiFetch } from '../../../lib/auth/session.js';
 
+let cachedInstitutionCode;
+
 export function InstitutionCodeSettings() {
-  const [state, setState] = useState({ loading: true, code: null, error: null });
+  const [state, setState] = useState(() =>
+    cachedInstitutionCode !== undefined
+      ? { loading: false, code: cachedInstitutionCode, error: null }
+      : { loading: true, code: null, error: null },
+  );
 
   useEffect(() => {
     let cancelled = false;
     apiFetch(CATALOGUE_SETTINGS_API)
-      .then((data) => !cancelled && setState({ loading: false, code: data?.settings?.institution_code ?? null, error: null }))
-      .catch((err) => !cancelled && setState({ loading: false, code: null, error: err?.message || 'Could not load the institution code.' }));
+      .then((data) => {
+        if (cancelled) return;
+        const code = data?.settings?.institution_code ?? null;
+        cachedInstitutionCode = code;
+        setState({ loading: false, code, error: null });
+      })
+      .catch((err) => {
+        if (!cancelled && cachedInstitutionCode === undefined) {
+          setState({ loading: false, code: null, error: err?.message || 'Could not load the institution code.' });
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -26,7 +41,9 @@ export function InstitutionCodeSettings() {
     setState((current) => ({ ...current, loading: true, error: null }));
     try {
       const data = await apiFetch(CATALOGUE_SETTINGS_API);
-      setState({ loading: false, code: data?.settings?.institution_code ?? null, error: null });
+      const code = data?.settings?.institution_code ?? null;
+      cachedInstitutionCode = code;
+      setState({ loading: false, code, error: null });
     } catch (err) {
       setState({ loading: false, code: null, error: err?.message || 'Could not load the institution code.' });
     }
@@ -39,7 +56,10 @@ export function InstitutionCodeSettings() {
       <InstitutionCodePanel
         settings={state}
         onRetry={retry}
-        onSaved={(code) => setState({ loading: false, code, error: null })}
+        onSaved={(code) => {
+          cachedInstitutionCode = code;
+          setState({ loading: false, code, error: null });
+        }}
       />
     );
   }

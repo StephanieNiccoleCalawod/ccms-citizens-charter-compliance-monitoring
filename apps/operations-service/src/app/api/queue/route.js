@@ -1,5 +1,6 @@
 import { json, requirePermission, route } from 'ccms-shared';
 import { getDb } from '../../../lib/data-source.js';
+import { runtimeDeps } from '../../../modules/transaction/deps.js';
 import { QUEUE_ROLES, getQueueBoard } from '../../../modules/queue/tickets.js';
 
 export const dynamic = 'force-dynamic';
@@ -11,5 +12,5 @@ const canUse = requirePermission(QUEUE_ROLES);
 
 export const GET = route(async (request) => {
   const actor = await canUse(request);
-  return json(await getQueueBoard(await getDb(), { now: () => new Date() }, actor, new URL(request.url).searchParams), 200, { 'cache-control': 'no-store' });
+  return json(await getQueueBoard(await getDb(), runtimeDeps(), actor, new URL(request.url).searchParams), 200, { 'cache-control': 'no-store' });
 });

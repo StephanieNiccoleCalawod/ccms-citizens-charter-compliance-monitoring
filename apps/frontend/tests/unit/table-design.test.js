@@ -220,7 +220,7 @@ describe('Phase 3 table, sorting, tabs and summary consistency', () => {
   it('Tabs default and analytics variants share maroon active indicator, muted inactive ink, and horizontal scroll', () => {
     const tabs = read('src/components/ui/Tabs.js');
     assert.equal([...tabs.matchAll(/overflow-x-auto/g)].length >= 2, true);
-    assert.equal([...tabs.matchAll(/border-\[#800000\]/g)].length >= 2, true);
+    assert.equal([...tabs.matchAll(/border-pup-maroon/g)].length >= 2, true);
     assert.doesNotMatch(tabs, /border-gold-500/);
   });
 });

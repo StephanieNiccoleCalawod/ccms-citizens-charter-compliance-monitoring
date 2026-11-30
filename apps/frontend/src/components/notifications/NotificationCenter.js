@@ -26,9 +26,11 @@ const Icon = ({ name, className = 'h-5 w-5' }) => (
 );
 const statIcon = (name, color) => <span className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ backgroundColor: `${color}1A`, color }}><Icon name={name} className="h-4 w-4" /></span>;
 
+let cachedNoticesState = null;
+
 /** The full list behind the bell (Settings > Notification Center). Reads the same two feeds and saves read marks the same way. A notice can be deleted (after asking), for this person only. */
 export default function NotificationCenter() {
-  const [state, setState] = useState({ items: [], failed: [], loaded: false });
+  const [state, setState] = useState(() => cachedNoticesState ?? { items: [], failed: [], loaded: false });
   const [tab, setTab] = useState('all');
   const [query, setQuery] = useState('');
   const [detail, setDetail] = useState(null); // the notice whose details are open
@@ -37,6 +39,10 @@ export default function NotificationCenter() {
   const lastGood = useRef({});
   const pending = useRef(new Set()); // keys marked read here whose save Oversight has not confirmed yet
   const pendingDeleted = useRef(new Set()); // keys deleted here whose save Oversight has not confirmed yet
+
+  useEffect(() => {
+    if (state.loaded) cachedNoticesState = state;
+  }, [state]);
 
   useEffect(() => {
     poller.current = createPoller({

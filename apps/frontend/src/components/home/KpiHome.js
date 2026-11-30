@@ -8,7 +8,7 @@ import { formatDateTime } from '../../lib/ui/date-format.js';
 import { DEFAULT_PERIOD, HOME_MESSAGES, PERIOD_OPTIONS, failureMessage, groupByFor, officeRows, periodLabel, sortOfficeRows, staffRows, tilesFor } from '../../lib/ui/kpi-home.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
 import DataTable from '../ui/DataTable.js';
-import StatCard from '../ui/StatCard.js';
+import StatCard, { KpiValueSkeleton } from '../ui/StatCard.js';
 import StatusBadge from '../ui/StatusBadge.js';
 import TermPeriodOptions, { useTerms } from '../forms/TermPeriodOptions.js';
 import { TERMS_NOT_AVAILABLE, termPeriodText } from '../../lib/ui/term-period.js';
@@ -127,8 +127,8 @@ export default function KpiHome({ user }) {
       key: 'status',
       header: 'Status',
       render: (row) => (
-        <StatusBadge variant={row.status === 'ON_HOLD' ? 'warning' : 'neutral'}>
-          {row.status === 'ON_HOLD' ? 'Paused (waiting for the client)' : 'In progress'}
+        <StatusBadge variant={row.status === 'ON_HOLD' ? 'on_hold' : 'in_progress'}>
+          {row.status === 'ON_HOLD' ? 'On hold (waiting for the client)' : 'In progress'}
         </StatusBadge>
       ),
     },
@@ -144,19 +144,25 @@ export default function KpiHome({ user }) {
             {PERIOD_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             <TermPeriodOptions terms={termState.terms} />
           </select>
-          {termState.loaded && termState.terms.length === 0 ? <p className="mt-1 text-xs text-slate-500" data-testid="terms-unavailable">{TERMS_NOT_AVAILABLE}</p> : null}
+          {termState.loaded && termState.terms.length === 0 ? <p className="mt-1 text-xs text-ink-muted" data-testid="terms-unavailable">{TERMS_NOT_AVAILABLE}</p> : null}
         </div>
         <div className="flex items-center gap-4">
-          {label ? <p className="text-xs text-slate-500" data-testid="kpi-period-range">{label}</p> : null}
+          {label ? <p className="text-xs text-ink-muted" data-testid="kpi-period-range">{label}</p> : null}
           <Link href="/" className="btn-secondary" data-testid="kpi-dashboard-link">Open Dashboard</Link>
         </div>
       </div>
       <ErrorBanner message={state.error} onDismiss={() => setState((s) => ({ ...s, error: '' }))} />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-testid="kpi-tiles" aria-busy={loading}>
         {tiles.map((tile) => (
-          <StatCard key={tile.key} label={tile.label} value={loading && !totals ? '-' : tile.value} note={tile.note} />
+          <StatCard
+            key={tile.key}
+            label={tile.label}
+            value={loading && !totals ? <KpiValueSkeleton /> : tile.value}
+            note={tile.note}
+          />
         ))}
       </div>
+      <p className="text-xs text-ink-muted" data-testid="kpi-counting-note">Received counts by start date; results by end date. Auto-closed transactions count as late.</p>
 
       {executive ? (
         <section aria-labelledby="campus-office-heading" className="space-y-3" data-testid="campus-office-table">
@@ -211,22 +217,22 @@ export default function KpiHome({ user }) {
 
           <section aria-labelledby="office-pending-heading" className="space-y-3" data-testid="office-pending-list">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="office-pending-heading" className="title-card">Pending transactions (oldest first)</h2>
+              <h2 id="office-pending-heading" className="title-card">Open transactions (oldest first)</h2>
               <Link href="/transactions" className="text-xs font-semibold text-pup-maroon underline">View all transactions</Link>
             </div>
             <DataTable
-              label="Pending transactions ordered oldest first"
+              label="Open transactions ordered oldest first"
               columns={pendingColumns}
               data={pendingState.items}
               keyExtractor={(row) => row.transaction_id}
               loading={pendingState.loading && pendingState.items.length === 0}
-              loadingMessage="Loading pending transactions…"
+              loadingMessage="Loading open transactions…"
               error={pendingState.error}
               emptyVariant="success"
               emptyTitle="No Open Transactions"
               emptyMessage="There are currently no open transactions requiring monitoring."
               totalCount={pendingState.loading && pendingState.items.length === 0 ? null : pendingState.total}
-              countLabel="pending"
+              countLabel="open"
               pagination={{
                 page: pendingPage,
                 pageSize: pendingPageSize,
@@ -255,16 +261,15 @@ export default function KpiHome({ user }) {
               <p className="text-sm text-slate-600">Complaints summary is hidden under current staff permissions.</p>
             ) : (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <StatCard label="Open complaints" value={complaintsState.loading && !complaintsState.data ? '-' : (complaintsState.data?.open ?? 0)} note={complaintsState.data ? `${complaintsState.data.received} received · ${complaintsState.data.acknowledged} acknowledged` : ''} />
-                <StatCard label="Overdue" value={complaintsState.loading && !complaintsState.data ? '-' : (complaintsState.data?.overdue ?? 0)} tone={complaintsState.data?.overdue ? 'danger' : 'default'} />
-                <StatCard label="Acknowledged" value={complaintsState.loading && !complaintsState.data ? '-' : (complaintsState.data?.acknowledged ?? 0)} />
-                <StatCard label="Resolved" value={complaintsState.loading && !complaintsState.data ? '-' : (complaintsState.data?.resolved ?? 0)} />
+                <StatCard label="Open complaints" value={complaintsState.loading && !complaintsState.data ? <KpiValueSkeleton /> : (complaintsState.data?.open ?? 0)} note={complaintsState.data ? `${complaintsState.data.received} received · ${complaintsState.data.acknowledged} acknowledged` : ''} />
+                <StatCard label="Overdue" value={complaintsState.loading && !complaintsState.data ? <KpiValueSkeleton /> : (complaintsState.data?.overdue ?? 0)} tone={complaintsState.data?.overdue ? 'danger' : 'default'} />
+                <StatCard label="Acknowledged" value={complaintsState.loading && !complaintsState.data ? <KpiValueSkeleton /> : (complaintsState.data?.acknowledged ?? 0)} />
+                <StatCard label="Resolved" value={complaintsState.loading && !complaintsState.data ? <KpiValueSkeleton /> : (complaintsState.data?.resolved ?? 0)} />
               </div>
             )}
           </section>
         </>
       )}
-      <p className="text-xs text-slate-500">Received counts by start date; results by end date. Auto-closed transactions count as late.</p>
     </div>
   );
 }

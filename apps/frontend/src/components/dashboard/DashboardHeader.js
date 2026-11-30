@@ -10,7 +10,7 @@ export default function DashboardHeader({ scope, scopeLabel = '', lastUpdated, r
       </p>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <p className="inline-flex items-center gap-2 text-sm text-slate-600" aria-live="polite">
-          <span aria-hidden="true" className={`h-2 w-2 rounded-full bg-pup-maroon ${refreshing ? 'animate-pulse' : 'opacity-40'}`} />
+          <span aria-hidden="true" className={`h-2 w-2 rounded-full bg-pup-maroon ${refreshing ? 'opacity-100' : 'opacity-40'}`} />
           <span data-testid="insights-updated">{updatedLabel(lastUpdated)}</span>
           <span className="text-xs text-slate-500">{refreshing ? 'Refreshing…' : 'Refreshes every minute'}</span>
         </p>

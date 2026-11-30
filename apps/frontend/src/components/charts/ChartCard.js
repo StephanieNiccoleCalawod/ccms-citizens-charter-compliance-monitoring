@@ -45,10 +45,10 @@ export function ChartTableToggle({ mode, onChange, testIdPrefix = 'chart' }) {
             aria-pressed={active}
             onClick={() => onChange(key)}
             data-testid={`${testIdPrefix}-mode-${key}`}
-            className={`cursor-pointer rounded-md px-2.5 py-1 font-sans text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000] ${
+            className={`cursor-pointer rounded-md px-2.5 py-1 font-sans text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon ${
               active
                 ? 'bg-white text-[#202938] shadow-2xs'
-                : 'text-[#64748B] hover:text-[#202938]'
+                : 'text-[#55637A] hover:text-[#202938]'
             }`}
           >
             {label}
@@ -122,7 +122,7 @@ export default function ChartCard({
             <h3 id={`${id}-title`} className="title-card text-[#202938]">{title}</h3>
             {badge}
           </div>
-          {description ? <p className="mt-1 font-sans text-xs text-[#64748B] sm:text-sm">{description}</p> : null}
+          {description ? <p className="mt-1 font-sans text-xs text-[#55637A] sm:text-sm">{description}</p> : null}
         </div>
         {headerRight || showToggle || showCalculation ? (
           <div className="flex shrink-0 items-center gap-2">
@@ -162,7 +162,7 @@ export default function ChartCard({
       </div>
 
       {footer ? (
-        <div className="mt-auto border-t border-[#E2E8F0] pt-3 font-sans text-xs text-[#64748B]">
+        <div className="mt-auto border-t border-[#E2E8F0] pt-3 font-sans text-xs text-[#55637A]">
           {footer}
         </div>
       ) : null}

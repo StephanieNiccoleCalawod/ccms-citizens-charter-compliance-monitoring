@@ -126,6 +126,22 @@ export function createCoreClient({ baseUrl = coreBaseUrl(), serviceKey = process
       return data.office;
     },
 
+    /** GET /internal/services/:id -> { service_id, service_name, is_active, office_id, office_code, office_name,
+     * office_is_active } - which office a service belongs to, and whether the service and its office are active.
+     * Service-to-service only; unlike /services/:id this needs no standard/fee/processing-step data. */
+    async service(serviceId) {
+      const data = await call('GET', `/internal/services/${encodeURIComponent(serviceId)}`);
+      const ok =
+        typeof data.service_id === 'string' &&
+        typeof data.is_active === 'boolean' &&
+        typeof data.office_id === 'string' &&
+        typeof data.office_code === 'string' &&
+        typeof data.office_name === 'string' &&
+        typeof data.office_is_active === 'boolean';
+      if (!ok) throw invalid('service');
+      return data;
+    },
+
     /** POST /working-minutes -> whole working minutes between two instants (Date or ISO text). */
     async workingMinutes({ start, end, officeId }) {
       const data = await call('POST', '/working-minutes', { start: iso(start), end: iso(end), officeId });

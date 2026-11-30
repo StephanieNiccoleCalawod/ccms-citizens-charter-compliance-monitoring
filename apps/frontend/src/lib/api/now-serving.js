@@ -1,6 +1,6 @@
 // CC059 "Now serving" for a waiting-area TV: public, no sign-in, display numbers only.
 //   GET /api/catalogue/public/offices                        the active offices (to turn the code in the address into an office id)
-//   GET /api/operations/queue/public/now-serving?office_id=  { queue_date, current, next[3] }
+//   GET /api/operations/queue/public/now-serving?office_id=  { queue_date, server_time, current, next[3], called[], waiting[], counts }
 import { publicFetch, toQuery } from './client.js';
 import { PUBLIC_OFFICES_API } from './complaints.js';
 

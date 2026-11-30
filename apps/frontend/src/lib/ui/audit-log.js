@@ -85,7 +85,7 @@ export const searchProblem = (text) => (String(text ?? '').trim().length > SEARC
 
 // ---- Names, only from data the log or the accounts list really holds ----
 
-const NAME_KEYS = ['full_name', 'office_name', 'service_name', 'document_name', 'term_name', 'label', 'tracking_no', 'name'];
+const NAME_KEYS = ['full_name', 'office_name', 'service_name', 'document_name', 'term_name', 'label', 'tracking_no', 'ticket_no', 'name'];
 
 /**
  * The name of the thing an entry is about: the Logs service's own entity_name (a transaction's is its tracking number),

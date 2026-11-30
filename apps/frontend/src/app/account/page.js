@@ -11,9 +11,12 @@ import LoadingState from '../../components/ui/LoadingState.js';
 import { getMe, getOfficeName } from '../../lib/api/account.js';
 import { CLERK_PASSWORD_NOTE, showPasswordForm } from '../../lib/ui/account.js';
 
+let cachedAccountMe = null;
+let cachedAccountOfficeName = '';
+
 function MyAccount() {
-  const [me, setMe] = useState(null);
-  const [officeName, setOfficeName] = useState('');
+  const [me, setMe] = useState(() => cachedAccountMe);
+  const [officeName, setOfficeName] = useState(() => cachedAccountOfficeName);
   const [error, setError] = useState(null);
 
   useEffect(() => {
@@ -21,13 +24,19 @@ function MyAccount() {
     getMe()
       .then(async (data) => {
         if (cancelled) return;
+        cachedAccountMe = data;
         setMe(data);
         if (data.account.office_id) {
-          const name = await getOfficeName(data.account.office_id).catch(() => '');
-          if (!cancelled) setOfficeName(name || 'Your office');
+          const name = (await getOfficeName(data.account.office_id).catch(() => '')) || 'Your office';
+          if (!cancelled) {
+            cachedAccountOfficeName = name;
+            setOfficeName(name);
+          }
         }
       })
-      .catch((err) => !cancelled && setError(err.message));
+      .catch((err) => {
+        if (!cancelled && !cachedAccountMe) setError(err.message);
+      });
     return () => {
       cancelled = true;
     };

@@ -2,7 +2,7 @@
 
 import RecordOption from '../../components/forms/RecordOption.js';
 import { RequiredMark } from '../../components/forms/Field.js';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ROLES } from 'ccms-shared/roles';
 import ConfirmDialog from '../../components/dialogs/ConfirmDialog.js';
 import DiscardChangesDialog from '../../components/dialogs/DiscardChangesDialog.js';
@@ -11,6 +11,7 @@ import TableShell, { Table, Th } from '../../components/ui/TableShell.js';
 import Modal from '../../components/modals/Modal.js';
 import RowActionMenu from '../../components/ui/RowActionMenu.js';
 import StatusBadge from '../../components/ui/StatusBadge.js';
+import SubmitButton from '../../components/ui/SubmitButton.js';
 import TableState from '../../components/ui/TableState.js';
 import { OFFICES_API } from '../../lib/api/catalogue.js';
 import { deactivateCounter, listCounters, reactivateCounter } from '../../lib/api/operations.js';
@@ -18,6 +19,11 @@ import { apiFetch } from '../../lib/auth/session.js';
 import { COUNTER_LABEL_MAX, counterErrorResult, saveCounter } from '../../lib/ui/transaction-settings.js';
 import { useFormDirty } from '../../lib/ui/useFormDirty.js';
 import { useDiscardGuard } from '../../lib/ui/useDiscardGuard.js';
+
+let cachedOffices = null;
+let cachedSelectedOfficeId = '';
+let cachedOwnOfficeName = null;
+const cachedCountersByOffice = new Map();
 
 /**
  * Counters of one office. Shown by the settings page only while Counters Enabled is on. Super Admin picks
@@ -27,16 +33,25 @@ import { useDiscardGuard } from '../../lib/ui/useDiscardGuard.js';
  */
 export default function Counters({ user, canWrite }) {
   const ownOffice = user.role !== ROLES.SUPER_ADMIN;
-  const [offices, setOffices] = useState({ loading: !ownOffice, items: [], error: null });
-  const [officeId, setOfficeId] = useState(ownOffice ? (user.officeId ?? '') : '');
-  const [ownOfficeName, setOwnOfficeName] = useState(null);
+  const initialOfficeId = ownOffice ? (user.officeId ?? '') : cachedSelectedOfficeId;
+  const [offices, setOffices] = useState(() =>
+    !ownOffice && cachedOffices ? { loading: false, items: cachedOffices, error: null } : { loading: !ownOffice, items: [], error: null },
+  );
+  const [officeId, setOfficeId] = useState(initialOfficeId);
+  const [ownOfficeName, setOwnOfficeName] = useState(() => (ownOffice ? cachedOwnOfficeName : null));
   // officeId says which office `items` belong to, so another office's rows are never shown under this one.
-  const [list, setList] = useState({ officeId: '', loading: Boolean(ownOffice && user.officeId), items: [], error: null });
+  const [list, setList] = useState(() => {
+    if (initialOfficeId && cachedCountersByOffice.has(initialOfficeId)) {
+      return { officeId: initialOfficeId, loading: false, items: cachedCountersByOffice.get(initialOfficeId), error: null };
+    }
+    return { officeId: '', loading: Boolean(ownOffice && user.officeId), items: [], error: null };
+  });
   const [form, setForm] = useState(null); // { id?, office_id, label }
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState(null);
   const [confirm, setConfirm] = useState(null); // counter being deactivated
   const [saving, setSaving] = useState(false);
+  const busyRef = useRef(false); // set synchronously, so a double click cannot send two requests
   const formDirty = useFormDirty(form);
   const formGuard = useDiscardGuard(formDirty, () => setForm(null));
 
@@ -46,8 +61,13 @@ export default function Counters({ user, canWrite }) {
     if (ownOffice) {
       if (!user.officeId) return undefined;
       apiFetch(`${OFFICES_API}/${encodeURIComponent(user.officeId)}`)
-        .then((data) => !cancelled && setOwnOfficeName(data.office ? data.office.office_name : null))
-        .catch(() => !cancelled && setOwnOfficeName(null)); // the name is only a label
+        .then((data) => {
+          if (cancelled) return;
+          const name = data.office ? data.office.office_name : null;
+          cachedOwnOfficeName = name;
+          setOwnOfficeName(name);
+        })
+        .catch(() => !cancelled && !cachedOwnOfficeName && setOwnOfficeName(null)); // the name is only a label
       return () => {
         cancelled = true;
       };
@@ -56,10 +76,15 @@ export default function Counters({ user, canWrite }) {
       .then((data) => {
         if (cancelled) return;
         const items = data.items ?? [];
+        cachedOffices = items;
         setOffices({ loading: false, items, error: null });
-        setOfficeId((current) => current || (items.find((o) => o.is_active) ?? items[0])?.office_id || '');
+        setOfficeId((current) => {
+          const next = current || (items.find((o) => o.is_active) ?? items[0])?.office_id || '';
+          cachedSelectedOfficeId = next;
+          return next;
+        });
       })
-      .catch((err) => !cancelled && setOffices({ loading: false, items: [], error: err.message }));
+      .catch((err) => !cancelled && !cachedOffices && setOffices({ loading: false, items: [], error: err.message }));
     return () => {
       cancelled = true;
     };
@@ -67,12 +92,25 @@ export default function Counters({ user, canWrite }) {
 
   const reload = useCallback(async () => {
     if (!officeId) return;
-    setList((current) => ({ ...current, loading: true, error: null }));
+    const cached = cachedCountersByOffice.get(officeId);
+    setList((current) => ({
+      officeId: cached ? officeId : current.officeId,
+      loading: !cached,
+      items: cached ?? (current.officeId === officeId ? current.items : []),
+      error: null,
+    }));
     try {
       const data = await listCounters(officeId);
-      setList({ officeId, loading: false, items: data.items ?? [], error: null });
+      const items = data.items ?? [];
+      cachedCountersByOffice.set(officeId, items);
+      setList({ officeId, loading: false, items, error: null });
     } catch (err) {
-      setList({ officeId, loading: false, items: [], error: counterErrorResult(err).message });
+      setList((current) => ({
+        officeId: cached ? officeId : current.officeId,
+        loading: false,
+        items: cached ?? current.items,
+        error: counterErrorResult(err).message,
+      }));
     }
   }, [officeId]);
 
@@ -88,11 +126,13 @@ export default function Counters({ user, canWrite }) {
 
   async function save(event) {
     event.preventDefault();
-    if (saving) return;
+    if (busyRef.current) return;
+    busyRef.current = true;
     setSaving(true);
     setFieldErrors({});
     setFormError(null);
     const result = await saveCounter(form);
+    busyRef.current = false;
     setSaving(false);
     if (result.ok) {
       setForm(null);
@@ -104,7 +144,8 @@ export default function Counters({ user, canWrite }) {
   }
 
   async function setActive(counter, active) {
-    if (saving) return;
+    if (busyRef.current) return;
+    busyRef.current = true;
     setSaving(true);
     try {
       await (active ? reactivateCounter(counter.counter_id) : deactivateCounter(counter.counter_id));
@@ -114,6 +155,7 @@ export default function Counters({ user, canWrite }) {
       setConfirm(null);
       setList((current) => ({ ...current, error: counterErrorResult(err).message }));
     } finally {
+      busyRef.current = false;
       setSaving(false);
     }
   }
@@ -152,7 +194,7 @@ export default function Counters({ user, canWrite }) {
             <label className="label" htmlFor="counter-office">
               Office
             </label>
-            <select id="counter-office" className="input select-chevron" value={officeId} onChange={(e) => setOfficeId(e.target.value)} disabled={offices.loading || offices.items.length === 0}>
+            <select id="counter-office" className="input select-chevron" value={officeId} onChange={(e) => { cachedSelectedOfficeId = e.target.value; setOfficeId(e.target.value); }} disabled={offices.loading || offices.items.length === 0}>
               {offices.loading ? <option value="">Loading offices…</option> : null}
               {!offices.loading && offices.items.length === 0 ? <option value="">No offices yet</option> : null}
               {offices.items.map((o) => (
@@ -233,9 +275,7 @@ export default function Counters({ user, canWrite }) {
             <button type="button" className="btn-secondary" onClick={formGuard.requestClose} disabled={saving}>
               Cancel
             </button>
-            <button type="submit" form="counter-form" className="btn-save" disabled={saving}>
-              {saving ? 'Saving…' : 'Save'}
-            </button>
+            <SubmitButton form="counter-form" busy={saving} />
           </>
         }
       >

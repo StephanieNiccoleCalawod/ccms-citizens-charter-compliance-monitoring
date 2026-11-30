@@ -1,13 +1,13 @@
 // CC058: reason category and optional reference for saved calendar entries.
 
+// Holiday Proclamation and University Event are left out here: a suspension of work is never declared for those -
+// they already fall under the Regular Holiday / Local Holiday entry types, not a reason a suspension picks.
 export const REASON_CATEGORIES = Object.freeze([
   { value: 'TYPHOON_WEATHER', label: 'Typhoon / Weather' },
   { value: 'HEAT_INDEX', label: 'Heat Index' },
   { value: 'POWER_WATER_OUTAGE', label: 'Power / Water Outage' },
   { value: 'EARTHQUAKE_DRILL', label: 'Earthquake / Drill' },
   { value: 'SECURITY_THREAT', label: 'Security Threat' },
-  { value: 'HOLIDAY_PROCLAMATION', label: 'Holiday Proclamation' },
-  { value: 'UNIVERSITY_EVENT', label: 'University Event' },
   { value: 'OTHER', label: 'Other' },
 ]);
 
@@ -38,7 +38,10 @@ export const referenceLabel = (value) => normalizeReference(value) || NO_REFEREN
 export const referenceCounter = (value) => `${normalizeReference(value).length}/${REFERENCE_MAX}`;
 export const referenceError = (value) => (normalizeReference(value).length > REFERENCE_MAX ? REFERENCE_TOO_LONG : null);
 
-export const hasReason = (type) => ['SUSPENSION', 'REGULAR_HOLIDAY', 'SPECIAL_NON_WORKING', 'LOCAL_HOLIDAY'].includes(type);
+// S8/26: a reason category is only meaningful for a suspension - a holiday's category is Core's own automatic
+// HOLIDAY_PROCLAMATION default (see core-service exceptions.js), never something the person chose, so the field
+// is mandatory and shown only for SUSPENSION and hidden for every holiday type.
+export const hasReason = (type) => type === 'SUSPENSION';
 
 /** New entries start without a category. Edits show the saved values. */
 export function reasonFormFrom(entry) {

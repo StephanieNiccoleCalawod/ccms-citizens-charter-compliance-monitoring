@@ -12,7 +12,7 @@ function ChangeBadge({ change }) {
   if (!Number.isFinite(num)) return null;
   if (num < 0) {
     return (
-      <span data-testid="trend-delta-badge" className="font-mono text-xs font-bold text-[#800000]">
+      <span data-testid="trend-delta-badge" className="font-mono text-xs font-bold text-pup-maroon">
         &darr; {Math.abs(num)} vs prior
       </span>
     );
@@ -45,7 +45,9 @@ function Tile({ label, value, valueClassName = 'text-[#202938]', children }) {
 /** Section 3, left: monthly compliance line chart against the 95% Citizen's Charter benchmark. */
 export default function ComplianceTrendChart({ pulse }) {
   const trend = pulse?.trend ?? [];
-  const empty = trend.filter((p) => p.value !== null).length === 0;
+  const pointsWithData = trend.filter((p) => p.value !== null);
+  const empty = pointsWithData.length === 0;
+  const shortHistory = pointsWithData.length > 0 && pointsWithData.length < 3;
   const missingPeriods = trend.filter((p) => p.value === null);
 
   const baselineNote = missingPeriods.length === 1
@@ -54,29 +56,25 @@ export default function ComplianceTrendChart({ pulse }) {
       ? `${missingPeriods.map((p) => p.label).join(', ')} have no completed transactions on record`
       : `All ${trend.length} months have completed transactions on record`;
 
-  // On-time completed count: the raw count isn't in this pulse payload, only the rate and the completed total, so the
-  // count is the two already-shown figures multiplied together (same derivation style as the risk percentages elsewhere).
   const completedTotal = pulse.results ?? null;
-  const onTimeCompleted = completedTotal !== null && pulse.current !== null ? Math.round(completedTotal * (pulse.current / 100)) : null;
+  const exactOnTime = pulse.onTimeCount ?? null;
+  const onTimeCompleted = exactOnTime !== null
+    ? exactOnTime
+    : (completedTotal !== null && pulse.current !== null ? Math.round(completedTotal * (pulse.current / 100)) : null);
 
   return (
     <ChartCard
       id="pulse"
-      title="Citizen's Charter On-Time Compliance"
-      badge={(
-        <span className="inline-flex items-center rounded-full border border-[#E2E8F0] bg-[#F4F5F8] px-2 py-0.5 font-sans text-[10px] font-bold uppercase tracking-wide text-[#64748B]">
-          Period-Based
-        </span>
-      )}
+      title="On-time rate by month"
       calculation={pulse.calculation ?? null}
       calculationSubject="the compliance trend"
-      description={`Completed within official Citizen's Charter turnaround standards, tracked against the ${CHARTER_BENCHMARK}% benchmark.`}
-      legend={(
+      description={`Completed within official Citizen's Charter time limits, tracked against the ${CHARTER_BENCHMARK}% target.`}
+      legend={!shortHistory ? (
         <>
-          <LegendItem color={SERIES_COLORS.actual} label="Monthly Compliance" />
+          <LegendItem color={SERIES_COLORS.actual} label="Monthly on-time rate" />
           <LegendItem color={SERIES_COLORS.benchmark} label="95% Charter Target" dashed />
         </>
-      )}
+      ) : null}
       empty={empty}
       emptyIcon="chart"
       emptyTitle="No Compliance History Yet"
@@ -85,7 +83,7 @@ export default function ComplianceTrendChart({ pulse }) {
         caption: 'Compliance by month',
         columns: [
           { key: 'label', label: 'Month' },
-          { key: 'value', label: 'Compliance', align: 'right' },
+          { key: 'value', label: 'On-time rate', align: 'right' },
         ],
         rows: trend.map((p) => ({ label: p.label, value: fmt(p.value) })),
       }}
@@ -95,7 +93,7 @@ export default function ComplianceTrendChart({ pulse }) {
           <a
             href="#charter"
             data-testid="compare-by-office-link"
-            className="font-semibold text-[#800000] hover:underline"
+            className="font-semibold text-pup-maroon hover:underline"
           >
             View Service Charter Breakdown &rarr;
           </a>
@@ -104,24 +102,39 @@ export default function ComplianceTrendChart({ pulse }) {
     >
       {!empty ? (
         <div className="mb-4 grid gap-3 sm:grid-cols-3">
-          <Tile label="Period Compliance" value={fmt(pulse.current)}>
+          <Tile label="Period On-Time Rate" value={fmt(pulse.current)}>
             <ChangeBadge change={pulse.change} />
           </Tile>
-          <Tile label="PUP Charter Target" value={`${CHARTER_BENCHMARK}%`}>
-            <span className="font-sans text-xs text-[#64748B]">Citizen&rsquo;s Charter benchmark</span>
+          <Tile label="Charter target" value={`${CHARTER_BENCHMARK}%`}>
+            <span className="font-sans text-xs text-[#64748B]">Citizen&rsquo;s Charter target</span>
           </Tile>
-          <Tile label="On-Time Completed" value={onTimeCompleted !== null ? onTimeCompleted.toLocaleString('en-PH') : '-'}>
-            <span className="font-sans text-xs text-[#64748B]">{completedTotal !== null ? `of ${completedTotal.toLocaleString('en-PH')} completed` : ''}</span>
+          <Tile
+            label="On-Time Completed"
+            value={onTimeCompleted !== null ? `${exactOnTime === null ? '~' : ''}${onTimeCompleted.toLocaleString('en-PH')}` : '-'}
+          >
+            <span className="font-sans text-xs text-[#64748B]">
+              {completedTotal !== null ? `of ${completedTotal.toLocaleString('en-PH')} completed${exactOnTime === null ? ' (approx.)' : ''}` : ''}
+            </span>
           </Tile>
         </div>
       ) : null}
-      <TrendChart
-        data={trend}
-        series={[{ key: 'value', name: 'Monthly Compliance', color: SERIES_COLORS.actual }]}
-        benchmark={CHARTER_BENCHMARK}
-        areaFill
-        ariaLabel={`Line chart of monthly compliance against ${CHARTER_BENCHMARK}% benchmark. Latest value ${fmt(pulse.current)}.`}
-      />
+      {shortHistory ? (
+        <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4" data-testid="trend-short-history">
+          <p className="font-sans text-sm font-semibold text-[#202938]">
+            Only {pointsWithData.map((p) => p.label).join(' and ')} {pointsWithData.length === 1 ? 'has' : 'have'} completed transactions so far.
+          </p>
+          <p className="mt-1 font-sans text-xs text-[#64748B]">
+            A trend line appears after at least 3 months have completed transactions. Charter target: {CHARTER_BENCHMARK}% on time.
+          </p>
+        </div>
+      ) : (
+        <TrendChart
+          data={trend}
+          series={[{ key: 'value', name: 'Monthly on-time rate', color: SERIES_COLORS.actual }]}
+          benchmark={CHARTER_BENCHMARK}
+          ariaLabel={`Line chart of monthly on-time rate against ${CHARTER_BENCHMARK}% Charter target. Latest value ${fmt(pulse.current)}.`}
+        />
+      )}
     </ChartCard>
   );
 }

@@ -12,6 +12,7 @@ import Button from '../ui/Button.js';
 import DataTable from '../ui/DataTable.js';
 import EmptyState from '../ui/EmptyState.js';
 import IconButton from '../ui/IconButton.js';
+import StatusBadge from '../ui/StatusBadge.js';
 import { OFFICES_API } from '../../lib/api/catalogue.js';
 import { apiFetch } from '../../lib/auth/session.js';
 import { formatDateTime } from '../../lib/ui/date-format.js';
@@ -33,148 +34,88 @@ const LEVEL_RANK = { HIGH: 3, MEDIUM: 2, LOW: 1 };
  * the right-side panel this used to live in and the ScoringModelInfo popover that replaced it both call this. */
 export function modelBadgeFor(model) {
   if (!model) return { label: 'Unavailable', variant: 'neutral' };
-  return model.method === 'trained' ? { label: 'Trained', variant: 'success' } : { label: 'Rule-based', variant: 'neutral' };
+  return model.method === 'trained'
+    ? { label: 'Estimate · Past cases', variant: 'success' }
+    : { label: 'Estimate · Charter rules', variant: 'neutral' };
 }
 
 export function LateRiskModelSummary({ model }) {
   if (!model) {
     return (
-      <p className="text-sm text-[#64748B]" data-testid="late-risk-model-summary">
-        The model details appear once the scores have loaded.
+      <p className="text-sm text-[#55637A]" data-testid="late-risk-model-summary">
+        The estimate details appear once the list has loaded.
       </p>
     );
   }
 
   const medPct = model.thresholds ? Math.round(Number(model.thresholds.medium) * 100) : null;
   const highPct = model.thresholds ? Math.round(Number(model.thresholds.high) * 100) : null;
-  const lowRecall = model.metrics && Number(model.metrics.recall) < 0.5;
 
   return (
     <div className="space-y-4 text-xs text-[#202938]" data-testid="late-risk-model-summary">
-      {/* B. Training Information */}
-      <div className="space-y-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
-        {model.trained_at ? (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-sans text-[#64748B]">Last trained</span>
-            <span className="font-mono font-semibold text-[#202938]">
-              <span className="sr-only">Training time </span>
-              <time dateTime={model.trained_at}>{formatDateTime(model.trained_at)}</time>
-            </span>
-          </div>
-        ) : null}
-        {model.rows ? (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-sans text-[#64748B]">Training corpus</span>
-            <span className="font-mono font-semibold text-[#202938]">
-              {model.rows.toLocaleString('en-PH')} rows<span className="sr-only"> used</span> &middot; {model.late_cases.toLocaleString('en-PH')} late cases<span className="sr-only"> in training</span>
-            </span>
-          </div>
-        ) : null}
-        {!model.trained_at && !model.rows ? (
-          <p className="font-sans text-[#64748B]">
-            Using rule-based Citizen&rsquo;s Charter time-limit thresholds.
-          </p>
-        ) : null}
-      </div>
-
-      {/* C. Model Health Diagnostics */}
-      {model.metrics ? (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-sans text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
-              Model Health Diagnostics
-            </span>
-            <span className="font-sans text-[11px] text-[#64748B]">Validation set</span>
-          </div>
-
-          <div className="space-y-1">
-            <div className="flex items-center justify-between font-sans text-xs">
-              <span className="font-medium text-[#202938]">Accuracy</span>
-              <span className="font-mono font-bold text-[#202938]">{percent(model.metrics.accuracy)}</span>
-            </div>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
-              <div
-                className="h-full rounded-full bg-emerald-500"
-                style={{ width: `${Math.max(4, Math.min(100, Math.round(Number(model.metrics.accuracy) * 100)))}%` }}
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <div className="flex items-center justify-between font-sans text-xs">
-              <span className="font-medium text-[#202938]">Precision</span>
-              <span className="font-mono font-bold text-[#202938]">{percent(model.metrics.precision)}</span>
-            </div>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
-              <div
-                className="h-full rounded-full bg-blue-500"
-                style={{ width: `${Math.max(4, Math.min(100, Math.round(Number(model.metrics.precision) * 100)))}%` }}
-              />
-            </div>
-          </div>
-
-          <div className={lowRecall ? 'space-y-1.5 rounded-xl border border-[#F0DDB0] bg-[#FFFBEB] p-3' : 'space-y-1'}>
-            <div className="flex items-center justify-between font-sans text-xs">
-              <span className="inline-flex items-center gap-1.5 font-medium text-[#202938]">
-                <span>Recall</span>
-                {lowRecall ? (
-                  <span className="rounded bg-[#FEF3C7] px-1.5 py-0.2 text-[10px] font-bold text-[#92400E]">
-                    Low
-                  </span>
-                ) : null}
-              </span>
-              <span className="font-mono font-bold text-[#202938]">{percent(model.metrics.recall)}</span>
-            </div>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-[#E2E8F0]">
-              <div
-                className={`h-full rounded-full ${lowRecall ? 'bg-amber-500' : 'bg-emerald-500'}`}
-                style={{ width: `${Math.max(4, Math.min(100, Math.round(Number(model.metrics.recall) * 100)))}%` }}
-              />
-            </div>
-            {lowRecall ? (
-              <p className="pt-0.5 font-sans text-[11px] leading-relaxed text-[#78350F]">
-                Conservative flagging: only high-confidence delays trigger alerts, so some borderline transactions may not be flagged early.
-              </p>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-
-      {/* D. Risk Score Thresholds */}
       {model.thresholds ? (
         <div className="space-y-2.5">
-          <span className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
-            Risk Score Thresholds
+          <span className="block font-sans text-xs font-semibold text-[#334155]">
+            Chance of being late
           </span>
           <div className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-[#E2E8F0]">
             <div className="h-full flex-1 bg-emerald-500" />
             <div className="h-full flex-1 bg-amber-400" />
-            <div className="h-full flex-1 bg-rose-600" />
+            <div className="h-full flex-1 bg-red-600" />
           </div>
           <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 px-2 py-2">
-              <span className="block font-sans text-xs font-bold text-emerald-800">Low</span>
-              <span className="mt-0.5 block font-mono text-[11px] text-emerald-700">&lt; {medPct}%</span>
+            <div className="rounded-lg border border-emerald-300 bg-emerald-50/70 px-2 py-2">
+              <span className="block font-sans text-xs font-bold text-emerald-800">✓ Low</span>
+              <span className="mt-0.5 block font-sans text-[11px] tabular-nums text-emerald-800">&lt; {medPct}%</span>
             </div>
-            <div className="rounded-lg border border-[#F0DDB0] bg-[#FFFBEB] px-2 py-2">
-              <span className="block font-sans text-xs font-bold text-[#78350F]">Medium</span>
-              <span className="mt-0.5 block font-mono text-[11px] text-[#92400E]">
+            <div className="rounded-lg border border-[#E5B53A] bg-[#FFFBEB] px-2 py-2">
+              <span className="block font-sans text-xs font-bold text-[#92400E]">! Medium</span>
+              <span className="mt-0.5 block font-sans text-[11px] tabular-nums text-[#92400E]">
                 {medPct}%&ndash;{Math.max(medPct, highPct - 1)}%
               </span>
               <span className="sr-only">Medium from {percent(model.thresholds.medium)}</span>
             </div>
-            <div className="rounded-lg border border-[#F3C5C5] bg-[#FDF2F2] px-2 py-2">
-              <span className="block font-sans text-xs font-bold text-[#800000]">High</span>
-              <span className="mt-0.5 block font-mono text-[11px] text-[#800000]">&ge; {highPct}%</span>
+            <div className="rounded-lg border border-red-300 bg-red-50 px-2 py-2">
+              <span className="block font-sans text-xs font-bold text-red-800">▲ High</span>
+              <span className="mt-0.5 block font-sans text-[11px] tabular-nums text-red-800">&ge; {highPct}%</span>
               <span className="sr-only">High from {percent(model.thresholds.high)}</span>
             </div>
           </div>
         </div>
       ) : null}
 
-      {model.status === 'INSUFFICIENT_DATA' ? <p className="text-[#64748B]">Training needs at least 60 late cases in its training set.</p> : null}
-      {model.status === 'FAILED' ? <p className="text-rose-700">The last training attempt failed.</p> : null}
-      {model.status === 'STALE' ? <p className="text-amber-800">The last successful training run is more than seven days old.</p> : null}
+      <details className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+        <summary className="cursor-pointer font-sans text-xs font-semibold text-[#334155] select-none">
+          Details for administrators
+        </summary>
+        <div className="mt-2.5 space-y-2 border-t border-[#E2E8F0] pt-2.5">
+          {model.trained_at ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-sans text-[#55637A]">Last updated</span>
+              <span className="font-sans font-semibold tabular-nums text-[#202938]">
+                <span className="sr-only">Training time </span>
+                <time dateTime={model.trained_at}>{formatDateTime(model.trained_at)}</time>
+              </span>
+            </div>
+          ) : null}
+          {model.rows ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-sans text-[#55637A]">Past cases reviewed</span>
+              <span className="font-sans font-semibold tabular-nums text-[#202938]">
+                {model.rows.toLocaleString('en-PH')} records<span className="sr-only"> used</span> &middot; {model.late_cases.toLocaleString('en-PH')} finished late<span className="sr-only"> in training</span>
+              </span>
+            </div>
+          ) : null}
+          {!model.trained_at && !model.rows ? (
+            <p className="font-sans text-[#55637A]">
+              Using Citizen&rsquo;s Charter time-limit rules until enough past records accumulate.
+            </p>
+          ) : null}
+          {model.status === 'INSUFFICIENT_DATA' ? <p className="text-[#55637A]">Training needs at least 60 late cases in its training set.</p> : null}
+          {model.status === 'FAILED' ? <p className="text-red-700">The last model update attempt failed.</p> : null}
+          {model.status === 'STALE' ? <p className="text-[#92400E]">The last successful model update is more than seven days old.</p> : null}
+        </div>
+      </details>
     </div>
   );
 }
@@ -204,19 +145,13 @@ function sortRows(items, sort) {
 function RiskScorePill({ row, showProbability }) {
   const lvl = String(row?.level ?? '').toUpperCase();
   const prob = showProbability && row?.probability != null ? ` ${percent(row.probability)}` : '';
-  const style = lvl === 'HIGH'
-    ? { pill: 'border-[#F3C5C5] bg-[#FDF2F2] text-[#800000]', dot: 'bg-rose-600' }
-    : lvl === 'MEDIUM'
-      ? { pill: 'border-[#F0DDB0] bg-[#FEF3C7] text-[#78350F]', dot: 'bg-amber-500' }
-      : { pill: 'border-emerald-200 bg-emerald-50 text-emerald-700', dot: 'bg-emerald-500' };
 
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
-      <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-sans text-xs font-bold tabular-nums ${style.pill}`}>
-        <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
-        <span>{LEVEL_LABEL[lvl] ?? lvl}{prob}</span>
-      </span>
-      {row.rule_based ? <span className="text-[11px] text-[#64748B]">Rule-based</span> : null}
+      <StatusBadge variant={lvl.toLowerCase()} className="tabular-nums">
+        {LEVEL_LABEL[lvl] ?? lvl}{prob}
+      </StatusBadge>
+      {row.rule_based ? <span className="text-[11px] text-[#55637A]">Based on Charter limit</span> : null}
     </span>
   );
 }
@@ -244,12 +179,6 @@ export function LateRiskDetailDrawer({
   const isOverdueOrHigh = m.isOverLimit || lvl === 'HIGH';
   const isEscalateMode = mode === 'escalate' || isOverdueOrHigh;
   const probText = showProbability && item.probability != null ? ` ${percent(item.probability)}` : '';
-
-  const badgeTone = lvl === 'HIGH'
-    ? 'border-[#F3C5C5] bg-[#FDF2F2] text-[#800000]'
-    : lvl === 'MEDIUM'
-      ? 'border-[#F0DDB0] bg-[#FEF3C7] text-[#78350F]'
-      : 'border-emerald-200 bg-emerald-50 text-emerald-700';
 
   const formattedStart = item.started_at ? formatDateTime(item.started_at) : '';
   const formattedAsOf = asOf ? formatDateTime(asOf) : '';
@@ -283,12 +212,13 @@ export function LateRiskDetailDrawer({
           <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#E2E8F0] px-5 py-4">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span
+                <StatusBadge
+                  variant={lvl.toLowerCase()}
                   data-testid="late-risk-drawer-badge"
-                  className={`inline-flex items-center rounded-md border px-2 py-0.5 font-sans text-xs font-bold tabular-nums ${badgeTone}`}
+                  className="tabular-nums"
                 >
                   {LEVEL_LABEL[lvl] ?? lvl}{probText}
-                </span>
+                </StatusBadge>
                 {officeName ? (
                   <span className="truncate font-sans text-xs font-medium text-[#64748B]">
                     {officeName}
@@ -419,17 +349,17 @@ export function LateRiskDetailDrawer({
                 </div>
 
                 <div className="rounded-lg border border-[#E2E8F0] bg-white p-2.5">
-                  <span className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
-                    Time Left
+                  <span className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#55637A]">
+                    Working time left
                   </span>
                   <span
-                    className={`mt-1 block font-mono text-xs font-bold sm:text-sm ${minsLeft <= 0 || isOverdueOrHigh ? 'text-rose-700' : 'text-emerald-700'
+                    className={`mt-1 block font-sans text-xs font-bold tabular-nums sm:text-sm ${minsLeft <= 0 || isOverdueOrHigh ? 'text-red-700' : 'text-emerald-700'
                       }`}
                   >
                     {minsLeft.toLocaleString('en-PH')} min
                   </span>
-                  <span className="mt-0.5 block font-sans text-[10px] text-[#64748B]">
-                    {minsLeft <= 0 ? 'Past deadline' : 'Within time limit'}
+                  <span className="mt-0.5 block font-sans text-[10px] text-[#55637A]">
+                    {minsLeft <= 0 ? 'Past time limit' : 'Within time limit'}
                   </span>
                 </div>
               </div>
@@ -543,20 +473,20 @@ export function LateRiskTable({
     },
     {
       key: 'risk',
-      header: 'Risk Score',
+      header: 'Chance of being late',
       width: '15%',
       sortable: true,
       render: (row) => <RiskScorePill row={row} showProbability={showProbability} />,
     },
     {
       key: 'consumed',
-      header: 'Time used of promised',
+      header: 'Share of Charter time used',
       width: '25%',
       sortable: true,
       render: (row) => {
         const m = deriveLateRiskItemMetrics(row);
         const barTone = m.isOverLimit || row.level === 'HIGH'
-          ? 'bg-rose-600'
+          ? 'bg-red-600'
           : row.level === 'MEDIUM'
             ? 'bg-amber-400'
             : 'bg-emerald-500';
@@ -567,11 +497,11 @@ export function LateRiskTable({
                 {m.overdueText ?? (m.pctUsed !== null ? `${Math.round(m.pctUsed).toLocaleString('en-PH')}% used` : row.reason)}
               </span>
               {m.isOverLimit ? (
-                <span className="rounded bg-[#FDF2F2] px-1.5 py-0.2 font-sans text-[10px] font-bold uppercase text-[#800000]">
+                <StatusBadge variant="overdue">
                   Overdue
-                </span>
+                </StatusBadge>
               ) : (
-                <span className="font-sans text-[11px] text-[#64748B]">Within time limit</span>
+                <span className="font-sans text-[11px] text-[#55637A]">Within time limit</span>
               )}
             </div>
             <div
@@ -579,7 +509,7 @@ export function LateRiskTable({
               aria-valuenow={m.barFillPct}
               aria-valuemin={0}
               aria-valuemax={100}
-              aria-label={`Time used of the promised time: ${m.consumptionLabel}`}
+              aria-label={`Share of Charter time used: ${m.consumptionLabel}`}
               className="h-1.5 w-full overflow-hidden rounded-full bg-[#E2E8F0]"
             >
               <div className={`h-full rounded-full ${barTone}`} style={{ width: `${m.barFillPct}%` }} />
@@ -590,7 +520,7 @@ export function LateRiskTable({
     },
     {
       key: 'minutes',
-      header: 'Time Left',
+      header: 'Working time left',
       width: '14%',
       align: 'right',
       sortable: true,
@@ -599,11 +529,11 @@ export function LateRiskTable({
         const breached = mins <= 0;
         return (
           <div className="space-y-0.5 text-right">
-            <span className={`block td-num font-semibold ${breached ? 'text-pup-maroon' : 'text-ink'}`}>
+            <span className={`block td-num font-semibold ${breached ? 'text-red-700' : 'text-ink'}`}>
               {mins.toLocaleString('en-PH')} min
             </span>
-            <span className={`block font-sans text-[11px] ${breached ? 'font-semibold text-rose-700' : 'text-[#64748B]'}`}>
-              {breached ? 'Breached' : `${minutesText(mins)} buffer`}
+            <span className={`block font-sans text-[11px] ${breached ? 'font-semibold text-red-700' : 'text-[#55637A]'}`}>
+              {breached ? 'Past time limit' : `${minutesText(mins)} left`}
             </span>
           </div>
         );
@@ -625,8 +555,8 @@ export function LateRiskTable({
             type="button"
             data-testid={`late-risk-action-${actionMode}`}
             onClick={() => onSelectAction?.(row, actionMode)}
-            className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 font-sans text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000] ${isHigh
-              ? 'border-[#F3C5C5] bg-[#FDF2F2] text-[#800000] hover:bg-[#F8EEEE]'
+            className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 font-sans text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon ${isHigh
+              ? 'border-[#F3C5C5] bg-[#FDF2F2] text-pup-maroon hover:bg-[#F8EEEE]'
               : 'border-[#E2E8F0] bg-white text-[#202938] hover:bg-[#F8FAFC]'
               }`}
           >
@@ -779,10 +709,10 @@ export default function LateRiskSection({
   const shown = (n) => (data ? n.toLocaleString('en-PH') : '-');
 
   const riskOptions = [
-    { id: 'ALL', label: 'All Risk Levels', count: shown(counts.total), testId: 'late-risk-open', dot: null },
-    { id: 'HIGH', label: 'High Risk', count: shown(counts.HIGH), testId: 'late-risk-high', dot: 'bg-rose-600' },
-    { id: 'MEDIUM', label: 'Medium Risk', count: shown(counts.MEDIUM), testId: 'late-risk-medium', dot: 'bg-amber-500' },
-    { id: 'LOW', label: 'Low Risk', count: shown(counts.LOW), testId: 'late-risk-low', dot: 'bg-emerald-500' },
+    { id: 'ALL', label: 'All levels', count: shown(counts.total), testId: 'late-risk-open', dot: null },
+    { id: 'HIGH', label: 'High chance', count: shown(counts.HIGH), testId: 'late-risk-high', dot: 'bg-red-600' },
+    { id: 'MEDIUM', label: 'Medium chance', count: shown(counts.MEDIUM), testId: 'late-risk-medium', dot: 'bg-amber-500' },
+    { id: 'LOW', label: 'Low chance', count: shown(counts.LOW), testId: 'late-risk-low', dot: 'bg-emerald-500' },
   ];
 
   return (
@@ -888,9 +818,9 @@ export default function LateRiskSection({
             onSelectAction={(row, mode) => setDetailTarget({ item: row, mode })}
           />
 
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-3 font-sans text-xs text-[#64748B]">
-            <span>Working-time calculations automatically pause outside official campus hours &amp; holidays.</span>
-            <span>Click Review now or Inspect to view milestones</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-3 font-sans text-xs text-[#55637A]">
+            <span>Working-time counting pauses outside official campus hours and holidays.</span>
+            <span>Click Review now or Inspect to view steps</span>
           </div>
         </section>
       )}

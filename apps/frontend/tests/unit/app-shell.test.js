@@ -43,7 +43,7 @@ describe('the shared app shell: header and sidebar (source checks, not a browser
   it('the page content sits beside the sidebar and the header is a plain 64px bar aligned with the sidebar logo bar', () => {
     assert.ok(shell.includes('min-h-screen bg-page md:flex'));
     assert.ok(shell.includes('flex h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white'));
-    assert.ok(shell.includes('flex h-16 shrink-0 border-b border-white/10 bg-[#3D0606]'));
+    assert.ok(shell.includes('flex h-16 shrink-0 border-b border-white/10 bg-pup-maroon'));
   });
   it('keeps the CCMS branding and the dynamic user details, role-based navigation and Sign out', () => {
     assert.ok(shell.includes('{BRAND.campus}') && shell.includes('{BRAND.system}') && shell.includes('<BrandMark'));
@@ -63,7 +63,7 @@ describe('the shared app shell: header and sidebar (source checks, not a browser
   });
   it('the active item has the same size and padding as the others, with only the colour and gold bar added', () => {
     assert.ok(!shell.includes("active ? 'pl-1.5'"));
-    assert.ok(shell.includes("? 'bg-[#783535] text-white shadow-sm font-semibold'"));
+    assert.ok(shell.includes("? 'bg-white/15 text-white shadow-sm font-semibold'"));
     assert.ok(shell.includes('absolute left-1 top-1/2 -translate-y-1/2 h-4 w-[3px] rounded-full bg-[#E5B53A]'));
   });
   it('shows the notification bell (CC055) only through the NotificationBell component and only for roles that have one; no count of its own', () => {

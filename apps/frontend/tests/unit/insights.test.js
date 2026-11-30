@@ -117,15 +117,15 @@ describe('Pulse: today\'s forecast', () => {
 });
 
 describe('heatmap', () => {
-  it('is grey and says "Too few" under 5 completed, never coloured', () => {
-    const c = { completed: 4, late: 4, late_rate: 100, too_few: true };
+  it('is grey and says "Too few" under 20 completed, never coloured', () => {
+    const c = { completed: 19, late: 4, late_rate: 100, too_few: false };
     assert.match(heatClass(c), /slate/);
     assert.equal(heatLabel(c), 'Too few');
   });
-  it('colours by late rate', () => {
-    assert.match(heatClass({ completed: 10, late_rate: 0 }), /green/);
-    assert.match(heatClass({ completed: 10, late_rate: 50 }), /red/);
-    assert.equal(heatLabel({ completed: 10, late_rate: 12.5 }), '12.5% late');
+  it('colours by late rate at 20+ completed', () => {
+    assert.match(heatClass({ completed: 20, late_rate: 0 }), /green/);
+    assert.match(heatClass({ completed: 20, late_rate: 50 }), /red/);
+    assert.equal(heatLabel({ completed: 20, late_rate: 12.5 }), '12.5% late');
   });
 });
 
@@ -140,9 +140,10 @@ describe('table helpers', () => {
   it('formats minutes', () => { assert.equal(minutesText(90), '1 h 30 min'); assert.equal(minutesText(45), '45 min'); assert.equal(minutesText('x'), '–'); });
   it('classifies service cards, separates zero-activity services from Too few, applies All/Flagged/Too few filters, and enforces office scope', () => {
     assert.equal(classifyServiceCell({ completed: 4, late_rate: 100, too_few: true }), 'too_few');
-    assert.equal(classifyServiceCell({ completed: 5, late_rate: 10, too_few: false }), 'on_track');
-    assert.equal(classifyServiceCell({ completed: 10, late_rate: 15, too_few: false }), 'watch');
-    assert.equal(classifyServiceCell({ completed: 10, late_rate: 25, too_few: false }), 'high');
+    assert.equal(classifyServiceCell({ completed: 19, late_rate: 0, too_few: false }), 'too_few');
+    assert.equal(classifyServiceCell({ completed: 20, late_rate: 10, too_few: false }), 'on_track');
+    assert.equal(classifyServiceCell({ completed: 20, late_rate: 15, too_few: false }), 'watch');
+    assert.equal(classifyServiceCell({ completed: 20, late_rate: 25, too_few: false }), 'high');
 
     const offices = [
       { office_id: 'o1', office_name: 'Registrar', is_active: true },
@@ -159,7 +160,7 @@ describe('table helpers', () => {
     const heatmap = [
       { office_id: 'o1', service_id: 's1', service_code: 'REG-1', completed: 24, late: 9, late_rate: 37.5, too_few: false },
       { office_id: 'o1', service_id: 's2', service_code: 'REG-2', completed: 2, late: 1, late_rate: 50, too_few: true },
-      { office_id: 'o2', service_id: 's4', service_code: 'CSH-1', completed: 10, late: 2, late_rate: 20, too_few: false },
+      { office_id: 'o2', service_id: 's4', service_code: 'CSH-1', completed: 20, late: 4, late_rate: 20, too_few: false },
     ];
     const officeNames = { offices: { o1: 'Registrar', o2: 'Cashier' }, services: { s1: 'TOR Request', s2: 'Diploma', s4: 'Payment' } };
 
@@ -248,16 +249,19 @@ describe('table helpers', () => {
     assert.equal(filterScopedUnusual(overview.charter.unusual, { kind: 'office', officeId: 'O2' }).length, 0);
 
     const campusTabs = buildDashboardTabs(campusCounts);
-    assert.deepEqual(campusTabs.map((t) => t.label), ['Executive Overview', 'Office Performance Overview', 'Service Charter Compliance', 'Unusual Delays']);
+    assert.deepEqual(campusTabs.map((t) => t.label), ['Overview', 'By office', 'Charter compliance', 'Unusual delays']);
     assert.equal(campusTabs[2].badge, '2 flagged');
     assert.equal(campusTabs[2].badgeTone, 'gold');
-    assert.equal(campusTabs[3].badge, '2');
+    assert.equal(campusTabs[3].badge, '2 cases');
     assert.equal(campusTabs[3].badgeTone, 'gold');
+
+    const singleOfficeTabs = buildDashboardTabs({ ...campusCounts, isCampusRole: false });
+    assert.equal(singleOfficeTabs[1].label, 'By month');
 
     const zeroTabs = buildDashboardTabs(office2Counts);
     assert.equal(zeroTabs[2].badge, '0 flagged');
     assert.equal(zeroTabs[2].badgeTone, 'neutral');
-    assert.equal(zeroTabs[3].badge, '0');
+    assert.equal(zeroTabs[3].badge, '0 cases');
     assert.equal(zeroTabs[3].badgeTone, 'neutral');
 
     const emptyNone = buildUnusualEmptyState({ overview, scope: { kind: 'office', officeId: 'O2' } });
@@ -353,12 +357,12 @@ describe('page rules', () => {
     const lateRisk = read('src/components/analytics/LateRiskSection.js');
     assert.doesNotMatch(lateRisk, /<StatCard|Queue Urgency Breakdown|late-risk-detail-pane/);
     assert.match(lateRisk, /Ranked Open Transactions/);
-    assert.match(lateRisk, /Time used of promised/);
-    assert.match(lateRisk, /Model Health Diagnostics/);
-    assert.match(lateRisk, /Risk Score Thresholds/);
+    assert.match(lateRisk, /Share of Charter time used/);
+    assert.match(lateRisk, /Details for administrators/);
+    assert.match(lateRisk, /Chance of being late/);
     assert.match(lateRisk, /LateRiskDetailDrawer/);
     assert.match(lateRisk, /Processing Milestones/);
-    assert.match(lateRisk, /Time Limit Used/);
+    assert.doesNotMatch(lateRisk, /Model Health Diagnostics|Accuracy|Precision|Recall/);
     assert.doesNotMatch(lateRisk, /SLA/);
     assert.match(dash, /<ServiceCharterPanel/);
     assert.match(dash, /<UnusualCasesPanel/);
@@ -370,6 +374,7 @@ describe('page rules', () => {
     assert.match(charter, /role="progressbar"/);
     assert.match(charter, /data-testid="charter-filter"/);
     assert.match(charter, /data-testid="charter-sort"/);
+    assert.match(charter, /flex shrink-0 flex-col gap-3 sm:flex-row sm:flex-nowrap sm:items-end/);
     assert.match(unusual, /<Card[^>]*id="unusual"[^>]*as="section"/);
     assert.match(unusual, /<DataTable/);
     assert.match(unusual, /No Unusual Delays Found/);

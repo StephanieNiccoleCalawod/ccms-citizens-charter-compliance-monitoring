@@ -51,15 +51,16 @@ describe('the sections, in order', () => {
   it('renders compact underline dashboard tabs with dynamic badges and right supporting description', () => {
     const tabs = read('src/components/ui/Tabs.js');
     assert.match(container, /variant="analytics"/);
-    assert.match(container, /supportingText="Select a service for details"/);
+    assert.match(container, /supportingText=\{activeTab === 'charter' \? 'Select a service for details' : null\}/);
     assert.match(container, /dashboardAuditCounts\(/);
     assert.match(container, /buildDashboardTabs\(/);
-    assert.match(tabs, /border-\[#800000\][\s\S]*?text-\[#800000\]/);
-    assert.match(tabs, /text-\[#64748B\]/);
+    assert.match(tabs, /border-pup-maroon[\s\S]*?text-pup-maroon/);
+    assert.match(tabs, /text-\[#55637A\]/);
     assert.match(tabs, /border-\[#E2E8F0\]/);
     assert.match(tabs, /overflow-x-auto/);
-    assert.match(tabs, /bg-\[#FEF3C7\][\s\S]*?text-\[#800000\]/);
-    assert.match(tabs, /bg-\[#F4F5F8\][\s\S]*?text-\[#64748B\]/);
+    assert.match(tabs, /bg-\[#FEF3C7\][\s\S]*?text-pup-maroon/);
+    assert.match(tabs, /bg-\[#F4F5F8\][\s\S]*?text-\[#55637A\]/);
+    assert.match(tabs, /tabs-scroll-cue/);
   });
 
   it('reuses existing analytics components and removes obsolete mock and /insights page files', () => {
@@ -67,15 +68,15 @@ describe('the sections, in order', () => {
       assert.ok(existsSync(path(`src/components/dashboard/${name}.js`)), name);
     }
     const matrix = read('src/components/dashboard/ServiceLateRateMatrix.js');
-    assert.match(matrix, /font-serif/);
-    assert.match(matrix, /#800000/);
+    assert.match(matrix, /title-card/);
+    assert.match(matrix, /pup-maroon/);
     assert.match(matrix, /#FFDF00/);
     assert.match(matrix, /#F8EEEE/);
     assert.match(matrix, /Services with no transactions this period/);
     assert.match(matrix, /md:grid-cols-2 xl:grid-cols-3/);
     assert.match(matrix, /overflow-x-auto/);
     const charter = read('src/components/dashboard/ServiceCharterPanel.js');
-    assert.match(charter, /font-serif/);
+    assert.match(charter, /title-card/);
     assert.match(charter, /CHARTER_SHOW_OPTIONS/);
     assert.match(charter, /CHARTER_SORT_OPTIONS/);
     assert.match(charter, /<DataTable/);
@@ -84,10 +85,10 @@ describe('the sections, in order', () => {
     assert.match(trend, /95% Charter Target/);
     assert.match(trend, /View Service Charter Breakdown/);
     const riskPanel = read('src/components/dashboard/LateRiskPanel.js');
-    assert.match(riskPanel, /Predictive probability of open transactions exceeding SLA/);
-    assert.match(riskPanel, /Deadlines count working days only; holidays and weekends are excluded/);
+    assert.match(riskPanel, /Chance of finishing late/);
+    assert.match(riskPanel, /Charter time limit/);
     const keyInsights = read('src/components/dashboard/KeyInsightsPanel.js');
-    assert.match(keyInsights, /Automatically detected findings that need your attention/);
+    assert.match(keyInsights, /Summary of what needs your attention for this period/);
     assert.doesNotMatch(keyInsights, /SLA alerts|SLA Breach|anomalies/i);
     assert.match(keyInsights, /key-insights-badge/);
     assert.equal(existsSync(path('src/lib/api/analytics-mock.js')), false, 'analytics-mock.js removed');
@@ -99,7 +100,7 @@ describe('the sections, in order', () => {
 
 describe('AC3 to AC7 / AC10: the two-column layout and the responsive rules', () => {
   it('trend shares one two-column row with late risk and key insights stacked beside it; the forecast is full width below', () => {
-    assert.match(container, /export const TWO_COLUMNS = 'grid items-stretch gap-4 lg:grid-cols-2'/);
+    assert.match(container, /export const TWO_COLUMNS = 'grid items-start gap-4 lg:grid-cols-2'/);
     const [row] = [...container.matchAll(/<div className=\{TWO_COLUMNS\} data-testid="(charts-row)">([\s\S]*?)<\/div>\s*\n\s*<RequestForecastSection/g)];
     assert.ok(row, 'charts-row is immediately followed by the full-width RequestForecastSection');
     assert.match(row[2], /<ComplianceTrendChart[\s\S]*data-testid="monitoring-stack"[\s\S]*<LateRiskPanel[\s\S]*<KeyInsightsPanel/);
@@ -116,8 +117,8 @@ describe('AC3 to AC7 / AC10: the two-column layout and the responsive rules', ()
     assert.doesNotMatch(read('src/components/dashboard/ComplianceHeatmap.js'), /grid-cols/);
   });
 
-  it('cards in a row stretch to one height, and chart/forecast cards pin table controls to the bottom', () => {
-    assert.match(container, /items-stretch/);
+  it('cards align cleanly at the top instead of stretching mismatched heights, and chart/forecast cards pin table controls to the bottom', () => {
+    assert.match(container, /items-start/);
     const frame = read('src/components/charts/ChartCard.js');
     assert.match(frame, /flex h-full flex-col/);
     assert.match(frame, /mt-auto/);

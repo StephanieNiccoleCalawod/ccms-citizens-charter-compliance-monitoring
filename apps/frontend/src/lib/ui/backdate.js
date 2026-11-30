@@ -14,14 +14,14 @@ import { ROLES } from 'ccms-shared/roles';
 export const BACKDATE_REASON_MAX = 500;
 
 export const BACKDATE_MESSAGES = {
-  startRequired: 'Enter when the transaction started (Manila time).',
+  startRequired: 'Enter when the transaction started (Philippine time).',
   startInvalid: 'Enter the start as a valid date and time.',
   startFuture: 'The start time cannot be in the future.',
-  endRequired: 'Enter when the transaction ended (Manila time).',
+  endRequired: 'Enter when the transaction ended (Philippine time).',
   endInvalid: 'Enter the end as a valid date and time.',
   endFuture: 'The end time cannot be in the future.',
   endAfterStart: 'The end time must be after the start time.',
-  reasonRequired: 'Enter why this time is entered after the fact.',
+  reasonRequired: 'Enter a reason for the late entry.',
   reasonTooLong: `The reason must be ${BACKDATE_REASON_MAX} characters or fewer.`,
   ambiguous: 'We could not confirm whether this record was saved. Do not submit it again until you have checked the saved records below.',
   checkFailed: 'The saved records could not be checked right now. Please try again; do not submit again until the check works.',

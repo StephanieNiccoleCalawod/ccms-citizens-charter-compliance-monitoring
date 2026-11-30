@@ -148,12 +148,21 @@ describe('the on-screen report and the official printed document are separate la
     assert.match(sheet, /<SignatureLines allOffices=\{report\.office_id === null\} \/>/);
   });
 
-  it('the official page is forced to A4 landscape, not left to the printer', () => {
-    assert.match(css, /@page report\s*\{[^}]*size:\s*A4 landscape;/);
+  it('supports landscape printing on both US Letter and A4 without min-width table clipping', () => {
+    assert.match(css, /@page report\s*\{[^}]*size:\s*landscape;/);
+    assert.match(css, /\.report-print-area table\s*\{[^}]*min-width:\s*0 !important;/);
   });
 
   it('the figures table gets print-specific column widths and type size instead of being shrunk to fit', () => {
     assert.match(css, /\.report-print-area \[data-testid="report-figures"\] table\s*\{[^}]*table-layout:\s*fixed;/);
     assert.match(css, /\.report-print-area \[data-testid="report-figures"\] th:first-child,\s*\n\s*\.report-print-area \[data-testid="report-figures"\] td:first-child\s*\{\s*\n\s*width:\s*20%;/);
+  });
+
+  it('uses View row action and unambiguous auto-closed and open column headers with notes', () => {
+    const page = read('src/components/reports/ReportsPage.js');
+    assert.match(page, />\s*View\s*<\/button>/);
+    for (const heading of ['Late (auto-closed)', 'Auto-closed (unclaimed)', 'Open now', 'Not in student registry']) {
+      assert.ok(detail.includes(heading), heading);
+    }
   });
 });

@@ -1,4 +1,4 @@
-import { ROLES, json, readJson, requirePermission, route } from 'ccms-shared';
+import { ROLES, clientIp, json, readJson, requirePermission, route } from 'ccms-shared';
 import { getDb } from '../../../lib/data-source.js';
 import { requireStaffSwitch } from '../../../lib/switches.js';
 import { fileComplaint, limitRequest } from '../../../modules/complaints/complaints.js';
@@ -10,7 +10,8 @@ export const dynamic = 'force-dynamic';
 export const POST = route(async (request, { correlationId }) => {
   const limited = await limitRequest(request, correlationId, 'file');
   if (limited) return limited;
-  return json(await fileComplaint(await getDb(), await readJson(request)), 201, { 'cache-control': 'no-store' });
+  const result = await fileComplaint(await getDb(), await readJson(request), { ip: clientIp(request) });
+  return json(result, 201, { 'cache-control': 'no-store' });
 });
 
 // GET /complaints (CC034 / CC035): a signed-in person's list. Super Admin and Executive: all offices (the Executive reads only); Office Head:

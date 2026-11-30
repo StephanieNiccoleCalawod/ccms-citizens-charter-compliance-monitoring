@@ -31,18 +31,23 @@ function Detail({ complaint, role, onBack, onChanged }) {
   const [confirm, setConfirm] = useState(false);
   const [reply, setReply] = useState('');
   const [problem, setProblem] = useState('');
+  const busyRef = useRef(false); // set synchronously, so a double click cannot send two requests
   const actions = complaintActions(complaint, role);
 
   async function acknowledge() {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy('ack'); setError('');
-    try { onChanged(await acknowledgeComplaint(complaint.complaint_id)); notify.success('Complaint acknowledged.'); } catch (failure) { setError(failureMessage(failure)); } finally { setBusy(''); }
+    try { onChanged(await acknowledgeComplaint(complaint.complaint_id)); notify.success('Complaint acknowledged.'); } catch (failure) { setError(failureMessage(failure)); } finally { busyRef.current = false; setBusy(''); }
   }
   async function resolve() {
+    if (busyRef.current) return;
     const found = replyError(reply);
     setProblem(found);
     if (found) return;
+    busyRef.current = true;
     setBusy('resolve'); setError('');
-    try { onChanged(await resolveComplaint(complaint.complaint_id, reply.trim())); setConfirm(false); setReply(''); notify.success('Complaint resolved.'); } catch (failure) { setError(failureMessage(failure)); setConfirm(false); } finally { setBusy(''); }
+    try { onChanged(await resolveComplaint(complaint.complaint_id, reply.trim())); setConfirm(false); setReply(''); notify.success('Complaint resolved.'); } catch (failure) { setError(failureMessage(failure)); setConfirm(false); } finally { busyRef.current = false; setBusy(''); }
   }
 
   return (

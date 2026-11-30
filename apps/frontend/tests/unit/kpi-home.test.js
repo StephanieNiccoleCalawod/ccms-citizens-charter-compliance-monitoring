@@ -25,6 +25,7 @@ describe('CC036 / CC037 KPI home rules', () => {
     assert.equal(t.on_time.value, 6);
     assert.equal(t.late.value, 2);
     assert.equal(t.late.note, '1 closed automatically');
+    assert.equal(t.pending.label, 'Open now');
     assert.equal(t.pending.value, 2);
     assert.equal(t.cancelled.value, 1);
     assert.equal(t.on_time_rate.value, '75%');
@@ -157,14 +158,15 @@ describe('CC036 / CC037 KPI home rules', () => {
   });
 });
 
-describe('Office Home and Campus Home pages', () => {
+describe('Office Home redirect and Campus Home pages', () => {
   const home = read('components/home/KpiHome.js');
-  it('the placeholders are gone and both pages use the shared home', () => {
-    for (const p of ['app/office/page.js', 'app/campus/page.js']) {
-      const text = read(p);
-      assert.match(text, /KpiHome/);
-      assert.doesNotMatch(text, /coming in a later sprint/);
-    }
+  it('Campus Home uses KpiHome and Office Home redirects to the Dashboard', () => {
+    const campus = read('app/campus/page.js');
+    assert.match(campus, /KpiHome/);
+    assert.doesNotMatch(campus, /coming in a later sprint/);
+    const office = read('app/office/page.js');
+    assert.match(office, /router\.replace\('\/'\)/);
+    assert.doesNotMatch(office, /KpiHome/);
   });
   it('keeps each page to its roles', () => {
     assert.match(read('app/office/page.js'), /allowedRoles=\{\[ROLES\.OFFICE_HEAD, ROLES\.OFFICE_STAFF\]\}/);
@@ -173,6 +175,14 @@ describe('Office Home and Campus Home pages', () => {
   it('links to Dashboard (/), includes pending list + complaints on Office Home, sortable table on Campus Home, and never asks Executive for staff figures', () => {
     assert.match(home, /href="\/"[^>]*data-testid="kpi-dashboard-link"/);
     assert.doesNotMatch(home, /href="\/insights"/);
+    assert.match(home, /data-testid="kpi-tiles"/);
+    assert.match(home, /data-testid="kpi-counting-note"/);
+    assert.ok(
+      home.indexOf('data-testid="kpi-tiles"') < home.indexOf('data-testid="kpi-counting-note"')
+      && home.indexOf('data-testid="kpi-counting-note"') < home.indexOf('data-testid="campus-office-table"'),
+      'counting rule sits right under the KPI tiles before the breakdown tables',
+    );
+    assert.match(read('app/globals.css'), /--color-ink-muted:\s*#55637A;/i);
     assert.match(home, /data-testid="office-pending-list"/);
     assert.match(home, /data-testid="office-complaints-summary"/);
     assert.match(home, /data-testid="campus-office-table"/);

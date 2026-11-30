@@ -81,7 +81,7 @@ export function registryBody(clientType, registry) {
 
 export const STATUS_LABELS = {
   IN_PROGRESS: 'In progress',
-  ON_HOLD: 'Pending', // display label only: the stored status value stays ON_HOLD
+  ON_HOLD: 'On hold', // display label only: the stored status value stays ON_HOLD
   COMPLETED: 'Completed',
   CANCELLED: 'Cancelled',
   AUTO_CLOSED: 'Auto-closed',

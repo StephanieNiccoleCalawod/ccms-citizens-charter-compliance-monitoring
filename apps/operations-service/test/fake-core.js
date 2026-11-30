@@ -142,6 +142,22 @@ export async function startFakeCore({ serviceKey = 'test-service-key-0123456789'
       const office = state.offices.get(m[1]);
       return office ? respond(res, 200, { office }) : respond(res, 404, errorBody('OFFICE_NOT_FOUND', 'Office not found'));
     }
+    // Service-First Ticketing: the lightweight service-to-office routing lookup (not /services/:id/standard).
+    m = /^\/api\/internal\/services\/([^/]+)$/.exec(url.pathname);
+    if (m && req.method === 'GET') {
+      const service = state.services.get(m[1]);
+      if (!service) return respond(res, 404, errorBody('SERVICE_NOT_FOUND', 'Service not found'));
+      const office = state.offices.get(service.office_id);
+      return respond(res, 200, {
+        service_id: service.service_id,
+        service_name: service.service_name,
+        is_active: service.is_active,
+        office_id: service.office_id,
+        office_code: service.office_code,
+        office_name: office?.office_name ?? service.office_name ?? 'Office',
+        office_is_active: office?.is_active ?? true,
+      });
+    }
     if (req.method === 'POST' && url.pathname === '/api/working-minutes') {
       const start = Date.parse(body.start);
       const end = Date.parse(body.end);

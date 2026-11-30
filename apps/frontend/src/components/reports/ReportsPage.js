@@ -151,7 +151,7 @@ export default function ReportsPage({ user }) {
     { key: 'version', header: 'Version', align: 'right', className: 'tabular-nums', render: (r) => r.version },
     { key: 'status', header: 'Status', render: (r) => <StatusBadge variant={r.status}>{STATUS_LABEL[r.status] ?? r.status}</StatusBadge> },
     { key: 'published', header: 'Published', className: 'tabular-nums', render: (r) => (r.published_at ? formatDate(r.published_at.slice(0, 10)) : '-') },
-    { key: 'open', header: <span className="sr-only">Actions</span>, align: 'right', render: (r) => <button type="button" className="row-action" onClick={() => open(r)} disabled={opening}>Open</button> },
+    { key: 'open', header: <span className="sr-only">Actions</span>, align: 'right', render: (r) => <button type="button" className="row-action" onClick={() => open(r)} disabled={opening}>View</button> },
   ];
 
   return (

@@ -5,7 +5,7 @@ import { elapsedState, formatElapsed } from '../../lib/ui/elapsed-time.js';
 
 const NOTES = {
   live: 'Counting up since it started.',
-  paused: 'Stopped while pending. Time since it started, up to the moment it was set to pending.',
+  paused: 'Stopped while on hold. Time since it started, up to the moment it was put on hold.',
   final: 'Time from start to finish.',
 };
 

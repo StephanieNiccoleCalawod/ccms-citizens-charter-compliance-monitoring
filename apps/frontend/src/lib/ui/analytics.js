@@ -36,11 +36,10 @@ export function insightsScope(user) {
   return { ok: true, kind: 'campus', officeId: null };
 }
 
-/** "Updated 2:05 PM" from an ISO date-time, through the Sprint 4 (TT10) Manila formatter. '' when unreadable. */
+/** "Updated 11/10/2026 2:05 PM" from an ISO date-time, through the Sprint 4 (TT10) Manila formatter. '' when unreadable. */
 export function updatedLabel(iso) {
   const full = formatDateTime(iso); // '11/10/2026 2:05 PM'
-  const time = full.slice(full.indexOf(' ') + 1);
-  return full ? `Updated ${time}` : '';
+  return full ? `Updated ${full}` : '';
 }
 
 // ---------------------------------------------------------------- normalizers (the adapter's one place that knows answer spellings)
@@ -133,16 +132,13 @@ export function buildOverview({ pulse, forecast, lateRisk, heatmap, insights }, 
   );
 }
 
-// ---------------------------------------------------------------- heatmap colours (one hue, light to dark, like the CCMS maroon)
+// ---------------------------------------------------------------- heatmap colours (target-tied green/amber/red with marks)
 
-/** Value bands for the heatmap, lightest to darkest. A higher compliance is a darker cell; the legend and every cell print the number. */
+/** Value bands tied to the 95% Charter target. Every band carries a mark and label so colour is never the only cue. */
 export const HEAT_BANDS = Object.freeze([
-  { min: -Infinity, label: 'Below 60%', bg: '#f6e4e4', fg: '#3d0606' },
-  { min: 60, label: '60 to 69%', bg: '#e8bcbc', fg: '#3d0606' },
-  { min: 70, label: '70 to 79%', bg: '#d38a8a', fg: '#2a0404' },
-  { min: 80, label: '80 to 89%', bg: '#b85555', fg: '#ffffff' },
-  { min: 90, label: '90 to 94%', bg: '#9a2a2a', fg: '#ffffff' },
-  { min: 95, label: '95% and above', bg: '#800000', fg: '#ffffff' },
+  { min: -Infinity, key: 'delayed', mark: '▲', label: 'Under 80% delayed', bg: '#FEF2F2', fg: '#991B1B' },
+  { min: 80, key: 'attention', mark: '!', label: '80–94% needs attention', bg: '#FFFBEB', fg: '#92400E' },
+  { min: 95, key: 'on_target', mark: '✓', label: '95%+ on target', bg: '#ECFDF5', fg: '#065F46' },
 ]);
 
 export function heatBand(value) {

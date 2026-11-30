@@ -230,7 +230,7 @@ function ServiceDetail({ user, id }) {
     <div className="space-y-6">
       <ErrorBanner message={state.error} onDismiss={() => setState((s) => ({ ...s, error: null }))} />
 
-      <header className="rounded-2xl bg-maroon-950 px-5 py-4 text-white sm:px-6">
+      <header className="rounded-2xl bg-pup-maroon px-5 py-4 text-white sm:px-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1 basis-80">
             <p className="text-xs font-bold uppercase tracking-wider text-gold-400">
@@ -245,7 +245,7 @@ function ServiceDetail({ user, id }) {
             <div className="flex flex-col items-end gap-2">
               <StatusBadge variant={service.is_active ? 'active' : 'inactive'}>{service.is_active ? 'Active' : 'Inactive'}</StatusBadge>
               <div className="flex flex-wrap justify-end gap-2">
-                <span className={HEADER_CHIP}>{classificationLabel(service.classification)}</span>
+                <StatusBadge variant={service.classification}>{classificationLabel(service.classification)}</StatusBadge>
                 {service.fees ? <span className={HEADER_CHIP}>{service.fees}</span> : null}
                 {steps ? (
                   <span className={HEADER_CHIP}>
@@ -438,7 +438,9 @@ function ServiceDetail({ user, id }) {
               </div>
               <div>
                 <dt className={GLANCE_LABEL}>Classification</dt>
-                <dd className={GLANCE_VALUE}>{classificationLabel(service.classification)}</dd>
+                <dd className="mt-1">
+                  <StatusBadge variant={service.classification}>{classificationLabel(service.classification)}</StatusBadge>
+                </dd>
               </div>
               <div>
                 <dt className={GLANCE_LABEL}>Measurement</dt>
@@ -472,9 +474,9 @@ function ServiceDetail({ user, id }) {
                           {inForce ? (
                             <StatusBadge variant="active">In force</StatusBadge>
                           ) : isFuture(s) ? (
-                            <StatusBadge variant="complex">Upcoming</StatusBadge>
+                            <StatusBadge variant="upcoming">Upcoming</StatusBadge>
                           ) : (
-                            <StatusBadge variant="inactive">Superseded</StatusBadge>
+                            <StatusBadge variant="superseded">Superseded</StatusBadge>
                           )}
                         </p>
                         {isAdmin && isFuture(s) ? (

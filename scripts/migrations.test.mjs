@@ -107,7 +107,7 @@ function revertAfterIdentityCc046(url) {
 }
 
 function revertAfterOperationsCc043(url) {
-  for (const migration of ['S850TrainingExclusions1795478400000', 'Cc057ServiceRatings1795000100000',
+  for (const migration of ['QueueTicketCancellation1795950000000', 'QueueMultiServiceVisit1795900000000', 'QueueDeviceToken1795478500000', 'S850TrainingExclusions1795478400000', 'Cc057ServiceRatings1795000100000',
     'Cc045TransactionReceipts1794900200000', 'Cc040QueueTicketLink1794900100000', 'Cc039QueueTickets1794900000000',
     'Cc052LateRisk1794531600000', 'Tt1SeedProvenance1794528300000', 'Cc049TransactionEmails1794528200000',
     'Cc044RegistryAtStart1794528100000']) {

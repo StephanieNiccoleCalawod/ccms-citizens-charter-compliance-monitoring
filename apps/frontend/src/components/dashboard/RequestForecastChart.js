@@ -12,15 +12,16 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { BRAND_MAROON } from '../../lib/constants/brand.js';
 
 // CC038 request volume forecast chart.
 // Shows the last 20 working days of actual counts (maroon) and the next 5 expected days (gold),
 // with a shaded likely range (10th–90th percentile). The vertical reference line separates history from the forecast.
 // A working-day X-axis means no weekend or holiday dates appear.
 
-const ACTUAL_COLOR    = '#800000'; // CCCMS maroon
+const ACTUAL_COLOR    = BRAND_MAROON; // CCCMS maroon
 const FORECAST_COLOR  = '#a37400'; // dark gold (3:1 on white)
-const RANGE_COLOR     = '#FFDF00'; // gold fill for the forecast range
+const RANGE_COLOR     = '#CBD5E1'; // neutral slate band for estimated range
 const GRID_COLOR      = '#EAE3D9';
 const TICK_COLOR      = '#52514e';
 
@@ -58,23 +59,24 @@ export default function RequestForecastChart({ data, firstForecastDate, todayLab
   return (
     <div role="img" aria-label="Chart of recorded daily requests and the expected requests for the next 5 working days" style={{ width: '100%', height }}>
       <ResponsiveContainer width="100%" height="100%">
-        <ComposedChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
+        <ComposedChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: 4 }}>
           <CartesianGrid vertical={false} stroke={GRID_COLOR} />
           <XAxis
             dataKey="label"
-            tick={{ fontSize: 10, fill: TICK_COLOR }}
+            tick={{ fontSize: 12, fill: TICK_COLOR }}
             tickLine={false}
             axisLine={{ stroke: GRID_COLOR }}
             interval="preserveStartEnd"
             minTickGap={20}
           />
           <YAxis
-            width={40}
-            tick={{ fontSize: 11, fill: TICK_COLOR }}
+            width={52}
+            tick={{ fontSize: 12, fill: TICK_COLOR }}
             tickLine={false}
             axisLine={false}
             allowDecimals={false}
             tickFormatter={(v) => v}
+            label={{ value: 'Requests/day', angle: -90, position: 'insideLeft', offset: 6, style: { fontSize: 11, fill: TICK_COLOR, textAnchor: 'middle' } }}
           />
 
           {/* Shaded forecast range (lower→upper) */}
@@ -82,7 +84,7 @@ export default function RequestForecastChart({ data, firstForecastDate, todayLab
             dataKey="upper"
             stroke="none"
             fill={RANGE_COLOR}
-            fillOpacity={0.35}
+            fillOpacity={0.45}
             isAnimationActive={false}
             legendType="none"
           />

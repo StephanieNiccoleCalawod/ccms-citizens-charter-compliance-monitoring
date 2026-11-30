@@ -1,5 +1,6 @@
 import StatusBanner from '../../components/feedback/StatusBanner.js';
 import DataTable from '../../components/ui/DataTable.js';
+import StatusBadge from '../../components/ui/StatusBadge.js';
 import { formatDateTime } from '../../lib/ui/date-format.js';
 
 const n = (value) => Number(value).toLocaleString('en-PH');
@@ -15,9 +16,9 @@ const COLUMNS = [
     header: 'Status',
     render: (row) =>
       row.failed ? (
-        <span className="font-semibold text-red-700">Failed</span>
+        <StatusBadge variant="failed">Failed</StatusBadge>
       ) : (
-        <span className="font-semibold text-emerald-700">{row.status ? row.status[0] + row.status.slice(1).toLowerCase() : 'Completed'}</span>
+        <StatusBadge variant="completed">{row.status ? row.status[0] + row.status.slice(1).toLowerCase() : 'Completed'}</StatusBadge>
       ),
   },
 ];

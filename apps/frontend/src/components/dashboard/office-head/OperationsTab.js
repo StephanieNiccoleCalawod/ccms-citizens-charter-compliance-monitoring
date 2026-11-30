@@ -7,6 +7,7 @@ import { formatDateTime } from '../../../lib/ui/date-format.js';
 import { starterLabels } from '../../../lib/ui/account-position.js';
 import { HOME_MESSAGES, tilesFor } from '../../../lib/ui/kpi-home.js';
 import DataTable from '../../ui/DataTable.js';
+import { KpiValueSkeleton } from '../../ui/StatCard.js';
 import SearchInput from '../../forms/SearchInput.js';
 import StatusBadge from '../../ui/StatusBadge.js';
 import NeedsAttentionPanel from './NeedsAttentionPanel.js';
@@ -37,17 +38,17 @@ function TimeLeftCell({ risk }) {
 }
 
 function RiskPill({ risk }) {
-  if (!risk) return <span className="text-xs text-slate-500">Not scored</span>;
-  if (risk.overdue) return <StatusBadge variant="danger">High</StatusBadge>;
-  if (risk.level === 'HIGH') return <StatusBadge variant="danger">High</StatusBadge>;
-  if (risk.level === 'MEDIUM') return <StatusBadge variant="warning">Medium</StatusBadge>;
-  return <StatusBadge variant="success">Low</StatusBadge>;
+  if (!risk) return <StatusBadge variant="neutral">Not scored</StatusBadge>;
+  if (risk.overdue) return <StatusBadge variant="high">High</StatusBadge>;
+  if (risk.level === 'HIGH') return <StatusBadge variant="high">High</StatusBadge>;
+  if (risk.level === 'MEDIUM') return <StatusBadge variant="medium">Medium</StatusBadge>;
+  return <StatusBadge variant="low">Low</StatusBadge>;
 }
 
 function StatusPill({ row, risk }) {
-  if (risk?.overdue) return <StatusBadge variant="danger">Overdue</StatusBadge>;
-  if (risk?.level === 'HIGH' || risk?.level === 'MEDIUM') return <StatusBadge variant="warning">Due Soon</StatusBadge>;
-  return <StatusBadge variant={row.status === 'ON_HOLD' ? 'warning' : 'neutral'}>{row.status === 'ON_HOLD' ? 'Paused' : 'In Progress'}</StatusBadge>;
+  if (risk?.overdue) return <StatusBadge variant="overdue">Overdue</StatusBadge>;
+  if (risk?.level === 'HIGH' || risk?.level === 'MEDIUM') return <StatusBadge variant="pending">Due soon</StatusBadge>;
+  return <StatusBadge variant={row.status === 'ON_HOLD' ? 'on_hold' : 'in_progress'}>{row.status === 'ON_HOLD' ? 'On hold' : 'In progress'}</StatusBadge>;
 }
 
 /** Tab 2: Needs Attention + the existing Office Home Pending Transactions table (now filterable/sortable) + Additional Metrics. */
@@ -242,7 +243,7 @@ export default function OperationsTab({ officeName, pendingState, pendingPage, p
                   </span>
                 ) : null}
               </div>
-              <p className="font-sans text-xl font-bold leading-tight tabular-nums text-ink">{loading && !totals ? '-' : tile.value}</p>
+              <p className="font-sans text-xl font-bold leading-tight tabular-nums text-ink">{loading && !totals ? <KpiValueSkeleton /> : tile.value}</p>
               {tile.note ? <p className="text-xs text-ink-muted">{tile.note}</p> : null}
             </div>
           ))}

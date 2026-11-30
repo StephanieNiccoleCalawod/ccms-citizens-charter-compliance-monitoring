@@ -26,10 +26,14 @@ function SlidersIcon() {
   );
 }
 
+let cachedRolesView = null;
+let cachedRoleCounts = null;
+let cachedOfficesList = [];
+
 export function RolesAndPermissions({ user }) {
-  const [view, setView] = useState(null);
-  const [roleCounts, setRoleCounts] = useState(null);
-  const [offices, setOffices] = useState([]);
+  const [view, setView] = useState(() => cachedRolesView);
+  const [roleCounts, setRoleCounts] = useState(() => cachedRoleCounts);
+  const [offices, setOffices] = useState(() => cachedOfficesList);
   const [loadError, setLoadError] = useState(null);
   const [saveError, setSaveError] = useState(null);
   const [switchesOpen, setSwitchesOpen] = useState(false);
@@ -45,6 +49,7 @@ export function RolesAndPermissions({ user }) {
     getPermissionSwitches()
       .then(async (data) => {
         if (cancelled) return;
+        cachedRolesView = data;
         setView(data);
         const roles = data?.matrix?.roles ?? [];
         if (roles.length === 0) return;
@@ -58,9 +63,12 @@ export function RolesAndPermissions({ user }) {
             counts[roles[idx].role] = res.value.total;
           }
         });
-        if (Object.keys(counts).length > 0) setRoleCounts(counts);
+        if (Object.keys(counts).length > 0) {
+          cachedRoleCounts = counts;
+          setRoleCounts(counts);
+        }
       })
-      .catch((err) => !cancelled && setLoadError(err.message));
+      .catch((err) => !cancelled && !cachedRolesView && setLoadError(err.message));
     return () => {
       cancelled = true;
     };
@@ -69,7 +77,14 @@ export function RolesAndPermissions({ user }) {
   // For the confirmation modal's Office scope -> Specific Office picker (real offices, not mock data).
   useEffect(() => {
     let cancelled = false;
-    apiFetch(OFFICES_API).then(({ items }) => !cancelled && setOffices(items ?? [])).catch(() => {});
+    apiFetch(OFFICES_API)
+      .then(({ items }) => {
+        if (cancelled) return;
+        const next = items ?? [];
+        cachedOfficesList = next;
+        setOffices(next);
+      })
+      .catch(() => {});
     return () => { cancelled = true; };
   }, []);
 
@@ -88,6 +103,7 @@ export function RolesAndPermissions({ user }) {
       setSaveError(null);
       try {
         const nextView = await savePermissionSwitches({ [switchKey]: payload });
+        cachedRolesView = nextView;
         setView(nextView);
         setPendingToggle(null);
         if (!nextEnabled) {
@@ -170,7 +186,10 @@ export function RolesAndPermissions({ user }) {
         open={switchesOpen}
         onClose={() => setSwitchesOpen(false)}
         view={view}
-        onSaved={setView}
+        onSaved={(nextView) => {
+          cachedRolesView = nextView;
+          setView(nextView);
+        }}
         save={savePermissionSwitches}
       />
     </div>

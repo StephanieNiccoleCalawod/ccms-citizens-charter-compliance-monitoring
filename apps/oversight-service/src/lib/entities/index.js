@@ -129,6 +129,10 @@ export const Complaint = new EntitySchema({
     resolvedAt: { name: 'resolved_at', type: 'timestamptz', nullable: true },
     resolvedBy: { name: 'resolved_by', type: 'uuid', nullable: true },
     reply: { type: 'varchar', length: 2000, nullable: true },
+    // Global duplicate-request protection: a salted hash of the complaint's content, contact details and the filer's
+    // address, bucketed to a short time window. The partial unique index enforcing one row per key lives in
+    // after-sync / migrations/1796000000000-ComplaintsDedupe.js (TypeORM cannot declare partial indexes).
+    dedupeKey: { name: 'dedupe_key', type: 'varchar', length: 64, nullable: true },
   },
   uniques: [{ name: 'complaints_reference_uq', columns: ['reference'] }],
 });

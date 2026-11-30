@@ -1,8 +1,12 @@
 export const BRAND = {
   campus: 'PUP Quezon City',
   system: 'CCCMS',
-  fullName: "Campus Citizen's Charter Management System",
+  fullName: "Citizen's Charter Monitoring and Compliance System",
 };
+
+// The official PUP maroon as a raw hex value, for canvas/SVG/chart contexts that cannot use the Tailwind
+// `pup-maroon` utility. Mirrors --color-pup-maroon in globals.css; keep the two in sync.
+export const BRAND_MAROON = '#800000';
 
 // The other systems CCCMS connects to. Use the full name first; the short name only after it. "Audit" is only ever the Audit Logs of CCCMS.
 export const EXTERNAL_SYSTEMS = {

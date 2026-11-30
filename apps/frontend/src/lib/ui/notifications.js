@@ -127,7 +127,7 @@ export function noticePage(item) {
   }
   if (item.kind === 'CALENDAR') return { href: '/calendar?tab=holidays', label: 'Holidays and suspensions' };
   if (href.startsWith('/transactions/')) return { href, label: 'Transaction' };
-  const label = { '/complaints': 'Complaints', '/calendar': 'Calendar', '/access': 'Access', '/late-risk': 'Chance of finishing late', '/transactions': 'Transactions' }[href];
+  const label = { '/complaints': 'Complaints', '/calendar': 'Calendar', '/access': 'Access', '/reports': 'Reports', '/queue': 'Queue', '/late-risk': 'Chance of finishing late', '/transactions': 'Transactions' }[href];
   return { href, label: label ?? 'Page' };
 }
 

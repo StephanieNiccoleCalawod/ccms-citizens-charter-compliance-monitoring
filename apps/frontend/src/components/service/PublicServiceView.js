@@ -10,6 +10,7 @@ import {
 } from './ServiceDetailParts.js';
 import { classificationLabel } from '../../lib/api/catalogue.js';
 import { parseDocumentNotes, parseProcedureSteps } from '../../lib/ui/parseProcedure.js';
+import StatusBadge from '../ui/StatusBadge.js';
 
 /**
  * A public service as citizens read it: office, name, procedure steps, required documents and the at-a-glance facts. Used by the
@@ -38,8 +39,8 @@ export default function PublicServiceView({ service, embedded = false, onClose }
         <p className="text-base font-medium text-slate-600">{service.office_name}</p>
         <Title className="mt-1 break-words font-serif text-2xl font-bold leading-tight text-[#86111C] sm:text-3xl">{service.service_name}</Title>
         <div className="mt-4 flex flex-wrap gap-2.5">
-          <span className={headerChip}>{classificationLabel(service.classification)} transaction</span>
-          <span className={hasNoFee ? 'rounded-full bg-emerald-50 px-3.5 py-1.5 text-sm font-medium text-emerald-800' : headerChip}>{hasNoFee ? 'No fee' : service.fees}</span>
+          <StatusBadge variant={service.classification}>{classificationLabel(service.classification)} transaction</StatusBadge>
+          <span className={hasNoFee ? 'badge-success' : headerChip}>{hasNoFee ? 'No fee' : service.fees}</span>
           {steps ? (
             <span className={headerChip}>
               {steps.length} {steps.length === 1 ? 'step' : 'steps'}
@@ -73,7 +74,7 @@ export default function PublicServiceView({ service, embedded = false, onClose }
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <p className="min-w-0 flex-1 basis-60 font-semibold text-slate-900">{doc.document_name}</p>
                     {doc.is_mandatory ? (
-                      <span className="badge shrink-0 bg-[#FFF4D9] text-[#9A6A00]">Mandatory</span>
+                      <span className="badge-tag shrink-0">Mandatory</span>
                     ) : (
                       <span className="badge-inactive shrink-0">Optional</span>
                     )}
@@ -101,7 +102,9 @@ export default function PublicServiceView({ service, embedded = false, onClose }
           </div>
           <div>
             <dt className={GLANCE_LABEL}>Classification</dt>
-            <dd className={GLANCE_VALUE}>{classificationLabel(service.classification)}</dd>
+            <dd className="mt-1">
+              <StatusBadge variant={service.classification}>{classificationLabel(service.classification)}</StatusBadge>
+            </dd>
           </div>
           <div>
             <dt className={GLANCE_LABEL}>Standard</dt>

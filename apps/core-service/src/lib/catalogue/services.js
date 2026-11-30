@@ -74,6 +74,32 @@ export function toServiceDto(row) {
   };
 }
 
+/**
+ * The minimum a service-to-service caller needs to route a ticket: which office owns this
+ * service, and whether the service and its office are both active. No standards, fees, processing
+ * steps or anything else - this is not the staff catalogue detail (GET /services/:id).
+ */
+export async function getServiceRouting(dataSource, id) {
+  const [row] = await dataSource.query(
+    `SELECT s.service_id, s.service_name, s.is_active,
+            o.office_id, o.office_code, o.office_name, o.is_active AS office_is_active
+       FROM services s
+       JOIN offices o ON o.office_id = s.office_id
+      WHERE s.service_id = $1`,
+    [id],
+  );
+  if (!row) throw Errors.notFound('Service not found', 'SERVICE_NOT_FOUND');
+  return {
+    service_id: row.service_id,
+    service_name: row.service_name,
+    is_active: row.is_active,
+    office_id: row.office_id,
+    office_code: row.office_code,
+    office_name: row.office_name,
+    office_is_active: row.office_is_active,
+  };
+}
+
 async function loadServiceDto(manager, serviceId) {
   const rows = await manager.query(`${SERVICE_SELECT} WHERE s.service_id = $2`, [manilaToday(), serviceId]);
   return rows[0] ? toServiceDto(rows[0]) : null;

@@ -1,7 +1,7 @@
-// S8-47 / S8-48: what the Expected Requests section says, built only from the forecast the service sent. Nothing is estimated here:
-// the headline adds up the five forecast points the service already gave, the day cards show those points, and the table lists the
-// recorded days the model used followed by the expected days.
-import { formatDate, formatDateAxis, formatDateLong, formatDateRange, formatDateShort } from './date-format.js';
+// S8-47 / S8-48: what the Expected requests section says, built only from the forecast the service sent. Nothing is estimated here:
+// the headline adds up the forecast points the service already gave, the day cards show those points, and the table lists the
+// expected days first, followed by Today and the recorded days (newest first).
+import { formatDate, formatDateAxis, formatDateLong } from './date-format.js';
 
 export const FORECAST_NOT_ENOUGH = 'Not enough history yet';
 export const FORECAST_CLOSED = 'Office closed';
@@ -25,25 +25,48 @@ function addDays(date, days) {
 
 const rows = (run) => (Array.isArray(run?.forecast) ? run.forecast.filter((f) => f && dayOfWeek(f.date) !== null) : []);
 
+/** False when every expected day rounds to zero or history has too little real activity to show numbers. */
+export function hasEnoughForecastActivity(run) {
+  if (!run || run.status !== 'SUCCESS') return false;
+  const list = rows(run);
+  if (list.length === 0) return false;
+  if (list.every((f) => (whole(f.point) ?? 0) <= 0)) return false;
+  const hist = Array.isArray(run.history) ? run.history : [];
+  const nonZeroDays = hist.filter((h) => Number(h?.count) > 0).length;
+  const totalRequests = hist.reduce((sum, h) => sum + (Number(h?.count) || 0), 0);
+  if (hist.length >= 10 && nonZeroDays < 5 && totalRequests < 15) return false;
+  return true;
+}
+
 /**
- * The headline above the chart: 'Expected requests next week: about 64 (likely between 52 and 75), November 24–28, 2026.'
- * null when there is no forecast. The totals are the sums of the five points and of their likely ranges.
+ * The headline above the chart: 'About 64 requests in total over the next 5 working days (likely 50 to 78), 11/24/2026 – 12/01/2026.'
+ * null when there is no usable forecast. The totals are the sums of the forecast points and of their likely ranges.
  */
 export function forecastHeadline(run) {
+  if (!hasEnoughForecastActivity(run)) return null;
   const list = rows(run);
-  if (run?.status !== 'SUCCESS' || list.length === 0) return null;
   const total = list.reduce((sum, f) => sum + (isNumber(f.point) ? f.point : 0), 0);
   const hasRange = list.every((f) => isNumber(f.lower) && isNumber(f.upper));
   const low = hasRange ? list.reduce((sum, f) => sum + f.lower, 0) : null;
   const high = hasRange ? list.reduce((sum, f) => sum + f.upper, 0) : null;
-  const period = formatDateRange(list[0].date, list.at(-1).date);
-  const range = hasRange ? ` (likely between ${whole(low)} and ${whole(high)})` : '';
-  return { total: whole(total), low: whole(low), high: whole(high), period, text: `Expected requests next week: about ${whole(total)}${range}, ${period}.` };
+  const horizon = list.length;
+  const firstDate = formatDate(list[0].date);
+  const lastDate = formatDate(list.at(-1).date);
+  const period = firstDate === lastDate ? firstDate : `${firstDate} – ${lastDate}`;
+  const range = hasRange ? ` (likely ${whole(low)} to ${whole(high)})` : '';
+  return {
+    total: whole(total),
+    low: whole(low),
+    high: whole(high),
+    horizon,
+    period,
+    text: `About ${whole(total)} requests in total over the next ${horizon} working ${horizon === 1 ? 'day' : 'days'}${range}, ${period}.`,
+  };
 }
 
 /**
- * The day cards: one per forecast working day (weekday, full date, expected count), plus a closed card for each weekday between the
- * first and last forecast day that the calendar left out (a holiday or a suspension of work).
+ * The day cards: one per forecast working day (weekday, MM/DD/YYYY date, expected count), plus a closed card for each
+ * weekday between the first and last forecast day that the calendar left out (a holiday or a suspension of work).
  */
 export function forecastDayCards(run) {
   const list = rows(run);
@@ -53,24 +76,28 @@ export function forecastDayCards(run) {
   for (let date = list[0].date; date <= list.at(-1).date; date = addDays(date, 1)) {
     const dow = dayOfWeek(date);
     const f = byDate.get(date);
-    if (f) cards.push({ date, weekday: WEEKDAYS[dow], dateText: formatDateLong(date), closed: false, expected: whole(f.point), lower: whole(f.lower), upper: whole(f.upper) });
-    else if (dow >= 1 && dow <= 5) cards.push({ date, weekday: WEEKDAYS[dow], dateText: formatDateLong(date), closed: true, expected: null, lower: null, upper: null });
+    if (f) cards.push({ date, weekday: WEEKDAYS[dow], dateText: formatDate(date), closed: false, expected: whole(f.point), lower: whole(f.lower), upper: whole(f.upper) });
+    else if (dow >= 1 && dow <= 5) cards.push({ date, weekday: WEEKDAYS[dow], dateText: formatDate(date), closed: true, expected: null, lower: null, upper: null });
   }
   return cards;
 }
 
-/** 'Over the last 5 working days this method was off by about 3 requests per day on average.' null when no error was measured. */
-export function accuracyLine(run) {
-  const mae = run?.model?.mae;
-  if (!isNumber(mae)) return null;
-  const rounded = Math.round(mae * 10) / 10;
-  const text = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
-  return `Over the last 5 working days this method was off by about ${text} request${rounded === 1 ? '' : 's'} per day on average.`;
+/** Accuracy metrics (MAE) are hidden in the UI per D8-09 / A6 Q1a. */
+export function accuracyLine(_run) {
+  return null;
 }
 
-/** The message when the forecast cannot be shown yet, in words with the real numbers. null when a forecast exists. */
+/** The message when the forecast cannot be shown yet, in words with the real numbers. null when a usable forecast exists. */
 export function notEnoughHistoryMessage(run) {
-  if (!run || run.status === 'SUCCESS') return null;
+  if (!run) return null;
+  if (run.status === 'SUCCESS') {
+    if (hasEnoughForecastActivity(run)) return null;
+    const hist = Array.isArray(run.history) ? run.history : [];
+    const nonZero = hist.filter((h) => Number(h?.count) > 0).length;
+    return hist.length > 0
+      ? `Not enough request activity yet to estimate. The office has ${hist.length} working ${hist.length === 1 ? 'day' : 'days'} of records, with requests on ${nonZero} ${nonZero === 1 ? 'day' : 'days'}.`
+      : 'Not enough request activity yet to estimate.';
+  }
   if (run.status === 'NOT_ENOUGH_HISTORY') {
     const days = Number(run.historyWorkingDays) || 0;
     return `${FORECAST_NOT_ENOUGH}. A forecast needs at least 20 working days of requests${days > 0 ? `; ${days} ${days === 1 ? 'day is' : 'days are'} recorded so far` : ''}.`;
@@ -80,17 +107,30 @@ export function notEnoughHistoryMessage(run) {
 }
 
 /**
- * Every row the model used, then the expected days, for the table and the CSV:
- * { date, dateText, kind: 'Recorded' | 'Expected', actual, expected, range }.
+ * Expected (estimate) days first, then recorded working days newest first, for the table and CSV:
+ * { date, dateText, kind: 'Estimate' | 'Recorded', actual, expected, range }.
  */
 export function forecastTableRows(run) {
-  const history = (Array.isArray(run?.history) ? run.history : []).filter((h) => h && dayOfWeek(h.date) !== null)
-    .map((h) => ({ date: h.date, dateText: formatDateShort(h.date), kind: 'Recorded', actual: isNumber(h.count) ? h.count : null, expected: null, range: '' }));
   const future = rows(run).map((f) => ({
-    date: f.date, dateText: formatDateShort(f.date), kind: 'Expected', actual: null, expected: whole(f.point),
+    date: f.date,
+    dateText: formatDate(f.date),
+    kind: 'Estimate',
+    actual: null,
+    expected: whole(f.point),
     range: isNumber(f.lower) && isNumber(f.upper) ? `${whole(f.lower)}–${whole(f.upper)}` : '',
   }));
-  return [...history, ...future];
+  const history = (Array.isArray(run?.history) ? run.history : [])
+    .filter((h) => h && dayOfWeek(h.date) !== null)
+    .reverse()
+    .map((h) => ({
+      date: h.date,
+      dateText: formatDate(h.date),
+      kind: 'Recorded',
+      actual: isNumber(h.count) ? h.count : null,
+      expected: null,
+      range: '',
+    }));
+  return [...future, ...history];
 }
 
 const csvCell = (value) => {

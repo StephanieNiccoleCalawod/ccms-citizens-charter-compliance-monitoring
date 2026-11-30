@@ -3,7 +3,6 @@
 import { useRef, useState } from 'react';
 import Modal from '../modals/Modal.js';
 import Button from '../ui/Button.js';
-import IconButton from '../ui/IconButton.js';
 import StatusBadge from '../ui/StatusBadge.js';
 import { CalculationBody } from './CalculationInfo.js';
 import { LateRiskModelSummary, modelBadgeFor } from './LateRiskSection.js';
@@ -24,24 +23,25 @@ export default function ScoringModelInfo({ model, calculation }) {
 
   return (
     <>
-      <IconButton
+      <button
         ref={buttonRef}
-        label="View scoring model information"
+        type="button"
         onClick={() => setOpen(true)}
-        className="h-9 w-9 shrink-0"
+        className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-[#CBD5E1] bg-white px-2.5 font-sans text-xs font-medium text-[#334155] shadow-2xs transition-colors hover:border-[#94A3B8] hover:bg-[#F8FAFC] hover:text-[#0F172A] focus:outline-none focus-visible:ring-2 focus-visible:ring-maroon-700"
         data-testid="scoring-model-info-button"
         aria-haspopup="dialog"
       >
-        <svg aria-hidden="true" viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+        <svg aria-hidden="true" viewBox="0 0 20 20" className="h-3.5 w-3.5 text-[#55637A]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
           <circle cx="10" cy="10" r="7.25" />
           <path d="M10 9v4.5" />
           <circle cx="10" cy="6.4" r="0.6" fill="currentColor" />
         </svg>
-      </IconButton>
+        <span>How is this worked out?</span>
+      </button>
       <Modal
         open={open}
         onClose={() => setOpen(false)}
-        title="How risk is calculated and scored"
+        title="How the chance is worked out"
         showClose
         returnFocusRef={buttonRef}
         widthClass="max-w-md"
@@ -51,7 +51,7 @@ export default function ScoringModelInfo({ model, calculation }) {
           <CalculationBody calculation={calculation} subject="the chance of finishing late" testId="late-risk-calc" />
           <div className="space-y-4 border-t border-[#E2E8F0] pt-5" data-testid="late-risk-model-panel">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Scoring model</h3>
+              <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">About this estimate</h3>
               <StatusBadge variant={badge.variant}>{badge.label}</StatusBadge>
             </div>
             <LateRiskModelSummary model={model} />

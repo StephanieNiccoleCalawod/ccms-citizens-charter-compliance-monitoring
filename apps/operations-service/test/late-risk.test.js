@@ -186,12 +186,18 @@ describe('CC052 late-risk scoring, caching, batching & RBAC (DB)', () => {
 
   it('trains on DB history (>=60 late cases), strips PII/staff names, and gates probabilities to Super Admin only', async () => {
     const shares = new Map();
+    // train() holds out ~20% of the rows by hashing the transaction id, so random ids reshuffle the split on every run.
+    // With 80 late cases that leaves only ~64 in training against MINIMUM_LATE_CASES (60): an unlucky shuffle pushed it
+    // under the threshold, training returned INSUFFICIENT_DATA and the model fell back to 'rule-based'. Fixed ids make the
+    // split identical on every run (65 late cases in training; the holdout keeps both outcomes).
+    const trainingId = (index) => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
     for (let i = 0; i < 160; i += 1) {
       const late = i < 80;
       const s = new Date(Date.UTC(2026, 9, 1 + Math.floor(i / 20), 1, i % 20, 0)).toISOString();
       const e = new Date(Date.UTC(2026, 9, 1 + Math.floor(i / 20), 2, i % 20, 0)).toISOString();
       shares.set(s, late ? 0.95 : 0.20);
       await seedTx({
+        id: trainingId(i),
         trackingNo: `PUP-OSAS-20261001-${String(i + 1).padStart(4, '0')}`,
         startedAt: s,
         endedAt: e,

@@ -77,7 +77,7 @@ describe('system-wide empty state consistency across CCMS modules', () => {
       ['src/components/dashboard/office-head/ComplianceServiceTab.js', /emptyTitle="No Records for This Period"/],
       ['src/components/dashboard/office-head/ComplaintsTab.js', /emptyTitle="No Complaints Yet"/],
       ['src/app/transactions/page.js', /No Matching Transactions Found[\s\S]*No Transactions Yet/],
-      ['src/components/queue/QueuePanel.js', /<EmptyState[\s\S]*title="No Ticket Currently Called"[\s\S]*<EmptyState[\s\S]*title="No Visitors Waiting"/],
+      ['src/components/queue/QueuePanel.js', /<EmptyState[\s\S]*title="No Visitors Waiting"[\s\S]*<EmptyState[\s\S]*title="No Ticket Currently Called"/],
       ['src/components/reports/ReportsPage.js', /No Matching Reports Found/],
       ['src/components/ratings/RatingsSection.js', /<EmptyState[\s\S]*title="No Ratings for This Period"/],
       ['src/components/complaints/ComplaintsPage.js', /No Matching Complaints Found/],

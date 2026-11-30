@@ -8,7 +8,7 @@ import { formatDateTime } from './date-format.js';
 /** The seven day pills, Monday first. */
 export const PILL_DAYS = WEEK_ORDER.map((dow) => ({ dow, label: DAY_SHORT[dow] }));
 
-export const SAVE_NOTE = 'Saving creates a new record. Results already computed won\'t change; only later computations follow this schedule. Times are in Asia/Manila.';
+export const SAVE_NOTE = 'Saving creates a new record. Results already computed won\'t change; only later computations follow this schedule. Times are in Philippine time.';
 
 const working = (rows) => rows.filter((r) => r.is_working);
 

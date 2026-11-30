@@ -40,7 +40,7 @@ function ServiceRow({ number, item, onView }) {
           type="button"
           onClick={() => onView(item)}
           aria-haspopup="dialog"
-          className="rounded text-sm font-semibold text-[#800000] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000] focus-visible:ring-offset-2"
+          className="rounded text-sm font-semibold text-pup-maroon hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon focus-visible:ring-offset-2"
         >
           View requirements<span className="sr-only"> for {item.service_name}</span> &rarr;
         </button>
@@ -72,7 +72,7 @@ function FilterPill({ active, onClick, children }) {
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`shrink-0 rounded-full border px-4 py-1.5 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000] focus-visible:ring-offset-2 ${active ? 'border-[#570D12] bg-[#570D12] text-white' : 'bg-transparent hover:bg-white'}`}
+      className={`shrink-0 rounded-full border px-4 py-1.5 text-sm font-semibold transition focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon focus-visible:ring-offset-2 ${active ? 'border-[#570D12] bg-[#570D12] text-white' : 'bg-transparent hover:bg-white'}`}
       style={active ? undefined : { borderColor: DIVIDER, color: DARK }}
     >
       {children}
@@ -118,7 +118,7 @@ export default function PublicDirectory({ catalogue }) {
   return (
     <div className="min-h-screen" style={{ backgroundColor: CREAM, color: DARK }}>
       <main className="mx-auto min-w-0 max-w-6xl px-5 py-8 md:px-8 lg:px-12 lg:py-10">
-        <Link href="/" className="inline-flex items-center gap-2 rounded text-sm font-semibold text-[#800000] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000] focus-visible:ring-offset-2">
+        <Link href="/" className="inline-flex items-center gap-2 rounded text-sm font-semibold text-pup-maroon hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon focus-visible:ring-offset-2">
           <span aria-hidden="true">&larr;</span> Back
         </Link>
 

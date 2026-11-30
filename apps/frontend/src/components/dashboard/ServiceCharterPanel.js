@@ -27,44 +27,32 @@ const label = (id, map, fallback) => map?.[id] ?? fallback;
 
 function renderCharterFinding(row, minReliable) {
   if (isCharterLowSample(row, minReliable)) {
-    const lowLabel = row.flags?.includes('NOT_ENOUGH_DATA') ? FLAG_LABEL.NOT_ENOUGH_DATA : 'Too few to judge';
     return (
-      <StatusBadge variant="neutral" className="border border-slate-200" title={FLAG_HELP.NOT_ENOUGH_DATA}>
-        {lowLabel}
+      <StatusBadge variant="neutral" title={FLAG_HELP.NOT_ENOUGH_DATA}>
+        {FLAG_LABEL.NOT_ENOUGH_DATA}
       </StatusBadge>
     );
   }
-  if (row.flags?.includes('LIMIT_OFTEN_MISSED') || Number(row.late_rate) > 20) {
+  if (row.flags?.includes('LIMIT_OFTEN_MISSED') || Number(row.late_rate) > 20 || durationComparisonStatus(row) === 'over') {
     return (
-      <StatusBadge variant="danger" className="border border-red-200" title={FLAG_HELP.LIMIT_OFTEN_MISSED}>
-        {FLAG_LABEL.LIMIT_OFTEN_MISSED}
+      <StatusBadge variant="danger" title={FLAG_HELP.LIMIT_OFTEN_MISSED}>
+        ▲ Over limit
       </StatusBadge>
     );
   }
-  if (row.flags?.includes('LIMIT_FAR_LONGER')) {
+  if (row.flags?.includes('LIMIT_FAR_LONGER') || Number(row.late_rate) > 10) {
     return (
-      <StatusBadge variant="warning" className="border border-[#E5B53A]" title={FLAG_HELP.LIMIT_FAR_LONGER}>
-        {FLAG_LABEL.LIMIT_FAR_LONGER}
-      </StatusBadge>
-    );
-  }
-  if (durationComparisonStatus(row) === 'over') {
-    return (
-      <StatusBadge variant="warning" className="border border-[#E5B53A]">
-        Over limit
-      </StatusBadge>
-    );
-  }
-  if (Number(row.late_rate) > 10) {
-    return (
-      <StatusBadge variant="warning" className="border border-[#E5B53A]">
-        Watch
+      <StatusBadge
+        variant="warning"
+        title={row.flags?.includes('LIMIT_FAR_LONGER') ? FLAG_HELP.LIMIT_FAR_LONGER : 'Between 10% and 20% of completed transactions finished late.'}
+      >
+        ! Needs attention
       </StatusBadge>
     );
   }
   return (
-    <StatusBadge variant="success" className="border border-emerald-200">
-      Within limit
+    <StatusBadge variant="success">
+      ✓ Within limit
     </StatusBadge>
   );
 }
@@ -91,7 +79,7 @@ export default function ServiceCharterPanel({
   const [charterCellData, setCharterCellData] = useState(null);
   const cellSeqRef = useRef(0);
 
-  const minReliable = Number(overview?.min_cell_completed) || MIN_CELL_COMPLETED;
+  const minReliable = Math.max(MIN_CELL_COMPLETED, Number(overview?.min_cell_completed) || 0);
   const scopedOffice = scope?.kind === 'office' && scope?.officeId ? String(scope.officeId).toLowerCase() : null;
 
   const scopedServices = useMemo(() => {
@@ -199,30 +187,35 @@ export default function ServiceCharterPanel({
       },
     },
     {
-      key: 'duration',
-      header: 'Charter limit → 9 in 10 done within',
-      width: '22%',
+      key: 'charter_limit',
+      header: 'Charter time limit',
+      width: '12%',
+      align: 'right',
+      render: (r) => (
+        <span className="font-sans text-xs font-medium tabular-nums text-[#202938]">
+          {Number(r.limit_minutes) > 0 ? minutesText(r.limit_minutes) : '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'p90_turnaround',
+      header: '9 in 10 finish within',
+      width: '14%',
+      align: 'right',
       render: (r) => {
-        const cmp = durationComparisonStatus(r);
+        const low = isCharterLowSample(r, minReliable);
+        const val = !low && Number(r.p90_minutes) > 0 ? minutesText(r.p90_minutes) : '—';
+        const cmp = !low ? durationComparisonStatus(r) : null;
         return (
-          <div className="space-y-0.5 whitespace-normal">
-            <p className="font-sans text-xs font-medium tabular-nums text-[#202938]">
-              {minutesText(r.limit_minutes)} → {minutesText(r.p90_minutes)}
-            </p>
-            {cmp === 'over' ? (
-              <p className="font-sans text-xs font-semibold text-red-700">Over limit</p>
-            ) : cmp === 'within' ? (
-              <p className="font-sans text-xs font-semibold text-emerald-700">Within limit</p>
-            ) : (
-              <p className="font-sans text-xs text-[#64748B]">Insufficient timing data</p>
-            )}
-          </div>
+          <span className={`font-sans text-xs tabular-nums ${cmp === 'over' ? 'font-semibold text-red-700' : 'text-[#202938]'}`}>
+            {val}
+          </span>
         );
       },
     },
     {
       key: 'finding',
-      header: 'Finding',
+      header: 'Result',
       width: '16%',
       render: (r) => renderCharterFinding(r, minReliable),
     },
@@ -251,17 +244,17 @@ export default function ServiceCharterPanel({
       />
 
       <Card id="charter" as="section" aria-label="Charter time limits by service" padding="md" className="space-y-4 sm:p-6" data-testid="insights-charter">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div className="min-w-0">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
-              <h3 className="font-serif text-2xl font-normal leading-tight text-[#202938]">Charter Time Limits by Service</h3>
+              <h3 className="title-card text-[#202938]">Charter Time Limits by Service</h3>
               <CalculationInfo calculation={overview?.calculations?.charter_summary ?? null} subject="the charter time limits" testId="charter-calc" />
             </div>
-            <p className="mt-1 font-sans text-sm text-[#64748B]">
+            <p className="mt-1 font-sans text-sm text-[#55637A]">
               Compares each service with its Citizen&rsquo;s Charter time limit. Services with too few completed transactions are shown but not judged.
             </p>
           </div>
-          <div className="flex flex-wrap items-end gap-3">
+          <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:flex-nowrap sm:items-end">
             <div className="w-full sm:w-48">
               <label htmlFor="charter-filter" className="label">Show</label>
               <select
@@ -312,6 +305,10 @@ export default function ServiceCharterPanel({
           emptyMessage={charterEmptyMessage}
           minWidth="52rem"
         />
+
+        <p className="mt-2 font-sans text-xs text-[#55637A]" data-testid="charter-threshold-note">
+          Services with fewer than {minReliable} completed transactions are marked {FLAG_LABEL.NOT_ENOUGH_DATA}.
+        </p>
 
         <ServiceCellDetail
           cell={charterCell}

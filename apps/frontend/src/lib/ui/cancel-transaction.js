@@ -56,7 +56,7 @@ export function cancelErrorResult(err) {
 
 /** What to tell the person after the state was read back following an unclear cancellation (the server's status decides). */
 export function cancelReconcileBanner(status) {
-  if (status === 'CANCELLED') return { variant: 'info', message: 'The transaction was cancelled. The details below come from the server.' };
+  if (status === 'CANCELLED') return { variant: 'info', message: 'The transaction was cancelled. The details below are up to date.' };
   if (status === 'IN_PROGRESS' || status === 'ON_HOLD') return { variant: 'warning', message: 'The transaction was not cancelled. You can try again.' };
   return { variant: 'info', message: CANCEL_MESSAGES.notOpen };
 }

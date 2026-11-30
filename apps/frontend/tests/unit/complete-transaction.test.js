@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
 import { TRANSACTIONS_API, completeTransaction } from '../../src/lib/api/transactions.js';
-import { COMPLETE_MESSAGES, COMPLIANCE_LABELS, canComplete, complianceState, completeErrorResult, describeElapsed, describeVariance, mustResumeFirst, reconcileBanner } from '../../src/lib/ui/complete-transaction.js';
+import { COMPLETE_MESSAGES, COMPLIANCE_LABELS, canComplete, complianceState, completeErrorResult, describeElapsed, describeVariance, mustResumeFirst, reconcileBanner, transactionStatusBadge } from '../../src/lib/ui/complete-transaction.js';
 
 // MOCKED fetchers and error objects shaped like the real contract (Operations complete.js, dto.js, compliance.js).
 const read = (path) => readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), 'utf8');
@@ -60,6 +60,54 @@ describe('values the server returned, only worded', () => {
   });
   it('timeliness and result labels are display-only changes', () => {
     assert.deepEqual(COMPLIANCE_LABELS, { compliant: 'On time', breach: 'Late', pending: 'Awaiting result' });
+  });
+  it('maps completed transactions to distinct Completed on time / Completed late badges and pairs StatusBadge variants with marks', () => {
+    assert.deepEqual(transactionStatusBadge({ status: 'COMPLETED', is_compliant: true, elapsed_working_minutes: 20 }, 'Completed'), {
+      variant: 'completed_on_time',
+      label: 'Completed on time',
+    });
+    assert.deepEqual(transactionStatusBadge({ status: 'COMPLETED', is_compliant: false, elapsed_working_minutes: 90 }, 'Completed'), {
+      variant: 'completed_late',
+      label: 'Completed late',
+    });
+    assert.deepEqual(transactionStatusBadge({ status: 'COMPLETED', is_compliant: null, elapsed_working_minutes: null }, 'Completed'), {
+      variant: 'completed',
+      label: 'Completed',
+    });
+    assert.deepEqual(transactionStatusBadge({ status: 'ON_HOLD' }, 'Pending'), {
+      variant: 'on_hold',
+      label: 'Pending',
+    });
+    assert.deepEqual(transactionStatusBadge({ status: 'AUTO_CLOSED' }, 'Auto-closed'), {
+      variant: 'auto_closed',
+      label: 'Auto-closed',
+    });
+    const badge = read('src/components/ui/StatusBadge.js');
+    const tokens = read('src/lib/ui/badge-tokens.js');
+    for (const pair of [
+      "completed_on_time: 'check'",
+      "completed_late: 'clock'",
+      "in_progress: 'activity'",
+      "on_hold: 'pause'",
+      "auto_closed: 'lock'",
+      "high: 'alert'",
+      "medium: 'exclamation'",
+    ]) {
+      assert.ok(tokens.includes(pair), pair);
+    }
+    for (const styleEntry of [
+      'published: BADGE_TONES.success',
+      'simple: BADGE_TONES.success',
+      'complex: BADGE_TONES.warning',
+      'highly_technical: BADGE_TONES.violet',
+    ]) {
+      assert.ok(tokens.includes(styleEntry), styleEntry);
+    }
+    assert.match(badge, /export \{[\s\S]*statusTone/);
+    assert.match(badge, /export \{[\s\S]*statusMark/);
+    assert.match(tokens, /export function statusTone\(/);
+    assert.match(tokens, /export function statusMark\(/);
+    assert.match(badge, /startsWithTextMark\(/);
   });
   it('elapsed minutes', () => {
     assert.equal(describeElapsed(61), '61 minutes');

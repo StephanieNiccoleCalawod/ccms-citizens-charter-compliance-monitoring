@@ -14,8 +14,10 @@ const SORT_OPTIONS = [
 ];
 
 function PendingPill({ value }) {
-  const tone = value === 0 ? 'bg-slate-100 text-slate-600' : value >= 30 ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700';
-  return <span className={`inline-flex min-w-[2.25rem] items-center justify-center rounded-full px-2 py-0.5 font-sans text-xs font-semibold tabular-nums ${tone}`}>{value}</span>;
+  const tone = value >= 30
+    ? 'border border-[#FDE68A] bg-[#FEF3C7] text-[#92400E]'
+    : 'border border-[#CBD5E1] bg-[#F1F5F9] text-[#475569]';
+  return <span className={`inline-flex min-h-[22px] min-w-[2.25rem] items-center justify-center rounded-full px-2.5 py-0.5 font-sans text-xs font-semibold leading-tight tabular-nums ${tone}`}>{value}</span>;
 }
 
 function RateBar({ rate }) {

@@ -13,7 +13,7 @@ export default function AccountDetails({ account, officeName, signIn }) {
   return (
     <div>
       <div className="flex flex-wrap items-center gap-4">
-        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-maroon-950 text-lg font-bold text-white" aria-hidden="true">
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-pup-maroon text-lg font-bold text-white" aria-hidden="true">
           {initials(account.full_name)}
         </span>
         <div className="min-w-0">

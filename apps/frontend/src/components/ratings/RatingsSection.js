@@ -23,7 +23,7 @@ export default function RatingsSection({ officeId, from, to }) {
         <h3 className="font-bold text-maroon-950">Service ratings</h3>
         {state.data ? <CalculationInfo calculation={state.data.calculations?.ratings ?? null} subject="the service ratings" testId="ratings-calc" /> : null}
       </div>
-      <p className="text-xs text-slate-500">From citizens who used the code on their receipt (1 to 5 stars). Shown apart from compliance; they do not change any compliance figure.</p>
+      <p className="text-xs text-slate-500">From citizens who used their one-time rating code (1 to 5 stars). Shown apart from compliance; they do not change any compliance figure.</p>
       {state.loading ? <p className="mt-2 text-sm text-slate-600">Loading…</p> : null}
       {state.failed ? <p className="mt-2 text-sm text-slate-600">Ratings are not available right now.</p> : null}
       {state.data && state.data.items.length === 0 ? (

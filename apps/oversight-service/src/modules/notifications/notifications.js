@@ -20,8 +20,18 @@ const word = (v) => String(v ?? '').toLowerCase().replaceAll('_', ' ');
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 /** 'December 24, 2026' from a YYYY-MM-DD date. */
 export const writtenDate = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d)) ? `${MONTHS[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8, 10))}, ${d.slice(0, 4)}` : '');
+// S8-52 / \u00a76: where each granted permission is actually used, so an approval names a real destination (and links to it)
+// instead of the generic "Access". Only an active grant (ACCESS_GRANTED) points at the feature; a denied, removed or
+// expired notice stays on /access so it never implies the permission is still usable.
+export const GRANT_DESTINATION = Object.freeze({
+  REPORTS_PER_PERSON: { href: '/reports', where: 'Reports \u2192 Generate Report \u2192 Report by Person' },
+  EXPORT_CSV: { href: '/reports', where: 'Reports (Download CSV on an eligible published office report)' },
+  RECORD_PAST_TRANSACTIONS: { href: '/transactions', where: 'Transactions \u2192 Add Transaction' },
+  VIEW_OFFICE_QUEUE: { href: '/queue', where: 'Queue' },
+});
+
 export const ACCESS_TEXT = Object.freeze({
-  ACCESS_GRANTED: (what, v) => `Your request for \u201c${what}\u201d was approved${v?.ends_on ? ` until ${writtenDate(v.ends_on)}` : ''}.`,
+  ACCESS_GRANTED: (what, v, dest) => `Your request for \u201c${what}\u201d was approved.${dest ? ` You can now use it through ${dest.where}.` : ''}${v?.ends_on ? ` It is valid until ${writtenDate(v.ends_on)}.` : ''}`,
   ACCESS_DENIED: (what) => `Your request for \u201c${what}\u201d was not approved.`,
   ACCESS_REVOKED: (what) => `Your access to \u201c${what}\u201d was removed by the Super Admin.`,
   ACCESS_EXPIRED: (what) => `Your access to \u201c${what}\u201d has ended.`,
@@ -72,8 +82,11 @@ export async function listNotifications(db, actor, { now = new Date() } = {}) {
         WHERE entity_type = 'access_request' AND action = ANY($3::text[]) AND occurred_at >= $2 AND after_value->>'account_id' = $1::text
         ORDER BY occurred_at DESC LIMIT ${MAX_PER_KIND}`, [actor.id, since, Object.keys(ACCESS_TEXT)]));
     for (const row of access) {
-      const what = GRANTABLE[row.after_value?.permission_key]?.label ?? 'an extra permission';
-      items.push({ key: `access:${row.audit_id}`, kind: 'ACCESS', text: ACCESS_TEXT[row.action](what, row.after_value), at: iso(row.occurred_at), office_id: actor.officeId ?? null, href: '/access' });
+      const key = row.after_value?.permission_key;
+      const what = GRANTABLE[key]?.label ?? 'an extra permission';
+      // Only a live grant names the feature's page; denied/removed/ended notices stay on /access.
+      const dest = row.action === 'ACCESS_GRANTED' ? GRANT_DESTINATION[key] ?? null : null;
+      items.push({ key: `access:${row.audit_id}`, kind: 'ACCESS', text: ACCESS_TEXT[row.action](what, row.after_value, dest), at: iso(row.occurred_at), office_id: actor.officeId ?? null, href: dest?.href ?? '/access' });
     }
   }
 

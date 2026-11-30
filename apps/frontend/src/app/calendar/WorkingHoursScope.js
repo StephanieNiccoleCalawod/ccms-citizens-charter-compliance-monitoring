@@ -5,6 +5,7 @@ import ConfirmDialog from '../../components/dialogs/ConfirmDialog.js';
 import EmptyState from '../../components/ui/EmptyState.js';
 import ErrorBanner from '../../components/feedback/ErrorBanner.js';
 import StatusBanner from '../../components/feedback/StatusBanner.js';
+import StatusBadge from '../../components/ui/StatusBadge.js';
 import { DAY_NAMES } from '../../lib/api/calendar.js';
 import { OFFICES_API } from '../../lib/api/catalogue.js';
 import { getCampusHistory, getCampusSchedule, getOfficeSchedule, resetOfficeSchedule } from '../../lib/api/office-schedule.js';
@@ -82,7 +83,7 @@ function Records({ records, note, canRemove, onRemove }) {
                   {record.added ? <p className="mt-0.5 text-xs text-slate-500">{record.added.startsWith('Version') ? record.added : `Added ${record.added}`}</p> : null}
                 </div>
                 <div className="flex items-center gap-4">
-                  <span className="w-fit rounded-full border border-amber-500/40 bg-amber-500/10 px-3 py-1 text-xs font-bold text-amber-800">{record.badge}</span>
+                  <StatusBadge variant={record.badge === 'Current' ? 'active' : 'neutral'}>{record.badge}</StatusBadge>
                   {record.removable && canRemove ? (
                     <button type="button" className="text-sm font-semibold text-slate-700 underline hover:text-slate-900" aria-label={`Remove ${record.title}`} onClick={() => onRemove(record)}>
                       Remove

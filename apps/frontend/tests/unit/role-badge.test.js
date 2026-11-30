@@ -3,42 +3,50 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
 import { ROLE_LIST, ROLES } from 'ccms-shared/roles';
-import { ROLE_BADGE_CLASSES, roleBadgeClasses } from '../../src/lib/ui/role-style.js';
+import { ROLE_BADGE_CLASSES, ROLE_BADGE_ICONS, roleBadgeClasses, roleBadgeIcon } from '../../src/lib/ui/role-style.js';
 
 const read = (path) => readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), 'utf8');
 
 describe('role badge colours', () => {
-  it('every role has a colour, and no two roles share one', () => {
+  it('every role has a distinct maroon/neutral fill-weight style, and no two roles share one', () => {
     for (const role of ROLE_LIST) assert.ok(ROLE_BADGE_CLASSES[role], role);
     const colours = ROLE_LIST.map((role) => roleBadgeClasses(role));
     assert.equal(new Set(colours).size, ROLE_LIST.length);
   });
-  it('uses the soft background and darker text of each role', () => {
-    assert.equal(roleBadgeClasses(ROLES.SUPER_ADMIN), 'bg-[#FEE2E2] text-[#991B1B]');
-    assert.equal(roleBadgeClasses(ROLES.OFFICE_HEAD), 'bg-[#DBEAFE] text-[#1D4ED8]');
-    assert.equal(roleBadgeClasses(ROLES.OFFICE_STAFF), 'bg-[#D1FAE5] text-[#047857]');
-    assert.equal(roleBadgeClasses(ROLES.EXECUTIVE), 'bg-[#F3E8FF] text-[#7E22CE]');
+  it('uses the PUP maroon fill-weight hierarchy and neutral fallback without green/amber/red status hues', () => {
+    assert.equal(roleBadgeClasses(ROLES.SUPER_ADMIN), 'border border-maroon-900 bg-maroon-900 font-bold text-white');
+    assert.equal(roleBadgeClasses(ROLES.EXECUTIVE), 'border border-pup-maroon bg-maroon-100 text-maroon-900');
+    assert.equal(roleBadgeClasses(ROLES.OFFICE_HEAD), 'border border-pup-maroon bg-surface text-pup-maroon');
+    assert.equal(roleBadgeClasses(ROLES.OFFICE_STAFF), 'border border-line bg-surface-muted text-ink');
   });
-  it('no role badge is solid or dark: no white text, no 600-900 shades, no opacity on the badge', () => {
-    for (const role of ROLE_LIST) assert.doesNotMatch(roleBadgeClasses(role), /text-white|bg-w+-[6-9]00|opacity/);
+  it('assigns shield/eye icons to executive & super-admin tiers and never uses green/amber/blue/purple status hues or opacity', () => {
+    for (const role of ROLE_LIST) assert.doesNotMatch(roleBadgeClasses(role), /emerald|amber|red-|blue-|purple|opacity/);
     assert.doesNotMatch(read('src/components/ui/RoleBadge.js'), /opacity/);
+    assert.deepEqual(ROLE_BADGE_ICONS, { super_admin: 'shield', executive: 'eye' });
+    assert.equal(roleBadgeIcon(ROLES.SUPER_ADMIN), 'shield');
+    assert.equal(roleBadgeIcon(ROLES.EXECUTIVE), 'eye');
+    assert.equal(roleBadgeIcon(ROLES.OFFICE_HEAD), null);
+    assert.equal(roleBadgeIcon(ROLES.OFFICE_STAFF), null);
   });
-  it('the same role always gives the same colour, and an unknown role gets a neutral grey', () => {
+  it('the same role always gives the same style, and an unknown role gets a neutral grey', () => {
     assert.equal(roleBadgeClasses(ROLES.OFFICE_HEAD), roleBadgeClasses(ROLES.OFFICE_HEAD));
-    assert.equal(roleBadgeClasses('something_else'), 'bg-slate-100 text-slate-700');
+    assert.equal(roleBadgeClasses('something_else'), 'border border-slate-200 bg-slate-100 text-slate-700');
   });
 });
 
 describe('where the role badge is used', () => {
-  it('the Accounts table and the audit log use the one RoleBadge component, not their own styles', () => {
+  it('the Accounts table and the audit log use the one RoleBadge component, and .badge-role is removed from globals.css', () => {
     assert.ok(read('src/app/accounts/page.js').includes('<RoleBadge role={account.role} />'));
     assert.ok(read('src/app/logs/page.js').includes('<RoleBadge role={event.actor_role} />'));
     assert.ok(!read('src/app/accounts/page.js').includes('variant="role"'));
+    assert.doesNotMatch(read('src/app/globals.css'), /@utility badge-role/);
   });
-  it('status badges are untouched: Active and Inactive keep their classes in StatusBadge', () => {
+  it('Active and Inactive record states use standardized green Active and neutral gray Inactive styles in StatusBadge', () => {
     const status = read('src/components/ui/StatusBadge.js');
-    assert.ok(status.includes("active: 'bg-emerald-50 text-emerald-700'"));
-    assert.ok(status.includes("inactive: 'bg-slate-100 text-slate-600'"));
+    const tokens = read('src/lib/ui/badge-tokens.js');
+    assert.ok(status.includes('badge-tokens.js'));
+    assert.ok(tokens.includes('active: BADGE_TONES.success'));
+    assert.ok(tokens.includes('inactive: BADGE_TONES.neutral'));
     assert.ok(read('src/app/accounts/page.js').includes("<StatusBadge variant={account.is_active ? 'active' : 'inactive'}>"));
   });
   it('the role values and labels are not changed here (they come from ccms-shared)', () => {

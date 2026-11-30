@@ -4,6 +4,9 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import StatusBanner from '../feedback/StatusBanner.js';
 import { getTransaction } from '../../lib/api/transactions.js';
+import { getTransactionRatingCode } from '../../lib/api/ratings.js';
+import { ratingLink, ratingPlainLink, showCode } from '../../lib/ui/ratings.js';
+import RatingQr from '../ratings/RatingQr.js';
 import { ackEmailNotice, acknowledgementSlip } from '../../lib/ui/acknowledgement.js';
 
 function Row({ label, children, testId }) {
@@ -22,6 +25,7 @@ function Row({ label, children, testId }) {
  */
 export default function AcknowledgementSlip({ id }) {
   const [state, setState] = useState({ status: 'loading', tx: null, message: null });
+  const [rating, setRating] = useState({ loaded: false, code: null, used: false });
 
   useEffect(() => {
     let cancelled = false;
@@ -37,7 +41,18 @@ export default function AcknowledgementSlip({ id }) {
     };
   }, [id]);
 
-  if (state.status === 'loading') return <p className="text-sm text-slate-500">Loading the acknowledgement…</p>;
+  useEffect(() => {
+    if (state.status !== 'ready' || state.tx?.status !== 'COMPLETED') return undefined;
+    let live = true;
+    getTransactionRatingCode(id)
+      .then((r) => live && setRating({ loaded: true, code: r?.code ?? null, used: r?.used === true }))
+      .catch(() => live && setRating({ loaded: true, code: null, used: false }));
+    return () => {
+      live = false;
+    };
+  }, [id, state.status, state.tx?.status]);
+
+  if (state.status === 'loading') return <p className="text-sm text-slate-500">Loading the acknowledgement slip…</p>;
   if (state.status === 'failed') return <StatusBanner variant="error" message={state.message} />;
 
   const slip = acknowledgementSlip(state.tx);
@@ -55,18 +70,47 @@ export default function AcknowledgementSlip({ id }) {
           <img src="/pup-logo.png" alt="Polytechnic University of the Philippines seal" width={72} height={72} className="h-[72px] w-[72px] rounded-full" />
           <div>
             <p className="text-sm font-semibold text-slate-900">Polytechnic University of the Philippines</p>
-            <h1 id="ack-title" className="text-lg">Acknowledgement of Receipt</h1>
+            <h1 id="ack-title" className="text-lg">Acknowledgement slip</h1>
           </div>
         </header>
         <dl className="mt-4">
           <Row label="Tracking number" testId="ack-tracking"><span className="font-mono text-base font-semibold">{slip.trackingNo}</span></Row>
-          <Row label="Unit / office" testId="ack-office">{slip.office}</Row>
+          <Row label="Office" testId="ack-office">{slip.office}</Row>
           <Row label="Service" testId="ack-service">{slip.service}</Row>
           <Row label="Received by" testId="ack-officer">{slip.officerName}</Row>
           <Row label="Position" testId="ack-position">{slip.officerPosition}</Row>
           <Row label="Date and time received" testId="ack-time">{slip.receivedAt}</Row>
         </dl>
         <p className="mt-6 text-sm font-semibold text-slate-900" data-testid="ack-quote">{slip.quoteLine}</p>
+        <section className="mt-6 border-t border-slate-200 pt-4" aria-label="Service rating" data-testid="ack-rating-block">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Rate this service</p>
+          {state.tx?.status === 'COMPLETED' && rating.code ? (
+            rating.used ? (
+              <p className="mt-1 text-xs text-slate-600">This one-time rating code has already been used.</p>
+            ) : (
+              <div className="mt-2 flex flex-wrap items-center gap-4">
+                {typeof window !== 'undefined' ? (
+                  <RatingQr value={ratingLink(window.location.origin, rating.code)} size={88} />
+                ) : null}
+                <div className="min-w-0 text-xs text-slate-700">
+                  <p>
+                    One-time rating code:{' '}
+                    <span className="font-mono text-sm font-semibold tracking-widest text-slate-900" data-testid="ack-rating-code">
+                      {showCode(rating.code)}
+                    </span>
+                  </p>
+                  <p className="mt-1 break-all">
+                    Enter this code at {typeof window !== 'undefined' ? ratingPlainLink(window.location.origin) : '/rate'} (works once; no name or comment asked).
+                  </p>
+                </div>
+              </div>
+            )
+          ) : (
+            <p className="mt-1 text-xs text-slate-600">
+              Issued once your transaction is completed — ask counter staff for your one-time rating code or check your completion email to rate this service at /rate.
+            </p>
+          )}
+        </section>
       </article>
     </div>
   );

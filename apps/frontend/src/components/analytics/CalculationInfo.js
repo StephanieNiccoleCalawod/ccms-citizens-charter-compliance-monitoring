@@ -27,28 +27,46 @@ function Section({ title, children }) {
  */
 export function CalculationBody({ calculation, subject = 'this figure', testId = 'calc-info' }) {
   const view = calculationView(calculation);
+  const hasAdminDetails = Boolean(view && ((view.plainHow && view.steps.length > 0) || view.method || view.parameters.length > 0));
   return (
     <div className="space-y-5" data-testid={`${testId}-panel`}>
       {subject !== 'this figure' ? <p className="text-sm font-semibold text-ink">{subject.charAt(0).toUpperCase() + subject.slice(1)}</p> : null}
       {view ? (
         <>
           <Section title="What it shows">
-            <p className="text-sm text-ink">{view.shows || CALCULATION_UNAVAILABLE}</p>
+            <p className="text-sm text-ink">{view.plainShows || view.shows || CALCULATION_UNAVAILABLE}</p>
           </Section>
-          <Section title="How it is computed">
-            <ol className="list-decimal space-y-1 pl-5 text-sm text-ink">
-              {view.steps.map((step) => <li key={step}>{step}</li>)}
-            </ol>
-            {view.method ? <p className="text-xs text-ink-muted">Method: {view.method}</p> : null}
-            {view.parameters.length > 0 ? (
-              <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 text-xs text-ink-muted">
-                {view.parameters.map((p) => (
-                  <div key={p.label} className="contents">
-                    <dt>{p.label}</dt>
-                    <dd className="text-right font-medium text-ink">{p.value}</dd>
-                  </div>
-                ))}
-              </dl>
+          <Section title="How it is worked out">
+            {view.plainHow ? (
+              <p className="text-sm text-ink">{view.plainHow}</p>
+            ) : (
+              <ol className="list-decimal space-y-1 pl-5 text-sm text-ink">
+                {view.steps.map((step) => <li key={step}>{step}</li>)}
+              </ol>
+            )}
+            {view.example ? <p className="text-xs italic text-ink-muted">{view.example}</p> : null}
+            {hasAdminDetails ? (
+              <details className="mt-2 rounded-lg border border-line bg-surface-muted/60 px-3 py-2 text-xs">
+                <summary className="cursor-pointer font-semibold text-ink">Details for administrators</summary>
+                <div className="mt-2 space-y-2">
+                  {view.plainHow && view.steps.length > 0 ? (
+                    <ol className="list-decimal space-y-1 pl-5 text-xs text-ink">
+                      {view.steps.map((step) => <li key={step}>{step}</li>)}
+                    </ol>
+                  ) : null}
+                  {view.method ? <p className="text-xs text-ink-muted">Method: {view.method}</p> : null}
+                  {view.parameters.length > 0 ? (
+                    <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5 text-xs text-ink-muted">
+                      {view.parameters.map((p) => (
+                        <div key={p.label} className="contents">
+                          <dt>{p.label}</dt>
+                          <dd className="text-right font-medium text-ink">{p.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  ) : null}
+                </div>
+              </details>
             ) : null}
           </Section>
           <Section title="Data used">
@@ -61,7 +79,7 @@ export function CalculationBody({ calculation, subject = 'this figure', testId =
               ))}
               {view.lastRun ? (
                 <div className="flex flex-wrap justify-between gap-x-4">
-                  <dt className="text-ink-muted">Last calculated</dt>
+                  <dt className="text-ink-muted">Last worked out</dt>
                   <dd className="font-medium text-ink">{view.lastRun}</dd>
                 </div>
               ) : null}

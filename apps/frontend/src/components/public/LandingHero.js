@@ -66,7 +66,7 @@ export default function LandingHero() {
               placeholder="Search by service or office name"
               className="min-w-0 flex-1 bg-transparent px-1 py-2.5 text-base text-slate-900 placeholder:text-slate-500 focus:outline-none"
             />
-            <button type="submit" className="shrink-0 rounded-xl bg-[#570D12] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#800000] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000] focus-visible:ring-offset-2">
+            <button type="submit" className="shrink-0 rounded-xl bg-[#570D12] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-pup-maroon focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon focus-visible:ring-offset-2">
               Search
             </button>
           </form>
@@ -110,6 +110,20 @@ export default function LandingHero() {
                 <path d="M12 15h.01" />
               </svg>
               File a complaint <span aria-hidden="true">&rarr;</span>
+            </Link>
+            <Link
+              href="/complaint/status"
+              data-testid="hero-complaint-status"
+              className="inline-flex items-center gap-1 font-semibold text-white/90 transition hover:text-[#FFDF00] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFDF00] focus-visible:ring-offset-2 focus-visible:ring-offset-[#570D12]"
+            >
+              Check complaint status <span aria-hidden="true">&rarr;</span>
+            </Link>
+            <Link
+              href="/rate"
+              data-testid="hero-rate-service"
+              className="inline-flex items-center gap-1 font-semibold text-white/90 transition hover:text-[#FFDF00] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFDF00] focus-visible:ring-offset-2 focus-visible:ring-offset-[#570D12]"
+            >
+              Rate a service <span aria-hidden="true">&rarr;</span>
             </Link>
           </div>
         </div>

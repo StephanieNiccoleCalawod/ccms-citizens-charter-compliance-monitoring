@@ -12,7 +12,7 @@ export const GRANT_DEFAULT_DAYS = 30;
 export const GRANT_MAX_DAYS = 90;
 export const REASON_MAX = 500;
 export const STATUS_LABEL = Object.freeze({ PENDING: 'Waiting', GRANTED: 'Approved', DENIED: 'Not approved', REVOKED: 'Removed', EXPIRED: 'Ended' });
-export const STATUS_TONE = Object.freeze({ PENDING: 'warning', GRANTED: 'success', DENIED: 'danger', REVOKED: 'neutral', EXPIRED: 'neutral' });
+export const STATUS_TONE = Object.freeze({ PENDING: 'waiting', GRANTED: 'approved', DENIED: 'rejected', REVOKED: 'neutral', EXPIRED: 'neutral' });
 
 export const permissionLabel = (key) => GRANTABLE.find((g) => g.key === key)?.label ?? 'An extra permission';
 export const canRequestAccess = (role) => role === ROLES.OFFICE_HEAD || role === ROLES.OFFICE_STAFF;

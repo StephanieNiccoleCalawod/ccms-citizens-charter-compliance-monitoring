@@ -1,5 +1,5 @@
-import { randomInt, randomUUID } from 'node:crypto';
-import { AppError, Errors, buildErrorBody, clientIp, createDbStore, createRateLimiter, isUuid, publicLimits } from 'ccms-shared';
+import { createHash, randomInt, randomUUID } from 'node:crypto';
+import { AppError, Errors, buildErrorBody, clientIp, createDbStore, createRateLimiter, isUniqueViolation, isUuid, publicLimits } from 'ccms-shared';
 import { getDb } from '../../lib/data-source.js';
 import { getMailer } from '../../lib/mailer.js';
 import { checkTrackingNumber, trackingRequired } from './tracking-check.js';
@@ -40,6 +40,20 @@ export const makeReference = (date = new Date()) => {
   return `CMP-${day}-${code}`;
 };
 export const isReference = (value) => typeof value === 'string' && REFERENCE_RE.test(value);
+
+// Global duplicate-request protection: a double-click, a slow-network resend, or two tabs filing the same complaint
+// within this window reuse the first filing's reference instead of creating a second row or sending a second email.
+const DEDUPE_WINDOW_MS = 60_000;
+const DEDUPE_CONSTRAINT = 'complaints_dedupe_uq';
+const makeDedupeKey = (v, ip, now) => {
+  const bucket = Math.floor(now.getTime() / DEDUPE_WINDOW_MS);
+  return createHash('sha256').update([v.officeId, v.category, v.description, v.trackingNo ?? '', v.email ?? '', ip ?? '', bucket].join('|')).digest('hex');
+};
+async function findByDedupeKey(db, dedupeKey) {
+  const rows = await db.query('SELECT reference, status FROM complaints WHERE dedupe_key = $1', [dedupeKey]);
+  const found = Array.isArray(rows) && Array.isArray(rows[0]) ? rows[0] : rows;
+  return found?.[0] ?? null;
+}
 
 const limiters = { file: null, status: null };
 const limiter = (kind) => (limiters[kind] ??= createRateLimiter({ store: createDbStore(getDb) }));
@@ -106,8 +120,11 @@ export function validateComplaint(body) {
 
 const mailText = (reference) => `Your complaint has been received.\n\nReference number: ${reference}\n\nKeep this number. You can check the status of your complaint at any time with it on the CCMS website, without signing in.\n\nThis is an automatic message. Please do not reply.`;
 
-/** POST /complaints. Returns { reference, status, email_sent }. The email never decides whether the complaint is saved. */
-export async function fileComplaint(db, body, { now = new Date(), isActiveOffice = officeIsActive, mailer = null, checkTracking = checkTrackingNumber, env = process.env } = {}) {
+/**
+ * POST /complaints. Returns { reference, status, email_sent }. The email never decides whether the complaint is saved.
+ * `ip` (the filer's client address) feeds the duplicate-request guard below; it never decides whether the complaint is valid.
+ */
+export async function fileComplaint(db, body, { now = new Date(), isActiveOffice = officeIsActive, mailer = null, checkTracking = checkTrackingNumber, env = process.env, ip = null } = {}) {
   const v = validateComplaint(body);
   // S8-56 (COMPLAINT_REQUIRE_TRACKING=true): the complaint must carry a tracking number Operations confirms, and the office must be that transaction's office.
   if (trackingRequired(env)) {
@@ -121,14 +138,28 @@ export async function fileComplaint(db, body, { now = new Date(), isActiveOffice
     if (Object.keys(details).length) throw Errors.validation('Please correct the highlighted fields.', details);
   }
   if (!(await isActiveOffice(v.officeId))) throw Errors.validation('Choose an active office.', { office_id: 'Choose an active office.' });
+
+  const dedupeKey = makeDedupeKey(v, ip, now);
+  const already = await findByDedupeKey(db, dedupeKey);
+  if (already) return { reference: already.reference, status: already.status, email_sent: null };
+
   let reference;
   for (let attempt = 0; attempt < 5 && !reference; attempt += 1) {
     const candidate = makeReference(now);
-    const rows = await db.query(
-      `INSERT INTO complaints (complaint_id, reference, office_id, category, description, tracking_no, complainant_name, complainant_email, status, created_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (reference) DO NOTHING RETURNING reference`,
-      [randomUUID(), candidate, v.officeId, v.category, v.description, v.trackingNo, v.name, v.email, STATUS_RECEIVED, now],
-    );
+    let rows;
+    try {
+      rows = await db.query(
+        `INSERT INTO complaints (complaint_id, reference, office_id, category, description, tracking_no, complainant_name, complainant_email, status, created_at, dedupe_key)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (reference) DO NOTHING RETURNING reference`,
+        [randomUUID(), candidate, v.officeId, v.category, v.description, v.trackingNo, v.name, v.email, STATUS_RECEIVED, now, dedupeKey],
+      );
+    } catch (err) {
+      // A racing duplicate request reached the unique index first: reuse its reference instead of failing.
+      if (!isUniqueViolation(err, DEDUPE_CONSTRAINT)) throw err;
+      const existing = await findByDedupeKey(db, dedupeKey);
+      if (existing) return { reference: existing.reference, status: existing.status, email_sent: null };
+      throw err;
+    }
     const inserted = Array.isArray(rows) && Array.isArray(rows[0]) ? rows[0] : rows;
     if (inserted?.length) reference = candidate;
   }

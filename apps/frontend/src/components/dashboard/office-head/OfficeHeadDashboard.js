@@ -253,7 +253,7 @@ export default function OfficeHeadDashboard({ user }) {
 
   const complianceAlerts = tabCounts.flaggedCount + tabCounts.unusualCount;
   const tabs = [
-    { id: 'overview', label: 'Executive Overview' },
+    { id: 'overview', label: 'Overview' },
     { id: 'operations', label: 'Operations', badge: pendingState.total > 0 ? String(pendingState.total) : null, badgeTone: 'neutral' },
     { id: 'staff', label: 'Staff Performance' },
     { id: 'compliance', label: 'Compliance and Service Performance', badge: complianceAlerts > 0 ? `${complianceAlerts} Alert${complianceAlerts === 1 ? '' : 's'}` : null, badgeTone: 'gold' },

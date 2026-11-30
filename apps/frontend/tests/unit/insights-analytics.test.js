@@ -247,7 +247,8 @@ describe('live Dashboard API adapter boundary (zero mock data)', () => {
 
     const kpis = dashboardKpis({ overview: { pulse, period: 'monthly' }, lateRisk: { state: 'ok', value: { items: [{ level: 'HIGH' }] } } });
     assert.equal(kpis[2].label, 'Open transactions');
-    assert.equal(kpis[3].label, 'High deadline risk');
+    assert.equal(kpis[3].label, 'High chance of finishing late');
+    assert.equal(kpis[3].badge, 'Estimate');
     assert.doesNotMatch(JSON.stringify(kpis), /overdue|breach/i);
   });
 
@@ -380,12 +381,12 @@ describe('polling every 60 seconds (AC3)', () => {
 });
 
 describe('timestamp uses the TT10 helpers (AC3)', () => {
-  it('shows Updated h:mm AM/PM in Manila time', () => {
-    assert.equal(updatedLabel('2026-11-10T06:05:00Z'), 'Updated 2:05 PM');
-    assert.equal(updatedLabel('2026-11-10T00:07:00Z'), 'Updated 8:07 AM');
-    assert.equal(updatedLabel('2026-11-10T16:00:00Z'), 'Updated 12:00 AM');
-    assert.equal(updatedLabel('2026-11-10T04:00:00Z'), 'Updated 12:00 PM');
-    assert.match(updatedLabel('2026-11-10T06:05:00Z'), /^Updated \d{1,2}:\d{2} (AM|PM)$/);
+  it('shows Updated MM/DD/YYYY h:mm AM/PM in Manila time', () => {
+    assert.equal(updatedLabel('2026-11-10T06:05:00Z'), 'Updated 11/10/2026 2:05 PM');
+    assert.equal(updatedLabel('2026-11-10T00:07:00Z'), 'Updated 11/10/2026 8:07 AM');
+    assert.equal(updatedLabel('2026-11-10T16:00:00Z'), 'Updated 11/11/2026 12:00 AM');
+    assert.equal(updatedLabel('2026-11-10T04:00:00Z'), 'Updated 11/10/2026 12:00 PM');
+    assert.match(updatedLabel('2026-11-10T06:05:00Z'), /^Updated \d{2}\/\d{2}\/\d{4} \d{1,2}:\d{2} (AM|PM)$/);
   });
 
   it('is empty for an unreadable or offset-less value, and has no second time-zone routine of its own', () => {
@@ -504,16 +505,18 @@ describe('chart quality: responsive, accessible, labelled', () => {
     assert.match(fcChart, /<Area[\s\S]*dataKey="upper"/);
   });
 
-  it('heatmap bands are one hue, light to dark, and every value is also printed', () => {
-    assert.equal(HEAT_BANDS.length, 6);
+  it('heatmap bands tie to Charter targets with accessible marks and printed percentages', () => {
+    assert.equal(HEAT_BANDS.length, 3);
     assert.equal(heatBand(null), null);
-    assert.equal(heatBand(59.9), HEAT_BANDS[0]);
-    assert.equal(heatBand(60), HEAT_BANDS[1]);
-    assert.equal(heatBand(89.9), HEAT_BANDS[3]);
-    assert.equal(heatBand(100), HEAT_BANDS[5]);
-    assert.equal(HEAT_BANDS.at(-1).bg, '#800000');
-    const lum = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).reduce((a, b) => a + b, 0);
-    for (let i = 1; i < HEAT_BANDS.length; i++) assert.ok(lum(HEAT_BANDS[i].bg) < lum(HEAT_BANDS[i - 1].bg), 'each band is darker than the one before');
+    assert.equal(heatBand(79.9), HEAT_BANDS[0]);
+    assert.equal(heatBand(80), HEAT_BANDS[1]);
+    assert.equal(heatBand(94.9), HEAT_BANDS[1]);
+    assert.equal(heatBand(95), HEAT_BANDS[2]);
+    assert.equal(heatBand(100), HEAT_BANDS[2]);
+    for (const band of HEAT_BANDS) {
+      assert.ok(band.mark, `missing accessible mark for ${band.key}`);
+      assert.ok(band.bg && band.fg && band.label);
+    }
   });
 });
 

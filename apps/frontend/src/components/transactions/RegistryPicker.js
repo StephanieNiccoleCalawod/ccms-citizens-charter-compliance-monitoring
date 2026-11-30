@@ -7,6 +7,7 @@ import { REGISTRY_NOTE_MAX, REGISTRY_REASONS, isSearchable, registryNeedsReason 
 import SearchInput from '../forms/SearchInput.js';
 import { FieldError } from '../forms/Field.js';
 import Checkbox from '../ui/Checkbox.js';
+import StatusBadge from '../ui/StatusBadge.js';
 
 const SEARCH_DELAY_MS = 350;
 
@@ -113,7 +114,7 @@ export default function RegistryPicker({ clientType, value, onChange, errors = {
                       <span className="block font-medium text-slate-900">{item.full_name}</span>
                       <span className="block text-xs text-slate-600"><span className="font-mono">{item.student_number}</span> · {item.program}{item.year_level ? ` · Year ${item.year_level}` : ''}</span>
                     </span>
-                    {item.is_expired ? <span className="shrink-0 rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-900">Expired</span> : null}
+                    {item.is_expired ? <StatusBadge variant="warning" className="shrink-0">Expired</StatusBadge> : null}
                   </button>
                 </li>
               ))}

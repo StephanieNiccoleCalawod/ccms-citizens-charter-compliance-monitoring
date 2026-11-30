@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import StatCard from '../../ui/StatCard.js';
+import StatCard, { KpiValueSkeleton } from '../../ui/StatCard.js';
 import { tilesFor } from '../../../lib/ui/kpi-home.js';
 
 /**
@@ -15,7 +15,7 @@ import { tilesFor } from '../../../lib/ui/kpi-home.js';
 export default function PersistentKpiRow({ totals, loading, periodLabel, onJumpToPending }) {
   const byKey = Object.fromEntries(tilesFor(totals).map((t) => [t.key, t]));
   const show = (key) => {
-    if (loading && !totals) return '-';
+    if (loading && !totals) return <KpiValueSkeleton />;
     const raw = byKey[key]?.value ?? 0;
     return Number.isFinite(Number(raw)) ? Number(raw).toLocaleString('en-PH') : String(raw);
   };
@@ -38,7 +38,7 @@ export default function PersistentKpiRow({ totals, loading, periodLabel, onJumpT
       />
       <StatCard
         testId="ohd-kpi-pending"
-        label="Pending Now"
+        label="Open now"
         value={show('pending')}
         note="Current open workload"
         className="h-full justify-between p-5"
@@ -49,14 +49,14 @@ export default function PersistentKpiRow({ totals, loading, periodLabel, onJumpT
           onClick={onJumpToPending}
           className="mt-1 inline-flex cursor-pointer items-center gap-1 rounded text-left text-xs font-semibold text-pup-maroon hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-maroon-700"
         >
-          View pending transactions &rarr;
+          View open transactions &rarr;
         </button>
       </StatCard>
       <StatCard
         testId="ohd-kpi-late"
-        label="Late"
+        label="Finished late"
         value={show('late')}
-        tone="danger"
+        tone={Number(byKey.late?.value) > 0 ? 'danger' : 'default'}
         note={`Completed late · ${periodLabel || 'selected period'}`}
         className="h-full justify-between p-5"
       >
@@ -64,7 +64,7 @@ export default function PersistentKpiRow({ totals, loading, periodLabel, onJumpT
           href="/late-risk"
           className="mt-1 inline-flex items-center gap-1 rounded text-xs font-semibold text-pup-maroon hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-maroon-700"
         >
-          View currently overdue transactions &rarr;
+          View open transactions at risk &rarr;
         </Link>
       </StatCard>
     </div>

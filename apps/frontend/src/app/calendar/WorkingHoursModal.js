@@ -284,7 +284,7 @@ export default function WorkingHoursModal({ scopes, initialScope, onClose, onSav
       <ConfirmDialog
         open={confirmOpen}
         title="Save and publish working hours?"
-        message={`This creates a new record for ${isCampus ? 'the campus' : officeName} and publishes it. Results already computed are not affected; only computations made afterwards follow the new schedule. Times are in Asia/Manila.`}
+        message={`This creates a new record for ${isCampus ? 'the campus' : officeName} and publishes it. Results already computed are not affected; only computations made afterwards follow the new schedule. Times are in Philippine time.`}
         confirmLabel="Save & publish"
         confirmClassName="btn-save"
         busy={saving}

@@ -19,7 +19,7 @@ function ContactIconBadge({ children }) {
   return (
     <span
       aria-hidden="true"
-      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFF1F2] text-[#800000]"
+      className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#FFF1F2] text-pup-maroon"
     >
       {children}
     </span>
@@ -53,7 +53,7 @@ export default function PublicFooter() {
                   <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
                 </svg>
               </ContactIconBadge>
-              <a className="text-slate-700 transition hover:text-[#800000] hover:underline" href={`mailto:${CONTACT.email}`}>
+              <a className="text-slate-700 transition hover:text-pup-maroon hover:underline" href={`mailto:${CONTACT.email}`}>
                 {CONTACT.email}
               </a>
             </li>
@@ -63,7 +63,7 @@ export default function PublicFooter() {
                   <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
                 </svg>
               </ContactIconBadge>
-              <a className="font-mono text-[13px] text-slate-700 transition hover:text-[#800000] hover:underline" href={`tel:${CONTACT.phone}`}>
+              <a className="font-mono text-[13px] text-slate-700 transition hover:text-pup-maroon hover:underline" href={`tel:${CONTACT.phone}`}>
                 {formatFooterPhone(CONTACT.phone)}
               </a>
             </li>
@@ -87,7 +87,7 @@ export default function PublicFooter() {
                 </svg>
               </ContactIconBadge>
               <a
-                className="inline-flex items-center gap-1.5 text-slate-700 transition hover:text-[#800000] hover:underline"
+                className="inline-flex items-center gap-1.5 text-slate-700 transition hover:text-pup-maroon hover:underline"
                 href={CONTACT.website}
                 target="_blank"
                 rel="noopener noreferrer"

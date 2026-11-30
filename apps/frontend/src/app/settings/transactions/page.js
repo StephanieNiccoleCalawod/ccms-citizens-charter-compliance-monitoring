@@ -19,11 +19,13 @@ import {
 } from '../../../lib/ui/transaction-settings.js';
 import Counters from '../Counters.js';
 
+let cachedTransactionSettings = null;
+
 export function SettingsManager({ user }) {
   const canWrite = canChangeTransactionSettings(user.role);
-  const [settings, setSettings] = useState(null); // the last values the server confirmed, with their version
-  const [form, setForm] = useState(settingsToForm(DEFAULT_SETTINGS));
-  const [loading, setLoading] = useState(true);
+  const [settings, setSettings] = useState(() => cachedTransactionSettings); // the last values the server confirmed, with their version
+  const [form, setForm] = useState(() => settingsToForm(cachedTransactionSettings ?? DEFAULT_SETTINGS));
+  const [loading, setLoading] = useState(() => cachedTransactionSettings === null);
   const [loadError, setLoadError] = useState(null);
   const [fieldErrors, setFieldErrors] = useState({});
   const [banner, setBanner] = useState(null); // { kind: 'success' | 'info' | 'error' | 'conflict', message }
@@ -31,13 +33,14 @@ export function SettingsManager({ user }) {
   const [saving, setSaving] = useState(false);
 
   const apply = useCallback((latest) => {
+    cachedTransactionSettings = latest;
     setSettings(latest);
     setForm(settingsToForm(latest));
     setFieldErrors({});
     setLoading(false);
   }, []);
 
-  // First load. The page starts out loading, so nothing is set before the answer arrives.
+  // First load renders cached data if previously visited and refreshes quietly in the background.
   useEffect(() => {
     let cancelled = false;
     getSettings()
@@ -81,6 +84,7 @@ export function SettingsManager({ user }) {
     setConfirmOpen(false);
     if (result.ok) {
       // The form and the version change only now, after the server accepted the save.
+      cachedTransactionSettings = result.settings;
       setSettings(result.settings);
       setForm(settingsToForm(result.settings));
       setFieldErrors({});

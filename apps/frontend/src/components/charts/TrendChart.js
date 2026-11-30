@@ -1,13 +1,13 @@
 'use client';
 
-import { Area, CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { BRAND_MAROON } from '../../lib/constants/brand.js';
 
-// The one line chart of Insights (the compliance trend and the forecast both use it). Thin 2.5px lines, a quiet grid, no animation,
-// a tooltip that lists every series at the hovered period, optional 95% Charter target reference line and subtle area fill,
-// and, for a forecast, a shaded "projected" area plus a dashed line.
+// The one line chart of Insights (compliance trend). Thin 2.5px lines, a quiet grid, no animation,
+// a tooltip that lists every series at the hovered period, and an optional 95% Charter target reference line.
 
 /** Series colours: the CCCMS maroon for what happened, a dark gold (passes 3:1 on white) for what is projected, and emerald for benchmark. */
-export const SERIES_COLORS = Object.freeze({ actual: '#800000', projected: '#a37400', benchmark: '#16a34a' });
+export const SERIES_COLORS = Object.freeze({ actual: BRAND_MAROON, projected: '#a37400', benchmark: '#16a34a' });
 
 function TrendTooltip({ active, payload, label, series, unit, benchmark }) {
   if (!active || !payload?.length) return null;
@@ -26,7 +26,7 @@ function TrendTooltip({ active, payload, label, series, unit, benchmark }) {
         </p>
       ))}
       {benchmark != null ? (
-        <p className="mt-1 text-[11px] font-medium text-emerald-700">Promised processing time: {benchmark}{unit}</p>
+        <p className="mt-1 text-xs font-medium text-emerald-700">Charter target: {benchmark}{unit} on time</p>
       ) : null}
     </div>
   );
@@ -37,30 +37,28 @@ export default function TrendChart({
   series,
   xKey = 'label',
   unit = '%',
-  domain = [50, 100],
+  domain = [0, 100],
   projectedFrom = null,
   benchmark = null,
-  areaFill = false,
   ariaLabel,
   height = 240,
 }) {
   const last = data.at(-1)?.[xKey];
-  const primary = series[0];
   return (
     <div role="img" aria-label={ariaLabel} style={{ width: '100%', height }}>
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={data} margin={{ top: 8, right: 16, bottom: 0, left: 0 }}>
-          {areaFill && primary ? (
-            <defs>
-              <linearGradient id="ccmsTrendAreaFill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor={primary.color} stopOpacity={0.18} />
-                <stop offset="95%" stopColor={primary.color} stopOpacity={0.01} />
-              </linearGradient>
-            </defs>
-          ) : null}
           <CartesianGrid vertical={false} stroke="#EAE3D9" />
-          <XAxis dataKey={xKey} tick={{ fontSize: 11, fill: '#64748B' }} tickLine={false} axisLine={{ stroke: '#EAE3D9' }} interval="preserveStartEnd" minTickGap={16} />
-          <YAxis domain={domain} width={44} tick={{ fontSize: 11, fill: '#64748B' }} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}${unit}`} />
+          <XAxis dataKey={xKey} tick={{ fontSize: 12, fill: '#64748B' }} tickLine={false} axisLine={{ stroke: '#EAE3D9' }} interval="preserveStartEnd" minTickGap={16} />
+          <YAxis
+            domain={domain}
+            ticks={domain[0] === 0 && domain[1] === 100 ? [0, 25, 50, 75, 100] : undefined}
+            width={48}
+            tick={{ fontSize: 12, fill: '#64748B' }}
+            tickLine={false}
+            axisLine={false}
+            tickFormatter={(v) => `${v}${unit}`}
+          />
           {benchmark != null ? (
             <ReferenceLine
               y={benchmark}
@@ -68,22 +66,12 @@ export default function TrendChart({
               strokeDasharray="4 4"
               strokeWidth={1.5}
               ifOverflow="extendDomain"
+              label={{ value: `Target ${benchmark}${unit}`, position: 'insideTopRight', fontSize: 11, fill: '#15803d', fontWeight: 600 }}
             />
           ) : null}
-          {projectedFrom ? <ReferenceArea x1={projectedFrom} x2={last} fill="#FFDF00" fillOpacity={0.18} ifOverflow="extendDomain" label={{ value: 'Projected', position: 'insideTopRight', fontSize: 11, fill: '#52514e' }} /> : null}
+          {projectedFrom ? <ReferenceArea x1={projectedFrom} x2={last} fill="#CBD5E1" fillOpacity={0.35} ifOverflow="extendDomain" label={{ value: 'Estimate', position: 'insideTopRight', fontSize: 11, fill: '#52514e' }} /> : null}
           {projectedFrom ? <ReferenceLine x={projectedFrom} stroke="#a37400" strokeDasharray="2 3" /> : null}
           <Tooltip content={<TrendTooltip series={series} unit={unit} benchmark={benchmark} />} cursor={{ stroke: '#c3c2b7' }} />
-          {areaFill && primary ? (
-            <Area
-              type="monotone"
-              dataKey={primary.key}
-              stroke="none"
-              fill="url(#ccmsTrendAreaFill)"
-              connectNulls={false}
-              isAnimationActive={false}
-              legendType="none"
-            />
-          ) : null}
           {series.map((s) => (
             <Line
               key={s.key}

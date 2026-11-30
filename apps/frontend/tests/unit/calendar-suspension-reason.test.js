@@ -36,7 +36,7 @@ const SUSPENSION = { exception_id: 's-1', exception_date: '2026-10-07', exceptio
 const form = (over = {}) => ({ exception_type: 'SUSPENSION', reason_category: '', reference: '', ...over });
 
 describe('1. the category dropdown', () => {
-  it('has the eight categories, in order, with the exact labels and API values', () => {
+  it('has the six categories, in order, with the exact labels and API values - no Holiday Proclamation or University Event (those are holiday entry types, not a suspension reason)', () => {
     assert.deepEqual(
       REASON_CATEGORIES.map((c) => [c.label, c.value]),
       [
@@ -45,11 +45,11 @@ describe('1. the category dropdown', () => {
         ['Power / Water Outage', 'POWER_WATER_OUTAGE'],
         ['Earthquake / Drill', 'EARTHQUAKE_DRILL'],
         ['Security Threat', 'SECURITY_THREAT'],
-        ['Holiday Proclamation', 'HOLIDAY_PROCLAMATION'],
-        ['University Event', 'UNIVERSITY_EVENT'],
         ['Other', 'OTHER'],
       ],
     );
+    assert.equal(isReasonCategory('HOLIDAY_PROCLAMATION'), false);
+    assert.equal(isReasonCategory('UNIVERSITY_EVENT'), false);
   });
 
   it('the form renders every category from that list, after a "Select a reason" prompt, with no value chosen for a new entry', () => {
@@ -61,9 +61,9 @@ describe('1. the category dropdown', () => {
     assert.equal(isReasonCategory(''), false);
   });
 
-  it('shows the fields for all saved calendar entry types', () => {
-    for (const type of ['SUSPENSION', 'REGULAR_HOLIDAY', 'SPECIAL_NON_WORKING', 'LOCAL_HOLIDAY']) assert.equal(hasReason(type), true);
-    for (const type of ['', undefined]) assert.equal(hasReason(type), false, String(type));
+  it('shows the fields only for a suspension, never for a holiday', () => {
+    assert.equal(hasReason('SUSPENSION'), true);
+    for (const type of ['REGULAR_HOLIDAY', 'SPECIAL_NON_WORKING', 'LOCAL_HOLIDAY', '', undefined]) assert.equal(hasReason(type), false, String(type));
     assert.match(screen, /\{hasReason\(form\.exception_type\) \? \(\s*<div className="grid gap-4 sm:grid-cols-2" data-testid="reason-fields">/);
   });
 });
@@ -76,8 +76,8 @@ describe('2. a new suspension requires a category', () => {
     assert.deepEqual(reasonProblems(form({ reason_category: 'HEAT_INDEX' })), {});
   });
 
-  it('a new holiday also requires a category', () => {
-    assert.deepEqual(reasonProblems({ exception_type: 'REGULAR_HOLIDAY', reason_category: '', reference: '' }), { reason_category: CATEGORY_REQUIRED });
+  it('a new holiday does not require a category - it is suspension-only', () => {
+    assert.deepEqual(reasonProblems({ exception_type: 'REGULAR_HOLIDAY', reason_category: '', reference: '' }), {});
   });
 
   it('the save stops before sending and shows the message under the field, marked required', () => {
@@ -146,10 +146,10 @@ describe('8. the edit form', () => {
     assert.match(screen, /\.\.\.formAppliesTo\(entry\),\s*\.\.\.reasonFormFrom\(entry\),/);
   });
 
-  it('historical suspensions and holidays without a category open as Other', () => {
+  it('historical suspensions without a category open as Other; a holiday never opens with these fields', () => {
     assert.deepEqual(reasonFormFrom(SUSPENSION), { reason_category: 'OTHER', reference: '' });
     assert.deepEqual(reasonFormFrom({ ...SUSPENSION, reason_category: 'NOT_A_REASON' }), { reason_category: 'OTHER', reference: '' });
-    assert.deepEqual(reasonFormFrom({ ...SUSPENSION, exception_type: 'REGULAR_HOLIDAY' }), { reason_category: 'OTHER', reference: '' });
+    assert.deepEqual(reasonFormFrom({ ...SUSPENSION, exception_type: 'REGULAR_HOLIDAY' }), { reason_category: '', reference: '' });
     assert.deepEqual(reasonFormFrom(null), { reason_category: '', reference: '' });
   });
 
@@ -201,11 +201,9 @@ describe('compatibility with older Core responses', () => {
 });
 
 describe('10. existing calendar workflows are unchanged', () => {
-  it('the reason helper adds metadata to holiday saves', () => {
-    assert.deepEqual(reasonBody({ exception_type: 'REGULAR_HOLIDAY', reason_category: 'HOLIDAY_PROCLAMATION', reference: 'x' }),
-      { reason_category: 'HOLIDAY_PROCLAMATION', reference: 'x' });
-    assert.deepEqual(reasonBody({ exception_type: 'LOCAL_HOLIDAY', reason_category: 'OTHER', reference: '' }),
-      { reason_category: 'OTHER', reference: null });
+  it('the reason helper sends nothing for a holiday save - Core fills its own automatic category', () => {
+    assert.deepEqual(reasonBody({ exception_type: 'REGULAR_HOLIDAY', reason_category: 'HOLIDAY_PROCLAMATION', reference: 'x' }), {});
+    assert.deepEqual(reasonBody({ exception_type: 'LOCAL_HOLIDAY', reason_category: 'OTHER', reference: '' }), {});
   });
 
   it('the existing request fields are all still built the same way, and the reason fields are extra ones after them', () => {

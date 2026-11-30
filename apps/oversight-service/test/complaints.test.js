@@ -107,19 +107,47 @@ describe('Complaints through the routes (real database, runtime role)', () => {
   });
 
   it('AC3: the reference is emailed when an email was given, and a mail failure does not lose the complaint', async () => {
+    // Each filing below is content-distinct (description varies) so the duplicate-request guard treats them as three
+    // separate complaints, not three retries of the same one; the guard itself has its own test below.
     const sent = [];
     const mailer = { configured: true, send: async (m) => { sent.push(m); } };
-    const out = await fileComplaint(writer, good({ email: 'ana@example.com' }), { isActiveOffice: active, mailer });
+    const out = await fileComplaint(writer, good({ email: 'ana@example.com', description: 'Waited three weeks for a certificate (first filing).' }), { isActiveOffice: active, mailer });
     assert.equal(out.email_sent, true);
     assert.equal(sent.length, 1);
     assert.equal(sent[0].to, 'ana@example.com');
     assert.ok(sent[0].text.includes(out.reference));
     const failing = { configured: true, send: async () => { throw new Error('smtp down'); } };
-    const out2 = await fileComplaint(writer, good({ email: 'ana@example.com' }), { isActiveOffice: active, mailer: failing });
+    const out2 = await fileComplaint(writer, good({ email: 'ana@example.com', description: 'Waited three weeks for a certificate (second filing, mail fails).' }), { isActiveOffice: active, mailer: failing });
     assert.equal(out2.email_sent, false);
     assert.equal((await env.ds.query('SELECT count(*)::int AS n FROM complaints'))[0].n, 2);
-    const unconfigured = await fileComplaint(writer, good({ email: 'ana@example.com' }), { isActiveOffice: active, mailer: { configured: false, send: async () => { throw new Error('never'); } } });
+    const unconfigured = await fileComplaint(writer, good({ email: 'ana@example.com', description: 'Waited three weeks for a certificate (third filing, mailer unconfigured).' }), { isActiveOffice: active, mailer: { configured: false, send: async () => { throw new Error('never'); } } });
     assert.equal(unconfigured.email_sent, false);
+  });
+
+  it('duplicate-request guard: the same complaint filed twice in quick succession reuses the first reference and sends no second email', async () => {
+    const sent = [];
+    const mailer = { configured: true, send: async (m) => { sent.push(m); } };
+    const body = good({ email: 'ana@example.com', description: 'Waited three weeks for a certificate.' });
+    const first = await fileComplaint(writer, body, { isActiveOffice: active, mailer, ip: '203.0.113.50' });
+    const second = await fileComplaint(writer, body, { isActiveOffice: active, mailer, ip: '203.0.113.50' });
+    assert.equal(second.reference, first.reference);
+    assert.equal(second.email_sent, null);
+    assert.equal(sent.length, 1);
+    assert.equal((await env.ds.query('SELECT count(*)::int AS n FROM complaints'))[0].n, 1);
+    // A racing pair of near-simultaneous duplicate requests: the database's unique index (not the pre-check read)
+    // is what actually prevents a second row, so both must still resolve to the same reference.
+    await env.ds.query('DELETE FROM complaints');
+    const other = good({ description: 'Separate racing complaint.' });
+    const [a, b] = await Promise.all([
+      fileComplaint(writer, other, { isActiveOffice: active, ip: '203.0.113.60' }),
+      fileComplaint(writer, other, { isActiveOffice: active, ip: '203.0.113.60' }),
+    ]);
+    assert.equal(a.reference, b.reference);
+    assert.equal((await env.ds.query('SELECT count(*)::int AS n FROM complaints'))[0].n, 1);
+    // A different filer (different address) with the same content is a different complaint, not a duplicate.
+    const elsewhere = await fileComplaint(writer, other, { isActiveOffice: active, ip: '203.0.113.61' });
+    assert.notEqual(elsewhere.reference, a.reference);
+    assert.equal((await env.ds.query('SELECT count(*)::int AS n FROM complaints'))[0].n, 2);
   });
 
   it('AC4: too many requests return 429 with Retry-After', async () => {

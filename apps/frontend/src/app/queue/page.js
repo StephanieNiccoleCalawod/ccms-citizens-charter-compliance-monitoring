@@ -8,7 +8,7 @@ import { QUEUE_PAGE_ROLES } from '../../lib/ui/queue.js';
 export default function Queue() {
   return (
     <AppShell
-      title="Queue Management"
+      title="Queue"
       subtitle="Call the next ticket, skip a no-show, or issue a walk-in ticket for any campus service counter."
       allowedRoles={QUEUE_PAGE_ROLES}
     >

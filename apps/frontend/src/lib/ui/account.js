@@ -162,13 +162,15 @@ export function switchScopeSummary(switchInfo, offices = []) {
 /** Which switch-gated pages an Office Staff member may open now, from GET /me ("What I can do"). Anything unclear is "no". */
 export function staffAccessFrom(me) {
   const on = (key) => (me?.what_i_can_do ?? []).some((item) => item.switch_key === key && item.switch_on === true);
-  // S8-52: a granted "Reports per person" opens the Reports page too (the server lets that person read the people report without the switch).
-  const granted = (me?.extra_access ?? []).some((g) => g.permission_key === 'REPORTS_PER_PERSON');
+  // S8-52: any active report-access grant opens the Reports page — "Reports per person" (the People Report) or
+  // "Export reports to CSV" (download published office reports). The server enforces each capability on its own route,
+  // so the nav follows "at least one relevant report-access capability".
+  const granted = (me?.extra_access ?? []).some((g) => g.permission_key === 'REPORTS_PER_PERSON' || g.permission_key === 'EXPORT_CSV');
   return { reports: on('STAFF_VIEW_REPORTS') || granted, complaints: on('STAFF_VIEW_COMPLAINTS') };
 }
 
 export const ROLE_META = Object.freeze({
-  super_admin: { description: 'Full campus control', dotClass: 'bg-[#800000]', headerToneClass: 'bg-white' },
+  super_admin: { description: 'Full campus control', dotClass: 'bg-pup-maroon', headerToneClass: 'bg-white' },
   office_head: { description: 'Unit supervisor', dotClass: 'bg-blue-600', headerToneClass: 'bg-white' },
   office_staff: { description: 'Counter operators', dotClass: 'bg-amber-500', headerToneClass: 'bg-white' },
   executive: { description: 'Campus leadership', dotClass: 'bg-purple-600', headerToneClass: 'bg-white' },
@@ -242,14 +244,14 @@ export function accessBadgeMeta(cell, switchOn = {}) {
           label: 'Yes (switch on)',
           shortLabel: 'Yes',
           tooltip: 'Enabled via configurable staff permission switch',
-          className: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+          className: 'border-[#BBF7D0] bg-[#DCFCE7] text-[#166534]',
         }
       : {
           kind: 'switch_off',
           label: 'Off (switch off)',
           shortLabel: 'Off (switch off)',
           tooltip: 'Configurable staff permission switch is currently off',
-          className: 'border-[#F0DDB0] bg-[#FFFBEB] text-[#B45309]',
+          className: 'border-[#CBD5E1] bg-[#F1F5F9] text-[#475569]',
         };
   }
   switch (cell) {
@@ -259,7 +261,7 @@ export function accessBadgeMeta(cell, switchOn = {}) {
         label: 'Yes',
         shortLabel: 'Yes',
         tooltip: 'Permission is fully granted',
-        className: 'border-emerald-200 bg-emerald-50 text-emerald-700',
+        className: 'border-[#BBF7D0] bg-[#DCFCE7] text-[#166534]',
       };
     case 'own office':
       return {
@@ -267,7 +269,7 @@ export function accessBadgeMeta(cell, switchOn = {}) {
         label: 'Own office',
         shortLabel: 'Own office',
         tooltip: "Access is limited to the user's assigned office",
-        className: 'border-blue-200 bg-blue-50 text-blue-700',
+        className: 'border-[#BFDBFE] bg-[#DBEAFE] text-[#1D4ED8]',
       };
     case 'own records':
       return {
@@ -275,7 +277,7 @@ export function accessBadgeMeta(cell, switchOn = {}) {
         label: 'Own records',
         shortLabel: 'Own records',
         tooltip: "Access is restricted to the user's own records",
-        className: 'border-teal-200 bg-teal-50 text-teal-700',
+        className: 'border-[#BFDBFE] bg-[#DBEAFE] text-[#1D4ED8]',
       };
     case 'read only':
       return {
@@ -283,7 +285,7 @@ export function accessBadgeMeta(cell, switchOn = {}) {
         label: 'Read only',
         shortLabel: 'Read only',
         tooltip: 'Viewing is allowed without modification',
-        className: 'border-purple-200 bg-purple-50 text-purple-700',
+        className: 'border-[#E9D5FF] bg-[#F3E8FF] text-[#6B21A8]',
       };
     default:
       return {

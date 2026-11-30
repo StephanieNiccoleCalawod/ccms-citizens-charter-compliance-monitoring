@@ -9,7 +9,7 @@ import { activeNavHref } from '../../lib/auth/permissions.js';
 import { accountNavGroups, accountNavItems, defaultSettingsHref, navSegments } from '../../lib/ui/account-nav.js';
 import { BRAND } from '../../lib/constants/brand.js';
 import { ROLE_NOT_RECOGNIZED, ROLE_NOT_RECOGNIZED_MESSAGE, isRoleAllowed } from '../../lib/auth/guards.js';
-import { getAccessToken, redirectToLogin, refreshSession, sessionRejection } from '../../lib/auth/session.js';
+import { getAccessToken, getVerifiedSessionUser, redirectToLogin, refreshSession, sessionRejection, setVerifiedSessionUser } from '../../lib/auth/session.js';
 import { useSignOut } from '../../lib/auth/useSignOut.js';
 import { initials } from '../../lib/ui/account.js';
 import Breadcrumb from '../navigation/Breadcrumb.js';
@@ -24,6 +24,24 @@ import RowActionMenu from '../ui/RowActionMenu.js';
 import SessionGuard from '../auth/SessionGuard.js';
 import { MY_ACCOUNT_ICON, SETTINGS_ICON, SIGN_OUT_ICON } from './account-menu-icons.js';
 
+// Active verified session and sidebar state. Populated only after verification post-hydration.
+// On server and during first client hydration, verified session is null, guaranteeing
+// identical initial loading markup and zero hydration mismatch.
+let activeSessionUser = null;
+let activeSettingsOpen = true;
+let activeOpenSubgroups = { workflow: true };
+let activeSeenHref = null;
+let activeSidebarScrollTop = 0;
+
+function getInitialState() {
+  const verified = getVerifiedSessionUser();
+  const user = verified ? (activeSessionUser ?? verified) : null;
+  if (user) {
+    return { status: 'ready', user, message: null };
+  }
+  return { status: 'loading', user: null, message: null };
+}
+
 /**
  * The dedicated Account Settings layout: its own sidebar (My account, the per-page Settings tabs, Sign out) and
  * content area, separate from the main CCMS dashboard shell (AppShell) and its sidebar. Reached from the account
@@ -33,12 +51,13 @@ import { MY_ACCOUNT_ICON, SETTINGS_ICON, SIGN_OUT_ICON } from './account-menu-ic
  */
 export default function AccountShell({ title, subtitle, eyebrow, breadcrumb, headerRight, allowedRoles, pageClassName, titleClassName, subtitleClassName, children }) {
   const pathname = usePathname();
-  const [state, setState] = useState({ status: 'loading', user: null, message: null });
+  const [state, setState] = useState(getInitialState);
   const [menuOpen, setMenuOpen] = useState(false); // the sidebar, as a drawer below md
-  const [settingsOpen, setSettingsOpen] = useState(true);
-  const [openSubgroups, setOpenSubgroups] = useState({ workflow: true }); // Office & Access Management tree
-  const [seenHref, setSeenHref] = useState(null);
+  const [settingsOpen, setSettingsOpen] = useState(() => activeSettingsOpen);
+  const [openSubgroups, setOpenSubgroups] = useState(() => activeOpenSubgroups); // Office & Access Management tree
+  const [seenHref, setSeenHref] = useState(() => activeSeenHref);
   const signOutControl = useSignOut();
+  const sidebarRef = useRef(null);
   const signOutButtonRef = useRef(null);
   const avatarButtonRef = useRef(null);
 
@@ -55,6 +74,18 @@ export default function AccountShell({ title, subtitle, eyebrow, breadcrumb, hea
   }
 
   useEffect(() => {
+    activeSettingsOpen = settingsOpen;
+    activeOpenSubgroups = openSubgroups;
+    activeSeenHref = seenHref;
+  }, [settingsOpen, openSubgroups, seenHref]);
+
+  useEffect(() => {
+    if (state.status === 'ready' && sidebarRef.current) {
+      sidebarRef.current.scrollTop = activeSidebarScrollTop;
+    }
+  }, [state.status]);
+
+  useEffect(() => {
     if (!menuOpen) return undefined;
     const onKey = (event) => event.key === 'Escape' && setMenuOpen(false);
     document.addEventListener('keydown', onKey);
@@ -66,11 +97,27 @@ export default function AccountShell({ title, subtitle, eyebrow, breadcrumb, hea
     refreshSession()
       .then((user) => {
         if (cancelled) return;
-        if (user) setState({ status: 'ready', user, message: null });
-        else if (sessionRejection() === ROLE_NOT_RECOGNIZED) setState({ status: 'rejected', user: null, message: ROLE_NOT_RECOGNIZED_MESSAGE });
-        else redirectToLogin();
+        if (user) {
+          activeSessionUser = user;
+          setVerifiedSessionUser(user);
+          setState({ status: 'ready', user, message: null });
+        } else if (sessionRejection() === ROLE_NOT_RECOGNIZED) {
+          activeSessionUser = null;
+          setVerifiedSessionUser(null);
+          setState({ status: 'rejected', user: null, message: ROLE_NOT_RECOGNIZED_MESSAGE });
+        } else {
+          activeSessionUser = null;
+          setVerifiedSessionUser(null);
+          redirectToLogin();
+        }
       })
-      .catch((err) => !cancelled && setState({ status: 'error', user: null, message: err.message }));
+      .catch((err) => {
+        if (!cancelled) {
+          activeSessionUser = null;
+          setVerifiedSessionUser(null);
+          setState({ status: 'error', user: null, message: err.message });
+        }
+      });
     return () => {
       cancelled = true;
     };
@@ -120,7 +167,7 @@ export default function AccountShell({ title, subtitle, eyebrow, breadcrumb, hea
   function renderNavItem(item) {
     const active = item.href === activeHref;
     const itemClassName = `group relative flex h-[38px] w-full items-center rounded-lg px-3.5 text-sm font-medium transition-all duration-150 focus:outline-none focus-visible:ring-1 focus-visible:ring-[#E5B53A] ${
-      active ? 'bg-[#783535] font-semibold text-white shadow-sm' : 'text-white/80 hover:bg-white/10 hover:text-white'
+      active ? 'bg-white/15 font-semibold text-white shadow-sm' : 'text-white/80 hover:bg-white/10 hover:text-white'
     }`;
     return (
       <Link href={item.href} aria-current={active ? 'page' : undefined} onClick={() => setMenuOpen(false)} className={itemClassName}>
@@ -134,13 +181,15 @@ export default function AccountShell({ title, subtitle, eyebrow, breadcrumb, hea
     <div className="min-h-screen bg-page md:flex">
       {!menuOpen ? null : <div className="fixed inset-0 z-30 bg-slate-900/40 md:hidden" onClick={() => setMenuOpen(false)} aria-hidden="true" />}
       <aside
+        ref={sidebarRef}
         id="account-sidebar"
         aria-label="Account settings sidebar"
-        className={`font-sans fixed inset-y-0 left-0 z-40 w-72 shrink-0 overflow-y-auto bg-[#3D0606] text-white transition-transform duration-200 md:sticky md:top-0 md:z-auto md:h-screen md:translate-x-0 md:visible md:self-start ${
+        onScroll={(e) => { activeSidebarScrollTop = e.currentTarget.scrollTop; }}
+        className={`font-sans fixed inset-y-0 left-0 z-40 w-72 shrink-0 overflow-y-auto bg-pup-maroon text-white transition-transform duration-200 md:transition-none motion-reduce:transition-none md:sticky md:top-0 md:z-auto md:h-screen md:translate-x-0 md:visible md:self-start ${
           menuOpen ? 'visible translate-x-0' : 'invisible -translate-x-full'
         }`}
       >
-        <div className="flex h-16 shrink-0 items-center gap-3 border-b border-white/10 bg-[#3D0606] px-4">
+        <div className="flex h-16 shrink-0 items-center gap-3 border-b border-white/10 bg-pup-maroon px-4">
           <BrandMark size={36} />
           <div className="min-w-0">
             <p className="truncate text-xs font-bold leading-tight tracking-tight text-white">{BRAND.campus}</p>
@@ -163,7 +212,7 @@ export default function AccountShell({ title, subtitle, eyebrow, breadcrumb, hea
                     className="mb-2 flex w-full items-center justify-between rounded-md px-3.5 py-1 text-[10px] font-bold uppercase leading-4 tracking-[0.12em] text-[#E5B53A] hover:text-white focus:outline-none focus-visible:ring-1 focus-visible:ring-[#E5B53A]"
                   >
                     {group.title.toUpperCase()}
-                    <svg aria-hidden="true" viewBox="0 0 20 20" className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <svg aria-hidden="true" viewBox="0 0 20 20" className={`h-3.5 w-3.5 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="m5 8 5 5 5-5" />
                     </svg>
                   </button>
@@ -191,11 +240,11 @@ export default function AccountShell({ title, subtitle, eyebrow, breadcrumb, hea
                             className="flex h-[38px] w-full items-center justify-between rounded-lg px-3.5 text-left text-sm font-medium text-white/80 transition-all duration-150 hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-1 focus-visible:ring-[#E5B53A]"
                           >
                             <span className="truncate">{segment.label}</span>
-                            <svg aria-hidden="true" viewBox="0 0 20 20" className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 ${subOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                            <svg aria-hidden="true" viewBox="0 0 20 20" className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 motion-reduce:transition-none ${subOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                               <path d="m5 8 5 5 5-5" />
                             </svg>
                           </button>
-                          <div id={panelId} className={`grid transition-[grid-template-rows] duration-200 ease-out ${subOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
+                          <div id={panelId} className={`grid transition-[grid-template-rows] duration-200 ease-out motion-reduce:transition-none ${subOpen ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
                             <ul className={`ml-[18px] min-h-0 space-y-0.5 overflow-hidden border-l-2 border-white/20 pl-2.5 ${subOpen ? '' : 'invisible'}`}>
                               {segment.items.map((item) => <li key={item.href}>{renderNavItem(item)}</li>)}
                             </ul>
@@ -252,7 +301,7 @@ export default function AccountShell({ title, subtitle, eyebrow, breadcrumb, hea
               triggerClassName="flex items-center gap-3 rounded-lg px-1 py-1 text-left hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-maroon-700"
               trigger={
                 <>
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-maroon-950 text-sm font-bold text-white" aria-hidden="true">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-pup-maroon text-sm font-bold text-white" aria-hidden="true">
                     {initials(user.fullName)}
                   </span>
                   <span className="hidden min-w-0 sm:block">

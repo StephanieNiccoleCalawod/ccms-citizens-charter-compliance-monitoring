@@ -47,21 +47,29 @@ function toPublicSummary(row) {
   };
 }
 
+// Service-First Ticketing: `office_code` is an optional, reliable filter (an office's QR links to
+// /queue/take?office=<code>, which this lets the ticket page turn into a real server-side filter instead of a
+// name-matching guess). `search` stays exactly as before and the two can combine.
 export async function listPublicServices(dataSource, params) {
   const { page, pageSize } = parsePaging(params, { defaultSize: 12, maxSize: 50 });
   const search = params.get('search')?.trim();
+  const officeCode = params.get('office_code')?.trim();
   const values = [manilaToday()];
-  let searchSql = '';
+  let filterSql = '';
+  if (officeCode) {
+    values.push(officeCode);
+    filterSql += ` AND lower(o.office_code) = lower($${values.length})`;
+  }
   if (search) {
     values.push(likePattern(search));
-    searchSql = ' AND (s.service_name ILIKE $2 OR o.office_name ILIKE $2)';
+    filterSql += ` AND (s.service_name ILIKE $${values.length} OR o.office_name ILIKE $${values.length})`;
   }
-  const [{ total }] = await dataSource.query(`SELECT count(*)::int AS total ${PUBLIC_FROM}${searchSql}`, values);
+  const [{ total }] = await dataSource.query(`SELECT count(*)::int AS total ${PUBLIC_FROM}${filterSql}`, values);
   values.push(pageSize, (page - 1) * pageSize);
   const rows = await dataSource.query(
     `SELECT s.service_id, s.service_name, o.office_name, s.classification,
             st.duration_days, st.duration_hours, st.duration_minutes
-     ${PUBLIC_FROM}${searchSql} ORDER BY lower(s.service_name), s.service_id LIMIT $${values.length - 1} OFFSET $${values.length}`,
+     ${PUBLIC_FROM}${filterSql} ORDER BY lower(s.service_name), s.service_id LIMIT $${values.length - 1} OFFSET $${values.length}`,
     values,
   );
   return { items: rows.map(toPublicSummary), page, page_size: pageSize, total };

@@ -6,15 +6,15 @@ import { useRef } from 'react';
  * Accessible tabs (WAI-ARIA tabs pattern): one tab stop, Left/Right/Home/End move between tabs and select them.
  *   <Tabs label="Calendar sections" tabs={[{ id: 'hours', label: 'Working hours' }, …]} value={tab} onChange={setTab} idPrefix="cal" />
  *   <div {...tabPanelProps('cal', tab)}>…</div>
- * Variants: 'default' (maroon label + gold bottom bar) and 'analytics' (thin #800000 underline, badges, and right supporting note).
+ * Variants: 'default' (maroon label + gold bottom bar) and 'analytics' (thin pup-maroon underline, badges, and right supporting note).
  */
 export function tabPanelProps(idPrefix, value) {
   return { role: 'tabpanel', id: `${idPrefix}-panel-${value}`, 'aria-labelledby': `${idPrefix}-tab-${value}`, tabIndex: 0 };
 }
 
 function badgeClass(tone) {
-  if (tone === 'gold') return 'border border-[#F0DDB0] bg-[#FEF3C7] text-[#800000]';
-  return 'border border-[#E2E8F0] bg-[#F4F5F8] text-[#64748B]';
+  if (tone === 'gold') return 'border border-[#F0DDB0] bg-[#FEF3C7] text-pup-maroon';
+  return 'border border-[#E2E8F0] bg-[#F4F5F8] text-[#55637A]';
 }
 
 export default function Tabs({
@@ -59,7 +59,7 @@ export default function Tabs({
             role="tablist"
             aria-label={label}
             onKeyDown={onKeyDown}
-            className="relative flex flex-nowrap items-center gap-3.5 overflow-x-auto md:gap-4 lg:-mb-px xl:gap-5"
+            className="relative flex flex-nowrap items-center gap-3.5 overflow-x-auto pr-7 sm:pr-0 md:gap-4 lg:-mb-px xl:gap-5"
           >
             {tabs.map((t) => {
               const selected = t.id === value;
@@ -74,10 +74,10 @@ export default function Tabs({
                   tabIndex={selected ? 0 : -1}
                   onClick={() => onChange(t.id)}
                   data-testid={`${idPrefix}-tab-${t.id}`}
-                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 bg-transparent px-0.5 py-2.5 font-sans text-[13px] leading-tight transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000] focus-visible:ring-offset-1 ${
+                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 bg-transparent px-0.5 py-2.5 font-sans text-[13px] leading-tight transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon focus-visible:ring-offset-1 ${
                     selected
-                      ? 'border-[#800000] font-semibold text-[#800000]'
-                      : 'border-transparent font-medium text-[#64748B] hover:text-[#202938]'
+                      ? 'border-pup-maroon font-semibold text-pup-maroon'
+                      : 'border-transparent font-medium text-[#55637A] hover:text-[#202938]'
                   }`}
                 >
                   <span>{t.label}</span>
@@ -93,11 +93,18 @@ export default function Tabs({
               );
             })}
           </div>
+          <div
+            aria-hidden="true"
+            data-testid={`${idPrefix}-tabs-scroll-cue`}
+            className="pointer-events-none absolute inset-y-0 right-0 flex w-7 items-center justify-end bg-gradient-to-l from-[#F4F5F8] via-[#F4F5F8]/85 to-transparent text-xs font-bold text-pup-maroon sm:hidden"
+          >
+            &rsaquo;
+          </div>
         </div>
         {supportingText ? (
           <p
             data-testid={`${idPrefix}-tabs-supporting`}
-            className="shrink-0 font-sans text-[11px] leading-tight text-[#64748B] xl:text-xs lg:whitespace-nowrap lg:pb-2.5 lg:pl-3 lg:text-right"
+            className="shrink-0 font-sans text-xs leading-tight text-[#55637A] lg:whitespace-nowrap lg:pb-2.5 lg:pl-3 lg:text-right"
           >
             {supportingText}
           </p>
@@ -120,10 +127,10 @@ export default function Tabs({
             aria-controls={`${idPrefix}-panel-${t.id}`}
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(t.id)}
-            className={`-mb-px inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 bg-transparent px-1 py-2.5 font-sans text-sm leading-tight transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000] focus-visible:ring-offset-1 ${
+            className={`-mb-px inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap border-b-2 bg-transparent px-1 py-2.5 font-sans text-sm leading-tight transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon focus-visible:ring-offset-1 ${
               selected
-                ? 'border-[#800000] font-semibold text-[#800000]'
-                : 'border-transparent font-medium text-[#64748B] hover:text-[#202938]'
+                ? 'border-pup-maroon font-semibold text-pup-maroon'
+                : 'border-transparent font-medium text-[#55637A] hover:text-[#202938]'
             }`}
           >
             <span>{t.label}</span>

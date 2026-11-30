@@ -156,7 +156,7 @@ describe('every save modal on the six pages reports its result the same way (sou
 
   it('a double click sends one request: each save is guarded by a ref, a busy flag or the single-submit helper', () => {
     assert.ok(read('src/app/accounts/page.js').includes('if (busy) return; // one request at a time'));
-    assert.ok(read('src/app/offices/page.js').includes('if (saving) return; // one request at a time'));
+    assert.ok(read('src/app/offices/page.js').includes('if (busyRef.current) return; // one request at a time'));
     assert.ok(read('src/app/services/page.js').includes('return once(async () => {'));
     assert.ok(read('src/app/services/[id]/page.js').includes('return once(async () => {'));
     assert.ok(read('src/app/calendar/Holidays.js').includes('if (!canWrite || saving) return;'));

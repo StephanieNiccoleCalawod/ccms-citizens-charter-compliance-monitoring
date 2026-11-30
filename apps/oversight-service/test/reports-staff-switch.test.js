@@ -6,7 +6,7 @@ import { GET as listRoute, POST as generateRoute } from '../src/app/api/reports/
 import { GET as oneRoute } from '../src/app/api/reports/[id]/route.js';
 import { GET as csvRoute } from '../src/app/api/reports/[id]/export.csv/route.js';
 import { POST as publishRoute } from '../src/app/api/reports/[id]/publish/route.js';
-import { OFFICE_A, OFFICE_B, USERS, call, fakeGate, req, setupTestEnv, switchState, tokens } from './helpers.js';
+import { OFFICE_A, OFFICE_B, USERS, call, fakeGate, grantState, req, setupTestEnv, switchState, tokens } from './helpers.js';
 
 let env;
 before(async () => { env = await setupTestEnv(); });
@@ -14,6 +14,7 @@ after(async () => env?.teardown());
 beforeEach(async () => {
   await env.ds.query('DELETE FROM reports');
   switchState.STAFF_VIEW_REPORTS = false;
+  grantState.length = 0;
 });
 
 async function insert(officeId, status, day) {
@@ -81,5 +82,49 @@ describe('CC056 Office Staff and reports', () => {
     await insert(OFFICE_A, 'PUBLISHED', '2026-10-01');
     assert.equal((await list(tokens.executive)).status, 200);
     assert.equal((await list(tokens.officeHeadA)).status, 200);
+  });
+});
+
+// S8-52: an approved, active access-request grant opens the Reports read without the STAFF_VIEW_REPORTS switch.
+describe('S8-52 grant-based report access', () => {
+  const grant = (key) => grantState.push({ accountId: USERS.staffA, officeId: OFFICE_A, key });
+
+  it('A: "Reports per person" grant (switch off) reads own-office published reports', async () => {
+    const mine = await insert(OFFICE_A, 'PUBLISHED', '2026-10-01');
+    const other = await insert(OFFICE_B, 'PUBLISHED', '2026-10-02');
+    grant('REPORTS_PER_PERSON');
+    const l = await list(tokens.officeStaffA);
+    assert.equal(l.status, 200);
+    assert.deepEqual(l.body.items.map((r) => r.report_id), [mine], 'only own office, never another office');
+    assert.equal((await one(tokens.officeStaffA, mine)).status, 200);
+    assert.equal((await one(tokens.officeStaffA, other)).status, 404, 'another office stays a 404');
+  });
+
+  it('B: "Export reports to CSV" grant (switch off) reads reports and downloads CSV', async () => {
+    const mine = await insert(OFFICE_A, 'PUBLISHED', '2026-10-01');
+    grant('EXPORT_CSV');
+    assert.equal((await list(tokens.officeStaffA)).status, 200);
+    assert.equal((await one(tokens.officeStaffA, mine)).status, 200);
+    assert.equal(await csv(tokens.officeStaffA, mine), 200);
+  });
+
+  it('C/independence: "Reports per person" alone reads reports but cannot download CSV', async () => {
+    const mine = await insert(OFFICE_A, 'PUBLISHED', '2026-10-01');
+    grant('REPORTS_PER_PERSON');
+    assert.equal((await one(tokens.officeStaffA, mine)).status, 200);
+    assert.equal(await csv(tokens.officeStaffA, mine), 403, 'CSV still needs EXPORT_CSV');
+  });
+
+  it('E/D: no active grant and switch off stays a 403 (a notification is not a grant)', async () => {
+    const mine = await insert(OFFICE_A, 'PUBLISHED', '2026-10-01');
+    assert.equal((await list(tokens.officeStaffA)).status, 403);
+    assert.equal((await one(tokens.officeStaffA, mine)).status, 403);
+    assert.equal(await csv(tokens.officeStaffA, mine), 403);
+  });
+
+  it('a grant for another office never authorizes this office', async () => {
+    await insert(OFFICE_A, 'PUBLISHED', '2026-10-01');
+    grantState.push({ accountId: USERS.staffA, officeId: OFFICE_B, key: 'REPORTS_PER_PERSON' });
+    assert.equal((await list(tokens.officeStaffA)).status, 403);
   });
 });

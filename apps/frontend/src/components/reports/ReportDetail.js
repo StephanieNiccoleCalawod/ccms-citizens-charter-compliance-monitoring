@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { downloadReportCsv, publishReport, startNewVersion } from '../../lib/api/reports.js';
 import { formatDateTime } from '../../lib/ui/date-format.js';
 import {
@@ -21,7 +21,7 @@ import SignatureLines from './SignatureLines.js';
 /** The one figures table, reused as-is for the on-screen view and the printed document - same rows, same totals, one calculation. */
 function FiguresTable({ report }) {
   const rows = figureRows(report);
-  const heads = ['Received', 'On time', 'Late', 'Closed automatically', 'On-time rate', 'Cancelled', 'Auto-closed', 'Pending now', 'Not in registry', 'Queue wait'];
+  const heads = ['Received', 'On time', 'Late', 'Late (auto-closed)', 'On-time rate', 'Cancelled', 'Auto-closed (unclaimed)', 'Open now', 'Not in student registry', 'Queue wait'];
   return (
     <div data-testid="report-figures">
       <TableShell>
@@ -42,8 +42,10 @@ function FiguresTable({ report }) {
 function ReportNotesList({ report }) {
   return (
     <ul className="list-disc space-y-1 pl-5">
-      <li>Received counts by transaction start date; results are based on the transaction end date.</li>
-      <li>Auto-closed transactions count as late.</li>
+      <li>Received counts transactions by start date; On time and Late count completed transactions by end date.</li>
+      <li>Late (auto-closed): transactions closed automatically after exceeding the standard; these are included in Late.</li>
+      <li>Auto-closed (unclaimed): open transactions closed automatically without completion.</li>
+      <li>Open now: transactions still in progress or on hold when the report was generated. Not in student registry: client references not matched in the student registry.</li>
       <li>Queue wait: minutes from taking a queue ticket to the start of the transaction, for transactions started with a ticket. It is not part of compliance.</li>
       {report.figures?.basis ? <li>{report.figures.basis}</li> : null}
     </ul>
@@ -60,13 +62,16 @@ export default function ReportDetail({ report, role, generatedBy, onBack, onOpen
   const [confirm, setConfirm] = useState(null); // 'publish' | 'correct'
   const [reason, setReason] = useState('');
   const [reasonProblem, setReasonProblem] = useState('');
+  const busyRef = useRef(false); // set synchronously, so a double confirm cannot send two requests
   const actions = reportActions(report, role);
   const banner = versionBanner(report);
   const manage = canManageReports(role);
 
   async function run(kind, task, done) {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(kind); setError(''); setLocked(false);
-    try { const result = await task(); setConfirm(null); done(result); } catch (failure) { setError(failureMessage(failure)); setLocked(kind === 'csv' && failure?.status === 403); setConfirm(null); } finally { setBusy(''); }
+    try { const result = await task(); setConfirm(null); done(result); } catch (failure) { setError(failureMessage(failure)); setLocked(kind === 'csv' && failure?.status === 403); setConfirm(null); } finally { busyRef.current = false; setBusy(''); }
   }
   const doPublish = () => run('publish', () => publishReport(report.report_id), (r) => { setNotice(`Version ${r.version} is now published.`); onChanged(r); });
   const doCorrect = () => {

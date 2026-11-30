@@ -7,8 +7,8 @@ import StatusBanner from '../feedback/StatusBanner.js';
 import { ChartTableToggle, LegendItem } from '../charts/ChartCard.js';
 import { getRequestForecast, retrainRequestForecast, getForecastOffices, getForecastServices } from '../../lib/api/request-forecast.js';
 import {
-  TABLE_PAGE, accuracyLine, forecastChartData, forecastCsv, forecastCsvName, forecastDayCards, forecastHeadline,
-  forecastTableRows, notEnoughHistoryMessage,
+  TABLE_PAGE, forecastChartData, forecastCsv, forecastCsvName, forecastDayCards, forecastHeadline,
+  forecastTableRows, hasEnoughForecastActivity, notEnoughHistoryMessage,
 } from '../../lib/ui/forecast.js';
 import { notify } from '../../lib/ui/notify.js';
 import { useSingleSubmit } from '../../lib/ui/useSingleSubmit.js';
@@ -16,6 +16,7 @@ import EmptyState from '../ui/EmptyState.js';
 import TableShell, { Table, Th } from '../ui/TableShell.js';
 import CalculationInfo from '../analytics/CalculationInfo.js';
 import RequestForecastChart from './RequestForecastChart.js';
+import { BRAND_MAROON } from '../../lib/constants/brand.js';
 
 // CC038 — Expected request volume section. Embedded in DashboardAnalytics (or standalone).
 
@@ -30,21 +31,21 @@ function LoadingSkeleton() {
   );
 }
 
-/** S8-48: five day cards with the expected count for each working day; a weekday the calendar closed reads "Office closed". */
+/** Forecast day cards: one per upcoming working day, with single-line range and plain closed state. */
 function DayCards({ cards }) {
   if (cards.length === 0) return null;
   return (
     <ul className="grid grid-cols-2 gap-2 sm:grid-cols-5" aria-label="Expected requests by day" data-testid="forecast-day-cards">
       {cards.map((c) => (
-        <li key={c.date} className={`rounded-xl border p-3 text-center ${c.closed ? 'border-line bg-surface-muted' : 'border-[#F0DDB0] bg-[#FFFBEB]'}`} data-testid="forecast-day-card">
+        <li key={c.date} className={`rounded-xl border p-3 text-center ${c.closed ? 'border-line bg-surface-muted' : 'border-[#E2E8F0] bg-[#F8FAFC]'}`} data-testid="forecast-day-card">
           <p className="text-xs font-semibold text-ink">{c.weekday}</p>
-          <p className="text-[11px] text-ink-muted">{c.dateText}</p>
+          <p className="text-xs text-ink-muted tabular-nums">{c.dateText}</p>
           {c.closed ? (
             <p className="mt-2 text-sm font-semibold text-ink-muted">Office closed</p>
           ) : (
             <>
               <p className="mt-1 text-2xl font-bold tabular-nums text-ink">{n(c.expected)}</p>
-              <p className="text-[11px] text-ink-muted">expected{c.lower != null && c.upper != null ? ` (${n(c.lower)}–${n(c.upper)})` : ''}</p>
+              <p className="whitespace-nowrap text-xs text-ink-muted">{c.lower != null && c.upper != null ? `likely ${n(c.lower)}–${n(c.upper)}` : 'estimate'}</p>
             </>
           )}
         </li>
@@ -53,11 +54,12 @@ function DayCards({ cards }) {
   );
 }
 
-/** S8-47: every recorded day the model used, then the expected days, with a Show more button and a CSV of the same rows. */
+/** Expected days first, then Today divider, then recorded days newest first, with Show more and Download CSV. */
 function ForecastTable({ run, officeName }) {
   const all = forecastTableRows(run);
   const [shown, setShown] = useState(TABLE_PAGE);
   const visible = all.slice(0, shown);
+  const firstRecordedIndex = visible.findIndex((r) => r.kind === 'Recorded');
   function download() {
     const blob = new Blob([forecastCsv(run)], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -82,15 +84,28 @@ function ForecastTable({ run, officeName }) {
             </tr>
           )}
         >
-          {visible.map((r) => (
-            <tr key={`${r.kind}-${r.date}`} className={`tr-row ${r.kind === 'Expected' ? 'bg-[#FFFBEB]' : ''}`} data-testid="forecast-table-row">
-              <td className="td td-num">{r.dateText}</td>
-              <td className="td text-right tabular-nums">{r.actual == null ? '-' : n(r.actual)}</td>
-              <td className="td text-right font-semibold tabular-nums">{r.expected == null ? '-' : n(r.expected)}</td>
-              <td className="td text-right tabular-nums text-ink-muted">{r.range || '-'}</td>
-              <td className="td"><span className={r.kind === 'Expected' ? 'font-semibold text-[#78350F]' : 'text-ink-muted'}>{r.kind}</span></td>
-            </tr>
-          ))}
+          {visible.flatMap((r, index) => {
+            const elements = [];
+            if (index === firstRecordedIndex) {
+              elements.push(
+                <tr key="today-divider" data-testid="forecast-today-row" className="border-y border-[#E2E8F0] bg-[#F8FAFC]">
+                  <td colSpan={5} className="px-4 py-1.5 font-sans text-xs font-semibold text-[#55637A]">
+                    Today &mdash; recorded working days below (newest first)
+                  </td>
+                </tr>,
+              );
+            }
+            elements.push(
+              <tr key={`${r.kind}-${r.date}`} className={`tr-row ${r.kind === 'Estimate' ? 'bg-[#FFFBEB]' : ''}`} data-testid="forecast-table-row">
+                <td className="td td-num">{r.dateText}</td>
+                <td className="td text-right tabular-nums">{r.actual == null ? '-' : n(r.actual)}</td>
+                <td className="td text-right font-semibold tabular-nums">{r.expected == null ? '-' : n(r.expected)}</td>
+                <td className="td text-right tabular-nums text-ink-muted">{r.range || '-'}</td>
+                <td className="td"><span className={r.kind === 'Estimate' ? 'font-semibold text-[#78350F]' : 'text-ink-muted'}>{r.kind}</span></td>
+              </tr>,
+            );
+            return elements;
+          })}
         </Table>
       </TableShell>
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
@@ -221,9 +236,9 @@ export default function RequestForecastSection({
   }
 
   const chartData = activeRun?.history?.length || activeRun?.forecast?.length ? forecastChartData(activeRun) : [];
+  const usableForecast = hasEnoughForecastActivity(activeRun);
   const headline = forecastHeadline(activeRun);
-  const dayCards = forecastDayCards(activeRun);
-  const accuracy = accuracyLine(activeRun);
+  const dayCards = usableForecast ? forecastDayCards(activeRun) : [];
   const emptyMessage = notEnoughHistoryMessage(activeRun);
   const firstForecastLabel = activeRun?.forecast?.[0]?.date ?? null;
 
@@ -231,7 +246,7 @@ export default function RequestForecastSection({
   const selectedServiceName = officeServices.find((s) => s.service_id === serviceId)?.service_name || 'All services (office level)';
 
   const boxClass = embedded ? '' : 'card p-4';
-  const tableSection = activeRun?.status === 'SUCCESS' ? <ForecastTable run={activeRun} officeName={selectedOfficeName} /> : null;
+  const tableSection = usableForecast ? <ForecastTable run={activeRun} officeName={selectedOfficeName} /> : null;
 
   return (
     <section className={embedded ? 'card flex h-full flex-col min-w-0 p-5 space-y-3' : 'space-y-3'} aria-labelledby="request-forecast-heading" data-testid="insights-forecast">
@@ -239,16 +254,16 @@ export default function RequestForecastSection({
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-[14rem] flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 id="request-forecast-heading" className={embedded ? 'title-card text-[#202938]' : 'text-base font-semibold text-slate-900'}>
-              Expected Requests Forecast (Recorded vs. Projected)
+            <h3 id="request-forecast-heading" className="title-card text-[#202938]">
+              Expected requests
             </h3>
-            <span className="inline-flex items-center rounded-full border border-violet-200 bg-violet-50 px-2 py-0.5 font-sans text-[10px] font-bold uppercase tracking-wide text-violet-700">
-              ARIMA + Academic Calendar Model
+            <span className="inline-flex items-center rounded-full border border-[#E2E8F0] bg-[#F4F5F8] px-2.5 py-0.5 font-sans text-xs font-semibold text-[#55637A]">
+              Estimate
             </span>
             <CalculationInfo calculation={activeRun?.calculations?.forecast ?? null} subject="the expected requests" testId="forecast-calc" />
           </div>
           {selectedOfficeName ? (
-            <p className="mt-1 font-sans text-xs text-[#64748B] sm:text-sm">
+            <p className="mt-1 font-sans text-xs text-[#55637A] sm:text-sm">
               Showing <span className="font-semibold text-[#202938]">{selectedOfficeName}</span> &middot; {selectedServiceName}
             </p>
           ) : null}
@@ -298,7 +313,7 @@ export default function RequestForecastSection({
           )}
 
           {/* View as table toggle */}
-          {activeRun?.status === 'SUCCESS' ? (
+          {usableForecast ? (
             <ChartTableToggle mode={viewMode} onChange={setViewMode} testIdPrefix="forecast" />
           ) : null}
         </div>
@@ -307,7 +322,7 @@ export default function RequestForecastSection({
       {/* Content */}
       {!officeId && !activeLoading && (
         <div className={boxClass} data-testid="forecast-pick-office">
-          <EmptyState surface="subtle" size="compact" icon="building" title="Select an Office">
+          <EmptyState surface="subtle" size="compact" icon="building" title="Choose an Office">
             Choose an office above to see how many requests to expect next week.
           </EmptyState>
         </div>
@@ -330,7 +345,13 @@ export default function RequestForecastSection({
                 surface="subtle"
                 size="compact"
                 icon="chart"
-                title={activeRun.status === 'TOO_FEW' ? 'Not Enough Service History' : 'Not Enough Request History Yet'}
+                title={
+                  activeRun.status === 'TOO_FEW'
+                    ? 'Not Enough Service History'
+                    : activeRun.status === 'SUCCESS'
+                      ? 'Not Enough Request Activity Yet'
+                      : 'Not Enough Request History Yet'
+                }
                 supportingInfo={activeRun.status === 'TOO_FEW' ? 'Select "All services (office level)" above to view the office-wide forecast.' : null}
                 actionLabel={activeRun.status === 'TOO_FEW' && serviceId ? 'Show Office Forecast' : null}
                 onAction={activeRun.status === 'TOO_FEW' && serviceId ? () => setServiceId('') : null}
@@ -340,7 +361,7 @@ export default function RequestForecastSection({
             </div>
           )}
 
-          {activeRun.status === 'SUCCESS' && (
+          {usableForecast && (
             <div className={embedded ? 'flex flex-1 flex-col' : 'card p-4'} data-testid="forecast-success">
               {headline ? (
                 <p className="mb-3 text-base font-semibold text-[#202938]" data-testid="forecast-headline">{headline.text}</p>
@@ -351,9 +372,9 @@ export default function RequestForecastSection({
               ) : (
                 <>
                   <ul className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1" aria-label="Forecast legend">
-                    <LegendItem color="#800000" label="Recorded" />
-                    <LegendItem color="#a37400" label="Expected" dashed />
-                    <LegendItem color="#FFDF00" label="Likely range" shape="box" />
+                    <LegendItem color={BRAND_MAROON} label="Recorded" />
+                    <LegendItem color="#a37400" label="Estimate" dashed />
+                    <LegendItem color="#CBD5E1" label="Likely range (8 in 10 days)" shape="box" />
                   </ul>
                   <RequestForecastChart
                     data={chartData}
@@ -364,8 +385,8 @@ export default function RequestForecastSection({
                 </>
               )}
 
-              <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-3 font-sans text-xs text-[#64748B]">
-                <span data-testid="forecast-accuracy">{accuracy ?? 'Accuracy is not measured yet.'}</span>
+              <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-[#E2E8F0] pt-3 font-sans text-xs text-[#55637A]">
+                <span>Based on {(activeRun.history?.length ?? 0).toLocaleString('en-PH')} recorded working days &middot; Estimate, not a record</span>
                 <span>
                   {!isOfficeBound ? 'Choose an office above to switch' : 'Showing your assigned office only'}
                 </span>

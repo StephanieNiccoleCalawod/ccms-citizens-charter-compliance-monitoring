@@ -165,12 +165,29 @@ describe('CC001 create account', () => {
     }
   });
 
-  it('AC7: Office Head, Office Staff and Executive get 403 (and anonymous callers 401)', async () => {
+  it('AC7: Office Head, Office Staff and Executive get 403 to create (and anonymous callers 401)', async () => {
     for (const token of [tokens.head, tokens.staff, tokens.exec]) {
       assert.equal((await createRoute(req('POST', '/accounts', { token, body: valid() }))).status, 403);
-      assert.equal((await listRoute(req('GET', '/accounts', { token }))).status, 403);
     }
     assert.equal((await createRoute(req('POST', '/accounts', { body: valid() }))).status, 401);
+  });
+
+  it('S8-22: Office Staff and Executive get 403 to list; Office Head may list, forced to their own office', async () => {
+    assert.equal((await listRoute(req('GET', '/accounts', { token: tokens.staff }))).status, 403);
+    assert.equal((await listRoute(req('GET', '/accounts', { token: tokens.exec }))).status, 403);
+
+    await create(valid({ full_name: 'Office B Only', role: ROLES.OFFICE_STAFF, office_id: OFFICE_B }));
+
+    const asHead = await listRoute(req('GET', '/accounts', { token: tokens.head }));
+    assert.equal(asHead.status, 200);
+    const headBody = await asHead.json();
+    assert.ok(headBody.items.length > 0);
+    assert.ok(headBody.items.every((a) => a.office_id === OFFICE_A));
+    assert.ok(!headBody.items.some((a) => a.full_name === 'Office B Only'));
+
+    // Trying to ask for another office, another role, or an inactive account is ignored: still forced to the caller's own active office.
+    const overridden = await (await listRoute(req('GET', `/accounts?office_id=${OFFICE_B}&role=office_staff&status=inactive`, { token: tokens.head }))).json();
+    assert.ok(overridden.items.every((a) => a.office_id === OFFICE_A && a.is_active !== false));
   });
 
   it('AC8: there is no Citizen role', async () => {

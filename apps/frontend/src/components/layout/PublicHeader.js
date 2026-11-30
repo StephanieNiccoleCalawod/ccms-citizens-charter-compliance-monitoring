@@ -14,9 +14,19 @@ export default function PublicHeader({ overlay = false }) {
             <p className="text-xs text-white/70">{BRAND.system}</p>
           </div>
         </Link>
-        <Link href="/login" className="rounded-md border border-gold-500 px-4 py-2 text-sm font-semibold text-gold-400 transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400">
-          Staff Login
-        </Link>
+        <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+          <nav aria-label="Public links" className="flex items-center gap-3 text-sm font-medium">
+            <Link href="/directory" className="rounded px-1.5 py-1 text-white/90 transition hover:text-gold-400 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400">
+              Browse services
+            </Link>
+            <Link href="/rate" className="rounded px-1.5 py-1 text-white/90 transition hover:text-gold-400 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400">
+              Rate a service
+            </Link>
+          </nav>
+          <Link href="/login" className="rounded-md border border-gold-500 px-4 py-2 text-sm font-semibold text-gold-400 transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400">
+            Staff Login
+          </Link>
+        </div>
       </div>
     </header>
   );

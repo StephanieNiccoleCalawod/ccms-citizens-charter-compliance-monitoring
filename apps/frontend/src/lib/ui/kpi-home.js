@@ -61,7 +61,7 @@ export function tilesFor(bucket) {
     { key: 'on_time_rate', label: 'On-time rate', value: rateText(r.on_time_rate), note: targetNote(r.on_time_rate), rate: r.on_time_rate ?? null },
     { key: 'on_time', label: 'On time', value: count(r.on_time) },
     { key: 'late', label: 'Late', value: count(r.late_total ?? r.late), note: count(r.late_auto_closed) ? `${count(r.late_auto_closed)} closed automatically` : '' },
-    { key: 'pending', label: 'Pending now', value: count(b.pending?.count), note: b.pending?.oldest_age_minutes != null ? `Oldest ${minutesText(b.pending.oldest_age_minutes)}` : '' },
+    { key: 'pending', label: 'Open now', value: count(b.pending?.count), note: b.pending?.oldest_age_minutes != null ? `Oldest ${minutesText(b.pending.oldest_age_minutes)}` : '' },
     { key: 'average_time', label: 'Average time', value: minutesText(b.time?.average_minutes) },
     { key: 'median_time', label: 'Typical processing time', value: minutesText(b.time?.median_minutes) },
     { key: 'early', label: 'Early', value: count(b.early?.count), note: b.early?.average_margin_minutes != null ? `Avg margin ${minutesText(b.early.average_margin_minutes)}` : '' },

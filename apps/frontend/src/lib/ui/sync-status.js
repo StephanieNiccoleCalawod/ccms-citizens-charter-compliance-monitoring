@@ -3,18 +3,19 @@
 // (fms_last_push, sms_last_received, sms_issue, recent); every sentence is fixed here, nothing from the service is printed.
 import { smsSyncNotice } from '../api/calendar.js';
 import { EXTERNAL_SYSTEMS } from '../constants/brand.js';
+import { BADGE_TONES } from './badge-tokens.js';
 import { formatDateTime } from './date-format.js';
 
 /** Badge tones: green = fine, amber = waiting, red = needs attention. Each is used with a word, never colour alone. */
 export const TONES = Object.freeze({
-  good: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700',
-  waiting: 'border-amber-500/40 bg-amber-500/10 text-amber-800',
-  bad: 'border-red-500/40 bg-red-500/10 text-red-700',
+  good: BADGE_TONES.success,
+  waiting: BADGE_TONES.warning,
+  bad: BADGE_TONES.danger,
 });
 /** The left edge of a card: red when something failed, green when fine, grey otherwise. */
 export const ACCENTS = Object.freeze({ good: 'border-l-emerald-600', waiting: 'border-l-slate-300', bad: 'border-l-red-600' });
 
-const when = (value) => `${formatDateTime(value) || '-'} (Asia/Manila)`;
+const when = (value) => `${formatDateTime(value) || '-'} (Philippine time)`;
 
 /** The Syllabus Management System: received data, never got any, or refusing / failing. */
 export function smsCard(status) {

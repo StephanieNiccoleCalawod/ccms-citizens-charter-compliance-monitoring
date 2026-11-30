@@ -11,7 +11,7 @@ import StatusBadge from '../ui/StatusBadge.js';
 import { getSettings } from '../../lib/api/operations.js';
 import { cancelTransaction, completeTransaction, getTransaction, holdTransaction, resumeTransaction } from '../../lib/api/transactions.js';
 import { formatDateTime } from '../../lib/ui/date-format.js';
-import { COMPLETE_MESSAGES, COMPLIANCE_LABELS, DISAPPROVAL_REASON_MAX, EMPTY_OUTCOME, NOTICE_LABEL, OUTCOME_FIELDS, OUTCOME_LABELS, OUTCOMES, canComplete, chooseOutcome, completeErrorResult, completeRequestBody, complianceState, describeElapsed, describeVariance, mustResumeFirst, outcomeErrors, outcomeLabel, reconcileBanner } from '../../lib/ui/complete-transaction.js';
+import { COMPLETE_MESSAGES, COMPLIANCE_LABELS, DISAPPROVAL_REASON_MAX, EMPTY_OUTCOME, NOTICE_LABEL, OUTCOME_FIELDS, OUTCOME_LABELS, OUTCOMES, canComplete, chooseOutcome, completeErrorResult, completeRequestBody, complianceState, describeElapsed, describeVariance, mustResumeFirst, outcomeErrors, outcomeLabel, reconcileBanner, transactionStatusBadge } from '../../lib/ui/complete-transaction.js';
 import { EMPTY_MANUAL_END, completionBody, manualEndErrors } from '../../lib/ui/backdate.js';
 import { CANCEL_MESSAGES, CANCEL_REASON_MAX, cancelErrorResult, cancelReconcileBanner, canCancel, validateCancelReason } from '../../lib/ui/cancel-transaction.js';
 import { HOLD_REASON_MAX, canHold, canResume, formatHeldMinutes, holdActionError, loadErrorResult, validateHoldReason } from '../../lib/ui/hold-transaction.js';
@@ -355,6 +355,7 @@ export default function TransactionDetail({ id, role, backHref, embedded = false
   const compliance = complianceState(tx);
   const starter = starterLabels(tx);
   const outcomeText = outcomeLabel(tx); // null unless COMPLETED
+  const txStatusBadge = transactionStatusBadge(tx, statusLabel(tx.status));
   const reasonError = outcomeFieldErrors.disapproval_reason;
   const noticeError = outcomeFieldErrors.disapproval_notice_given;
   return (
@@ -365,8 +366,15 @@ export default function TransactionDetail({ id, role, backHref, embedded = false
       <section className={embedded ? '' : 'card p-6'} aria-labelledby="tx-heading">
         <h2 id="tx-heading" className="text-lg">Tracking number</h2>
         <p className="mt-1 font-mono text-2xl font-semibold text-slate-900" data-testid="tracking-no">{tx.tracking_no}</p>
-        <p className="mt-1 text-sm text-slate-600">
-          Status: <span className="font-semibold text-slate-900" data-testid="status">{statusLabel(tx.status)}</span>
+        <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-600">
+          <span>Status:</span>
+          <StatusBadge
+            variant={txStatusBadge.variant}
+            title={tx.status === 'AUTO_CLOSED' ? 'Counts as late in compliance rates' : undefined}
+            data-testid="status"
+          >
+            {txStatusBadge.label}
+          </StatusBadge>
         </p>
         {/* CC049: the acknowledgement slip can be printed again at any time; it needs no email and no successful send.
             It carries the officer's details, so it is not offered read-only (CC027 / K14). */}
@@ -388,13 +396,13 @@ export default function TransactionDetail({ id, role, backHref, embedded = false
             </Item>
           )}
           <Item label="Standard saved with it">{formatStandardDuration({ duration_days: tx.standard_duration_days, duration_hours: tx.standard_duration_hours, duration_minutes: tx.standard_duration_minutes })}</Item>
-          <Item label="Started">{formatDateTime(tx.started_at) || '-'} (Asia/Manila)</Item>
+          <Item label="Started">{formatDateTime(tx.started_at) || '-'} (Philippine time)</Item>
           <Item label="Elapsed time"><ElapsedTime transaction={tx} /></Item>
           <Item label="Client type">{clientTypeLabel(tx.client_type)}</Item>
           {/* CC044: the registry check made at Start. The private note is shown only here, to staff who may open the transaction. */}
           {!readOnly && tx.registry_status && tx.registry_status !== 'NONE' ? (
             <Item label="Registry" testId="registry">
-              <StatusBadge variant={tx.registry_status === 'MATCHED' ? 'success' : 'warning'} data-testid="registry-badge">
+              <StatusBadge variant={tx.registry_status === 'MATCHED' ? 'approved' : 'warning'} data-testid="registry-badge">
                 {REGISTRY_STATUS_LABELS[tx.registry_status] ?? tx.registry_status}
               </StatusBadge>
               {tx.registry_student_number ? <span className="block font-mono text-xs text-slate-700">{tx.registry_student_number}</span> : null}
@@ -406,12 +414,12 @@ export default function TransactionDetail({ id, role, backHref, embedded = false
           {/* CC040: the queue ticket served and the measured wait (null = started without a ticket; never part of compliance). */}
           {!readOnly && tx.queue_ticket_no ? <Item label="Queue ticket" testId="queue-ticket">{tx.queue_ticket_no} · waited {queueWaitText(tx.queue_wait_minutes)}</Item> : null}
           <Item label="Time on hold so far (working time)" testId="held-minutes">{formatHeldMinutes(tx.held_minutes)}</Item>
-          {tx.ended_at ? <Item label="Ended" testId="ended-at">{formatDateTime(tx.ended_at) || '-'} (Asia/Manila)</Item> : null}
+          {tx.ended_at ? <Item label="Ended" testId="ended-at">{formatDateTime(tx.ended_at) || '-'} (Philippine time)</Item> : null}
           {/* CC050: only a completed transaction has an outcome; one completed before outcomes existed reads "Not recorded".
               The disapproval reason is not shown here: it stays a private record. */}
           {outcomeText ? <Item label="Outcome" testId="outcome">{outcomeText}</Item> : null}
-          {onHold ? <Item label="Pending since" testId="hold-started">{formatDateTime(tx.hold_started_at) || '-'} (Asia/Manila)</Item> : null}
-          {tx.is_backdated === true ? <Item label="Entered after the fact" testId="backdated">Yes{tx.backdate_reason ? <span className="block whitespace-pre-line text-xs text-slate-600" data-testid="backdate-reason">{tx.backdate_reason}</span> : null}</Item> : null}
+          {onHold ? <Item label="On hold since" testId="hold-started">{formatDateTime(tx.hold_started_at) || '-'} (Philippine time)</Item> : null}
+          {tx.is_backdated === true ? <Item label="Late entry" testId="backdated">Yes{tx.backdate_reason ? <span className="block whitespace-pre-line text-xs text-slate-600" data-testid="backdate-reason">{tx.backdate_reason}</span> : null}</Item> : null}
           {tx.status === 'CANCELLED' && tx.cancel_reason ? <Item label="Reason for cancelling" testId="cancel-reason">{tx.cancel_reason}</Item> : null}
           {onHold && tx.hold_reason ? <Item label="Reason for the hold" testId="hold-reason">{tx.hold_reason}</Item> : null}
         </dl>
@@ -506,9 +514,9 @@ export default function TransactionDetail({ id, role, backHref, embedded = false
           <Checkbox id="complete-manual-end" checked={manualEnd.enabled} disabled={busy === 'complete'} onChange={(e) => { setManualEnd({ ...EMPTY_MANUAL_END, enabled: e.target.checked }); setManualErrors({}); }} label="Enter end time manually" />
           {manualEnd.enabled ? (
             <div className="space-y-3">
-              <p className="text-xs text-slate-500">Use this when the work finished earlier and is being recorded now. Times are Manila time (Asia/Manila). The end must be after the start ({formatDateTime(tx.started_at) || '-'}) and not in the future.</p>
+              <p className="text-xs text-slate-500">Use this when the work finished earlier and is being recorded now. Times are Philippine time. The end must be after the start ({formatDateTime(tx.started_at) || '-'}) and not in the future.</p>
               <div>
-                <label className="label" htmlFor="complete-end">Ended (Manila time)</label>
+                <label className="label" htmlFor="complete-end">Ended (Philippine time)</label>
                 <input id="complete-end" type="datetime-local" className="input" value={manualEnd.ended_at} disabled={busy === 'complete'} onChange={(e) => { setManualEnd((m) => ({ ...m, ended_at: e.target.value })); setManualErrors((x) => ({ ...x, ended_at: undefined })); }} aria-invalid={manualErrors.ended_at ? true : undefined} aria-describedby={manualErrors.ended_at ? 'complete-end-error' : undefined} />
                 {manualErrors.ended_at ? <p id="complete-end-error" className="mt-1 text-xs text-red-700">{manualErrors.ended_at}</p> : null}
               </div>

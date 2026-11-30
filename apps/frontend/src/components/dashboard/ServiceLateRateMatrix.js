@@ -47,7 +47,7 @@ export default function ServiceLateRateMatrix({
     });
   }
 
-  const minCompleted = Number(overview?.min_cell_completed) || MIN_CELL_COMPLETED;
+  const minCompleted = Math.max(MIN_CELL_COMPLETED, Number(overview?.min_cell_completed) || 0);
 
   const model = useMemo(
     () => buildServiceLateRateModel({
@@ -120,12 +120,12 @@ export default function ServiceLateRateMatrix({
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h3 id="service-heatmap-title" className="font-serif text-xl font-normal leading-tight text-[#202938] sm:text-2xl">
+              <h3 id="service-heatmap-title" className="title-card text-[#202938]">
                 Late Rate by Office &amp; Service
               </h3>
               <CalculationInfo calculation={overview?.calculations?.service_late_rates ?? null} subject="the late rate by office and service" testId="service-heatmap-calc" />
             </div>
-            <p className="mt-1 font-sans text-sm text-[#64748B]">
+            <p className="mt-1 font-sans text-sm text-[#55637A]">
               Services with fewer than {minCompleted} completed transactions are marked as{' '}
               <span className="font-semibold text-[#202938]">Too few to judge</span>. Select a service to see its weekly breakdown and late transactions.
             </p>
@@ -140,8 +140,8 @@ export default function ServiceLateRateMatrix({
             {filterButtons.map((opt) => {
               const selected = filter === opt.value;
               const unselectedStyle = opt.flagged && model.counts.flagged > 0
-                ? 'border-[#F3C5C5] bg-[#FDF2F2] text-[#800000] hover:border-[#800000] hover:bg-[#F8EEEE]'
-                : 'border-[#E2E8F0] bg-[#F4F5F8] text-[#64748B] hover:border-slate-300 hover:bg-white hover:text-[#202938]';
+                ? 'border-[#F3C5C5] bg-[#FDF2F2] text-pup-maroon hover:border-pup-maroon hover:bg-[#F8EEEE]'
+                : 'border-[#E2E8F0] bg-[#F4F5F8] text-[#55637A] hover:border-slate-300 hover:bg-white hover:text-[#202938]';
               return (
                 <button
                   key={opt.value}
@@ -149,8 +149,8 @@ export default function ServiceLateRateMatrix({
                   aria-pressed={selected}
                   onClick={() => setFilter(opt.value)}
                   data-testid={`heatmap-filter-${opt.value}`}
-                  className={`cursor-pointer whitespace-nowrap rounded-lg border px-3 py-1.5 font-sans text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000] focus-visible:ring-offset-1 ${selected
-                      ? 'border-[#800000] bg-[#800000] text-white shadow-xs'
+                  className={`cursor-pointer whitespace-nowrap rounded-lg border px-3 py-1.5 font-sans text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon focus-visible:ring-offset-1 ${selected
+                      ? 'border-pup-maroon bg-pup-maroon text-white shadow-xs'
                       : unselectedStyle
                     }`}
                 >
@@ -161,14 +161,21 @@ export default function ServiceLateRateMatrix({
           </div>
         </div>
 
-        <ul className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2" aria-label="Risk legend" data-testid="service-risk-legend">
-          {SERVICE_RISK_LEGEND.map((item) => (
-            <li key={item.key} className="inline-flex items-center gap-2 font-sans text-xs text-[#64748B]">
-              <span aria-hidden="true" className={`h-3 w-3 shrink-0 rounded-xs border ${item.swatch}`} />
-              <span>{item.label}</span>
-            </li>
-          ))}
-        </ul>
+        <div className="mt-4 space-y-1.5">
+          <ul className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-label="Risk legend" data-testid="service-risk-legend">
+            {SERVICE_RISK_LEGEND.map((item) => (
+              <li key={item.key} className="inline-flex items-center gap-2 font-sans text-xs text-[#55637A]">
+                <span aria-hidden="true" className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-xs border text-[10px] font-bold ${item.swatch}`}>
+                  {item.mark}
+                </span>
+                <span>{item.label}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="font-sans text-xs text-[#55637A]">
+            Targets follow the ARTA Citizen&apos;s Charter: over 95% on time meets the target; more than 20% late is over the limit. Cells under {minCompleted} completed transactions are not judged.
+          </p>
+        </div>
 
         {model.officeRows.length === 0 ? (
           <EmptyState
@@ -213,14 +220,14 @@ export default function ServiceLateRateMatrix({
                     {hasFlagged ? (
                       <span
                         data-testid="office-status-badge"
-                        className="inline-flex shrink-0 items-center rounded-md border border-[#F3C5C5] bg-[#F8EEEE] px-2 py-0.5 font-sans text-[11px] font-semibold text-[#800000]"
+                        className="inline-flex shrink-0 items-center rounded-md border border-[#F3C5C5] bg-[#F8EEEE] px-2 py-0.5 font-sans text-[11px] font-semibold text-pup-maroon"
                       >
                         {row.flagged_count} flagged
                       </span>
                     ) : row.low_volume ? (
                       <span
                         data-testid="office-status-badge"
-                        className="inline-flex shrink-0 items-center rounded-md border border-[#E2E8F0] bg-[#F4F5F8] px-2 py-0.5 font-sans text-[11px] font-semibold text-[#64748B]"
+                        className="inline-flex shrink-0 items-center rounded-md border border-[#E2E8F0] bg-[#F4F5F8] px-2 py-0.5 font-sans text-[11px] font-semibold text-[#55637A]"
                       >
                         Low volume
                       </span>
@@ -247,7 +254,7 @@ export default function ServiceLateRateMatrix({
                           data-risk={card.risk}
                           title={`${card.service_name} (${card.completed} completed, ${card.late} late)`}
                           aria-label={`${card.service_name}: ${card.label}, ${card.completed} completed`}
-                          className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000] focus-visible:ring-offset-1 ${style.card} ${isSelected ? 'border-[#800000] ring-2 ring-[#FFDF00] ring-offset-1' : ''
+                          className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon focus-visible:ring-offset-1 ${style.card} ${isSelected ? 'border-pup-maroon ring-2 ring-[#FFDF00] ring-offset-1' : ''
                             }`}
                         >
                           <span className={`min-w-0 font-sans text-xs font-medium leading-snug ${style.codeText}`}>
@@ -264,7 +271,7 @@ export default function ServiceLateRateMatrix({
                         type="button"
                         onClick={() => toggleExpanded(row.office_id)}
                         data-testid="office-row-show-too-few"
-                        className="w-full cursor-pointer rounded-lg px-3 py-1.5 text-center font-sans text-xs font-semibold text-[#64748B] transition-colors hover:bg-[#F4F5F8] hover:text-[#202938]"
+                        className="w-full cursor-pointer rounded-lg px-3 py-1.5 text-center font-sans text-xs font-semibold text-[#55637A] transition-colors hover:bg-[#F4F5F8] hover:text-[#202938]"
                       >
                         +{tooFewCards.length} too few to judge
                       </button>
@@ -273,7 +280,7 @@ export default function ServiceLateRateMatrix({
                       <button
                         type="button"
                         onClick={() => toggleExpanded(row.office_id)}
-                        className="w-full cursor-pointer rounded-lg px-3 py-1.5 text-center font-sans text-xs font-semibold text-[#64748B] transition-colors hover:bg-[#F4F5F8] hover:text-[#202938]"
+                        className="w-full cursor-pointer rounded-lg px-3 py-1.5 text-center font-sans text-xs font-semibold text-[#55637A] transition-colors hover:bg-[#F4F5F8] hover:text-[#202938]"
                       >
                         Show fewer
                       </button>
@@ -292,7 +299,7 @@ export default function ServiceLateRateMatrix({
               onClick={() => setLowVolumeOpen((prev) => !prev)}
               aria-expanded={lowVolumeOpen}
               data-testid="low-volume-toggle"
-              className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#F1F5F9] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000]"
+              className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#F1F5F9] focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon"
             >
               <span className="flex min-w-0 flex-wrap items-center gap-2">
                 <span className="inline-flex items-center justify-center rounded-md bg-[#E2E8F0]/80 px-2 py-0.5 font-sans text-xs font-bold tabular-nums text-[#202938]">
@@ -303,7 +310,7 @@ export default function ServiceLateRateMatrix({
                 </span>
               </span>
               <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
-                className={`h-4 w-4 shrink-0 text-[#64748B] transition-transform ${lowVolumeOpen ? 'rotate-180' : ''}`}>
+                className={`h-4 w-4 shrink-0 text-[#55637A] transition-transform ${lowVolumeOpen ? 'rotate-180' : ''}`}>
                 <path d="m5 8 5 5 5-5" />
               </svg>
             </button>
@@ -312,7 +319,7 @@ export default function ServiceLateRateMatrix({
                 {lowVolumeRows.map((row) => (
                   <li key={row.office_id} data-testid="low-volume-office-row" className="flex items-center justify-between gap-3 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 font-sans text-xs text-[#202938]">
                     <span className="truncate font-medium">{row.office_name}</span>
-                    <span className="shrink-0 text-[#64748B]">{row.cards.length} service{row.cards.length === 1 ? '' : 's'}</span>
+                    <span className="shrink-0 text-[#55637A]">{row.cards.length} service{row.cards.length === 1 ? '' : 's'}</span>
                   </li>
                 ))}
               </ul>
@@ -328,7 +335,7 @@ export default function ServiceLateRateMatrix({
             onClick={() => setInactiveOpen((prev) => !prev)}
             aria-expanded={inactiveOpen}
             data-testid="no-services-toggle"
-            className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#F1F5F9] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000]"
+            className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[#F1F5F9] focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon"
           >
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <span
@@ -341,7 +348,7 @@ export default function ServiceLateRateMatrix({
                 Services with no transactions this period
               </span>
               {inactiveOfficeSummary ? (
-                <span className="truncate font-sans text-xs text-[#64748B]">
+                <span className="truncate font-sans text-xs text-[#55637A]">
                   &mdash; {inactiveOfficeSummary}
                 </span>
               ) : null}
@@ -354,7 +361,7 @@ export default function ServiceLateRateMatrix({
               strokeWidth="1.8"
               strokeLinecap="round"
               strokeLinejoin="round"
-              className={`h-4 w-4 shrink-0 text-[#64748B] transition-transform ${inactiveOpen ? 'rotate-180' : ''}`}
+              className={`h-4 w-4 shrink-0 text-[#55637A] transition-transform ${inactiveOpen ? 'rotate-180' : ''}`}
             >
               <path d="m5 8 5 5 5-5" />
             </svg>
@@ -363,9 +370,9 @@ export default function ServiceLateRateMatrix({
           {inactiveOpen ? (
             <div className="border-t border-[#E2E8F0] px-4 py-3.5">
               {!servicesLoaded ? (
-                <p className="font-sans text-xs text-[#64748B]">Loading service catalogue…</p>
+                <p className="font-sans text-xs text-[#55637A]">Loading service catalogue…</p>
               ) : model.noActivityServices.length === 0 ? (
-                <p className="font-sans text-xs text-[#64748B]" data-testid="no-activity-empty">
+                <p className="font-sans text-xs text-[#55637A]" data-testid="no-activity-empty">
                   All active services had completed transactions in this period.
                 </p>
               ) : (
@@ -374,14 +381,14 @@ export default function ServiceLateRateMatrix({
                     <SearchInput
                       value={inactiveQuery}
                       onChange={(e) => setInactiveQuery(e.target.value)}
-                      customPlaceholder={`Filter ${model.noActivityServices.length} inactive Citizen's Charter services...`}
-                      aria-label="Filter inactive Citizen's Charter services"
+                      customPlaceholder={`Filter ${model.noActivityServices.length} services with no transactions this period...`}
+                      aria-label="Filter services with no transactions this period"
                       data-testid="no-activity-search"
                     />
                   </div>
                   {filteredNoActivity.length === 0 ? (
-                    <p className="font-sans text-xs text-[#64748B]" data-testid="no-activity-filter-empty">
-                      No inactive services match &ldquo;{inactiveQuery}&rdquo;.
+                    <p className="font-sans text-xs text-[#55637A]" data-testid="no-activity-filter-empty">
+                      No services with zero transactions match &ldquo;{inactiveQuery}&rdquo;.
                     </p>
                   ) : (
                     <ul className="grid max-h-60 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
@@ -393,7 +400,7 @@ export default function ServiceLateRateMatrix({
                           className="flex items-center justify-between gap-3 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 font-sans text-xs text-[#202938]"
                         >
                           <span className="truncate font-medium">{s.service_name}</span>
-                          <span className="shrink-0 font-mono text-[11px] text-[#64748B]">0 transactions</span>
+                          <span className="shrink-0 font-sans text-xs tabular-nums text-[#55637A]">0 transactions</span>
                         </li>
                       ))}
                     </ul>

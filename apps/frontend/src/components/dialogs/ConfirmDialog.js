@@ -13,8 +13,10 @@ export default function ConfirmDialog({
   title,
   message,
   confirmLabel = 'Confirm',
+  cancelLabel = 'Cancel',
   danger = false,
   confirmClassName,
+  showClose = true,
   busy = false,
   busyLabel = 'Please wait…',
   disabled = false,
@@ -33,12 +35,13 @@ export default function ConfirmDialog({
       describedBy={message ? messageId : undefined}
       initialFocusRef={cancelRef}
       returnFocusRef={returnFocusRef}
+      showClose={showClose}
       onClose={busy ? undefined : onCancel}
       widthClass="max-w-md"
       footer={
         <>
           <Button ref={cancelRef} variant="secondary" onClick={onCancel} disabled={busy}>
-            Cancel
+            {cancelLabel}
           </Button>
           <Button
             variant={confirmClassName ? null : danger ? 'danger' : 'primary'}

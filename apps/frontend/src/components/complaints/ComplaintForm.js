@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import ErrorBanner from '../feedback/ErrorBanner.js';
 import PublicHeader from '../layout/PublicHeader.js';
 import PublicFooter from '../layout/PublicFooter.js';
@@ -16,6 +16,7 @@ export default function ComplaintForm() {
   const [errors, setErrors] = useState({});
   const [banner, setBanner] = useState('');
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false); // set synchronously, so a double click or double Enter cannot send two requests
   const [done, setDone] = useState(null);
   const [tracking, setTracking] = useState(''); // what is typed in step 1
   const [check, setCheck] = useState({ status: 'idle', found: null, message: '' }); // idle | checking | found | notfound | error
@@ -51,10 +52,12 @@ export default function ComplaintForm() {
 
   async function submit(event) {
     event.preventDefault();
+    if (busyRef.current) return;
     const found = formErrors(form);
     setErrors(found);
     setBanner('');
     if (Object.keys(found).length) return;
+    busyRef.current = true;
     setBusy(true);
     try {
       setDone(await fileComplaint(form));
@@ -63,6 +66,7 @@ export default function ComplaintForm() {
       setBanner(message);
       setErrors(fields);
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }
@@ -75,7 +79,7 @@ export default function ComplaintForm() {
           <Link
             href="/"
             data-testid="complaint-back-link"
-            className="inline-flex items-center gap-2 rounded text-sm font-semibold text-[#800000] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000] focus-visible:ring-offset-2"
+            className="inline-flex items-center gap-2 rounded text-sm font-semibold text-pup-maroon hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon focus-visible:ring-offset-2"
           >
             <span aria-hidden="true">&larr;</span> Back
           </Link>

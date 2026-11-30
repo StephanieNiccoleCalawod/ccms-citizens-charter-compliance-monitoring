@@ -71,7 +71,7 @@ describe('the request (MOCKED fetcher)', () => {
   });
   it('offers exactly the statuses the service knows', () => {
     assert.deepEqual(STATUS_OPTIONS.map((s) => s.value), ['IN_PROGRESS', 'ON_HOLD', 'COMPLETED', 'CANCELLED', 'AUTO_CLOSED']);
-    assert.deepEqual(STATUS_OPTIONS.map((s) => s.label), ['In progress', 'Pending', 'Completed', 'Cancelled', 'Auto-closed']);
+    assert.deepEqual(STATUS_OPTIONS.map((s) => s.label), ['In progress', 'On hold', 'Completed', 'Cancelled', 'Auto-closed']);
   });
 });
 
@@ -198,7 +198,7 @@ describe('the path in the top bar', () => {
     const start = strip2((read('src/app/transactions/new/page.js') + read('src/components/transactions/StartTransactionForm.js')));
     const settings = strip2(read('src/app/settings/transactions/page.js'));
     const shell = strip2(read('src/components/layout/AppShell.js'));
-    assert.ok(start.includes("breadcrumb={[{ label: 'Transactions', href: '/transactions' }, { label: 'Add Transaction' }]}"));
+    assert.ok(start.includes("breadcrumb={[{ label: 'Transactions', href: '/transactions' }, { label: 'Start transaction' }]}"));
     assert.ok(settings.includes("breadcrumb={[{ label: 'Settings', href: '/settings' }, { label: 'Transaction Settings' }]}"));
     assert.ok(/breadcrumb \? <Breadcrumb items=\{breadcrumb\}/.test(shell));
     assert.ok(!/eyebrow=\{<Breadcrumb/.test(start + settings), 'not repeated above the heading');

@@ -13,6 +13,11 @@ const TONES = {
   success: 'text-emerald-700',
 };
 
+/** A StatCard's value while it is still loading its first data, in place of a bare "-". */
+export const KpiValueSkeleton = () => (
+  <span aria-hidden="true" className="inline-block h-6 w-10 animate-pulse rounded bg-slate-200 motion-reduce:animate-none" />
+);
+
 export default function StatCard({ label, value, note, tone = 'default', icon = null, testId, className = '', calculation, children }) {
   // S8-46: pass `calculation` (even null) to add the "How is this calculated?" control beside the label.
   const info = calculation !== undefined ? <CalculationInfo calculation={calculation} subject={String(label).toLowerCase()} testId={testId ? `${testId}-calc` : 'stat-calc'} className="-my-1 -mr-1" /> : null;

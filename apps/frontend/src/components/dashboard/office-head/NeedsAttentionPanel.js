@@ -45,7 +45,7 @@ export default function NeedsAttentionPanel({ lateRiskState, oldestPending, onFi
             </span>
           </div>
           <p className="mt-1 text-xs text-ink-muted sm:text-sm">
-            Active workload alerts deduplicated across open transactions in your office.
+            Open transactions in your office that may need follow-up right now.
           </p>
         </div>
       </div>
@@ -55,13 +55,13 @@ export default function NeedsAttentionPanel({ lateRiskState, oldestPending, onFi
           tone="danger"
           label="Overdue Open"
           count={overdue.length}
-          note="Past SLA deadline"
+          note="Past Charter time limit"
           actionLabel="Filter"
           onAction={() => onFilterChange('overdue')}
         />
         <AlertCard
           tone="warning"
-          label="Approaching Deadline (<4h)"
+          label="Due within 4 working hours"
           count={approaching.length}
           note="Due today"
           actionLabel="Filter"
@@ -69,9 +69,9 @@ export default function NeedsAttentionPanel({ lateRiskState, oldestPending, onFi
         />
         <AlertCard
           tone="danger"
-          label="High-Risk Open"
+          label="High chance of finishing late"
           count={highRisk.length}
-          note={highThresholdPct !== null ? `>${highThresholdPct}% breach probability` : 'Likely to miss the deadline'}
+          note={highThresholdPct !== null ? `${highThresholdPct}%+ estimated chance of being late` : 'Likely to miss the Charter limit'}
           actionLabel="Filter"
           onAction={() => onFilterChange('high_risk')}
         />
@@ -89,7 +89,7 @@ export default function NeedsAttentionPanel({ lateRiskState, oldestPending, onFi
 }
 
 const TONE = {
-  danger: { activeCard: 'border-[#F3C5C5] bg-[#FDF2F2]/75', activeLabel: 'text-[#800000]', activeCount: 'text-[#800000]' },
+  danger: { activeCard: 'border-[#F3C5C5] bg-[#FDF2F2]/75', activeLabel: 'text-pup-maroon', activeCount: 'text-pup-maroon' },
   warning: { activeCard: 'border-[#F0DDB0] bg-[#FFFBEB]', activeLabel: 'text-[#78350F]', activeCount: 'text-[#78350F]' },
   neutral: { activeCard: 'border-line bg-surface-muted/60', activeLabel: 'text-ink-muted', activeCount: 'text-ink' },
 };

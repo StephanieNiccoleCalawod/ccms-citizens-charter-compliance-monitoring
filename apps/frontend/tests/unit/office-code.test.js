@@ -184,4 +184,15 @@ describe('the Offices page and the institution code panel (source checks, not a 
     assert.ok(field.includes('maxLength={maxLength}'));
     assert.ok(page.includes('prefix={prefix}'));
   });
+  it('the Ticket QR modal shows an upper-right X close button, a Print button, and a dedicated print-only QR sheet with the PUP logo and no URL path or browser print margin header', () => {
+    assert.match(page, /<Modal[\s\S]*?open=\{qrOffice !== null\}[\s\S]*?showClose[\s\S]*?onClose=\{\(\) => setQrOffice\(null\)\}/);
+    assert.match(page, /data-testid="office-qr-print"/);
+    assert.match(page, /onClick=\{\(\) => window\.print\(\)\}/);
+    const sheetStart = page.indexOf('data-testid="office-qr-print-sheet"');
+    assert.ok(sheetStart !== -1);
+    const sheetBlock = page.slice(sheetStart);
+    assert.match(page, /@page \{ margin: 0; \}/);
+    assert.match(sheetBlock, /<BrandMark/);
+    assert.doesNotMatch(sheetBlock, /\/queue\/take\?office=/);
+  });
 });

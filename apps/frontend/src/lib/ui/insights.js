@@ -1,13 +1,13 @@
 // Insights wording and colours (CC053 / CC054). The server sends a template id and its numbers (ids, never names); the words are
 // written here from the same numbers, with names taken from the catalogue. The six templates are those of the Sprint 5-8 specification, section 3.3.
-export const MIN_CELL_COMPLETED = 5;
+export const MIN_CELL_COMPLETED = 20;
 export const FLAG_LABEL = Object.freeze({
-  LIMIT_OFTEN_MISSED: 'Limit often missed',
-  LIMIT_FAR_LONGER: 'Limit far longer than needed',
-  NOT_ENOUGH_DATA: 'Not enough data',
+  LIMIT_OFTEN_MISSED: 'Over limit',
+  LIMIT_FAR_LONGER: 'Needs attention',
+  NOT_ENOUGH_DATA: 'Too few to judge',
 });
 export const FLAG_HELP = Object.freeze({
-  LIMIT_OFTEN_MISSED: 'More than 20% of completed transactions were late.',
+  LIMIT_OFTEN_MISSED: 'More than 20% of completed transactions finished late, or 9 in 10 took longer than the Charter limit.',
   LIMIT_FAR_LONGER: 'Nine in ten transactions finish in under a quarter of the Charter limit.',
   NOT_ENOUGH_DATA: 'Fewer than 20 completed transactions, so no judgement is made.',
 });
@@ -97,35 +97,39 @@ export const heatLabel = (cell) => (!cell || cell.too_few || cell.completed < MI
 export const SERVICE_RISK_LEGEND = Object.freeze([
   {
     key: 'high',
-    label: 'High late rate',
-    swatch: 'border-[#D97777] bg-[#FDF2F2]',
-    card: 'border border-[#D97777] bg-[#FDF2F2] text-[#4A0808] hover:border-[#800000] hover:bg-[#FCE8E8]',
-    codeText: 'text-[#800000]',
-    valueText: 'text-[#4A0808]',
+    mark: '▲',
+    label: 'Over 20% late',
+    swatch: 'border-red-300 bg-red-50 text-red-800',
+    card: 'border border-red-300 bg-red-50 text-red-950 hover:border-red-500 hover:bg-red-100/70',
+    codeText: 'text-red-800',
+    valueText: 'text-red-950',
   },
   {
     key: 'watch',
-    label: 'Watch',
-    swatch: 'border-[#E5B53A] bg-[#FFFBEB]',
+    mark: '!',
+    label: 'Needs attention',
+    swatch: 'border-[#E5B53A] bg-[#FFFBEB] text-[#92400E]',
     card: 'border border-[#E5B53A] bg-[#FFFBEB] text-[#78350F] hover:border-[#B45309] hover:bg-[#FEF3C7]',
     codeText: 'text-[#92400E]',
     valueText: 'text-[#78350F]',
   },
   {
     key: 'on_track',
-    label: 'On track',
-    swatch: 'border-emerald-300 bg-emerald-50',
+    mark: '✓',
+    label: 'Within limit',
+    swatch: 'border-emerald-300 bg-emerald-50 text-emerald-800',
     card: 'border border-emerald-300 bg-emerald-50 text-emerald-950 hover:border-emerald-500 hover:bg-emerald-100/80',
     codeText: 'text-emerald-800',
     valueText: 'text-emerald-950',
   },
   {
     key: 'too_few',
+    mark: '—',
     label: 'Too few to judge',
-    swatch: 'border-dashed border-slate-300 bg-slate-50',
+    swatch: 'border-dashed border-slate-300 bg-slate-50 text-slate-600',
     card: 'border border-[#E2E8F0] bg-[#F8FAFC] text-[#202938] hover:border-slate-300 hover:bg-[#F1F5F9]',
     codeText: 'text-[#202938]',
-    valueText: 'text-[#64748B]',
+    valueText: 'text-[#55637A]',
   },
 ]);
 
@@ -376,10 +380,10 @@ export function buildUnusualEmptyState({ overview, scope = { kind: 'campus', off
 const LATE_RISK_LEVEL_RANK = Object.freeze({ HIGH: 3, MEDIUM: 2, LOW: 1 });
 
 export const LATE_RISK_SORT_OPTIONS = Object.freeze([
-  { value: 'risk_desc', label: 'Sort: Risk Score ↓' },
-  { value: 'minutes_asc', label: 'Sort: Working Time Left ↑' },
-  { value: 'minutes_desc', label: 'Sort: Working Time Left ↓' },
-  { value: 'share_desc', label: 'Sort: Time Limit Used ↓' },
+  { value: 'risk_desc', label: 'Sort: Highest chance of being late' },
+  { value: 'minutes_asc', label: 'Sort: Least working time left' },
+  { value: 'minutes_desc', label: 'Sort: Most working time left' },
+  { value: 'share_desc', label: 'Sort: Most Charter time used' },
 ]);
 
 /** Derives time-consumption and time-limit metrics purely from actual backend late-risk item fields. */
@@ -609,22 +613,22 @@ export function dashboardAuditCounts({ overview, scope = { kind: 'campus', offic
   return { flaggedCount: flaggedKeys.size, unusualCount };
 }
 
-export function buildDashboardTabs({ flaggedCount = 0, unusualCount = 0 } = {}) {
+export function buildDashboardTabs({ flaggedCount = 0, unusualCount = 0, isCampusRole = true } = {}) {
   const f = Math.max(0, Number(flaggedCount) || 0);
   const u = Math.max(0, Number(unusualCount) || 0);
   return [
-    { id: 'overview', label: 'Executive Overview' },
-    { id: 'heatmap', label: 'Office Performance Overview' },
+    { id: 'overview', label: 'Overview' },
+    { id: 'heatmap', label: isCampusRole ? 'By office' : 'By month' },
     {
       id: 'charter',
-      label: 'Service Charter Compliance',
+      label: 'Charter compliance',
       badge: `${f} flagged`,
       badgeTone: f > 0 ? 'gold' : 'neutral',
     },
     {
       id: 'unusual',
-      label: 'Unusual Delays',
-      badge: String(u),
+      label: 'Unusual delays',
+      badge: `${u} ${u === 1 ? 'case' : 'cases'}`,
       badgeTone: u > 0 ? 'gold' : 'neutral',
     },
   ];

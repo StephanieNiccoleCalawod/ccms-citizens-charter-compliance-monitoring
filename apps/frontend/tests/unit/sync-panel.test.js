@@ -20,7 +20,7 @@ describe('the Syllabus Management System (SMS) card', () => {
   it('"Synced" (green) with when it last received data, in the app\'s date format and Manila time', () => {
     const card = smsCard({ sms_last_received: '2026-11-09T14:08:00Z' });
     assert.deepEqual([card.badge, card.tone], ['Synced', 'good']);
-    assert.equal(card.text, 'Last received data: 11/09/2026 10:08 PM (Asia/Manila).');
+    assert.equal(card.text, 'Last received data: 11/09/2026 10:08 PM (Philippine time).');
     assert.equal(smsCard({ audit_last_synced: '2026-11-09T14:08:00Z' }).badge, 'Synced', 'the older field name still works');
   });
 
@@ -50,7 +50,7 @@ describe('the Faculty Management System (FMS) card', () => {
     const card = fmsCard({ fms_last_push: { status: 'FAILED', at: '2026-11-09T14:08:00Z' } });
     assert.deepEqual([card.badge, card.tone], ['Failed', 'bad']);
     assert.equal(card.text, 'The last send failed. It will retry automatically, and your changes are saved.');
-    assert.equal(card.lastSent, 'Last sent 11/09/2026 10:08 PM (Asia/Manila)');
+    assert.equal(card.lastSent, 'Last sent 11/09/2026 10:08 PM (Philippine time)');
   });
 
   it('"Synced" for a send that went through (sent or acknowledged), "Pending" while one waits', () => {
@@ -82,7 +82,9 @@ describe('the panel', () => {
     assert.match(panel, /\{card\.title\} <span className="font-normal text-slate-500">\(\{card\.short\}\)<\/span>/);
     assert.match(panel, /TONES\[card\.tone\]\}`\} data-testid=\{`badge-\$\{card\.id\}`\}>\{card\.badge\}/);
     assert.ok(ACCENTS.bad.includes('red') && ACCENTS.good.includes('emerald'));
-    assert.ok(TONES.bad.includes('red') && TONES.waiting.includes('amber') && TONES.good.includes('emerald'));
+    assert.ok(TONES.bad.includes('#FEE2E2') && TONES.waiting.includes('#FEF3C7') && TONES.good.includes('#DCFCE7'));
+    assert.match(panel, /import StatusBadge from '\.\.\/\.\.\/\.\.\/components\/ui\/StatusBadge\.js'/);
+    assert.match(panel, /PENDING:\s*'pending'/);
     assert.doesNotMatch(panel, /className="card\b/);
   });
 

@@ -6,7 +6,7 @@ import { listComplaintsForStaff } from '../../../lib/api/complaint-handling.js';
 import { STATUS_LABEL } from '../../../lib/ui/complaint-handling.js';
 import { formatDateTime } from '../../../lib/ui/date-format.js';
 import DataTable from '../../ui/DataTable.js';
-import StatCard from '../../ui/StatCard.js';
+import StatCard, { KpiValueSkeleton } from '../../ui/StatCard.js';
 import StatusBadge from '../../ui/StatusBadge.js';
 
 const LOG_PAGE_SIZE = 10;
@@ -20,10 +20,10 @@ function overdueHours(row) {
 
 function StatusCell({ row }) {
   const hours = overdueHours(row);
-  if (hours !== null) return <StatusBadge variant="danger">Overdue ({hours}h)</StatusBadge>;
-  if (row.status === 'ACKNOWLEDGED') return <StatusBadge variant="warning">{STATUS_LABEL.ACKNOWLEDGED}</StatusBadge>;
-  if (row.status === 'RESOLVED') return <StatusBadge variant="success">{STATUS_LABEL.RESOLVED}</StatusBadge>;
-  return <StatusBadge variant="neutral">{STATUS_LABEL[row.status] ?? row.status}</StatusBadge>;
+  if (hours !== null) return <StatusBadge variant="overdue">Overdue ({hours}h)</StatusBadge>;
+  if (row.status === 'ACKNOWLEDGED') return <StatusBadge variant="acknowledged">{STATUS_LABEL.ACKNOWLEDGED}</StatusBadge>;
+  if (row.status === 'RESOLVED') return <StatusBadge variant="resolved">{STATUS_LABEL.RESOLVED}</StatusBadge>;
+  return <StatusBadge variant="received">{STATUS_LABEL[row.status] ?? row.status}</StatusBadge>;
 }
 
 /** Tab 5: the same complaint counts Office Home has always shown (getComplaintSummary), plus a real recent-complaints log. */
@@ -54,26 +54,26 @@ export default function ComplaintsTab({ complaintsState }) {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="Open Complaints"
-          value={loading && !data ? '-' : (data?.open ?? 0)}
+          value={loading && !data ? <KpiValueSkeleton /> : (data?.open ?? 0)}
           note={data ? `${data.received} received · ${data.acknowledged} acknowledged` : ''}
           className="h-full justify-between p-5"
         />
         <StatCard
           label="Overdue Response"
-          value={loading && !data ? '-' : (data?.overdue ?? 0)}
+          value={loading && !data ? <KpiValueSkeleton /> : (data?.overdue ?? 0)}
           tone={data?.overdue ? 'danger' : 'default'}
           note="Past ARTA’s initial-response limit"
           className="h-full justify-between p-5"
         />
         <StatCard
           label="Acknowledged"
-          value={loading && !data ? '-' : (data?.acknowledged ?? 0)}
+          value={loading && !data ? <KpiValueSkeleton /> : (data?.acknowledged ?? 0)}
           note="Under investigation"
           className="h-full justify-between p-5"
         />
         <StatCard
           label="Resolved (Period)"
-          value={loading && !data ? '-' : (data?.resolved ?? 0)}
+          value={loading && !data ? <KpiValueSkeleton /> : (data?.resolved ?? 0)}
           note="Closed in the selected period"
           className="h-full justify-between p-5"
         />

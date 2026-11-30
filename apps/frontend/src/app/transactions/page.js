@@ -22,7 +22,7 @@ import { OFFICES_API } from '../../lib/api/catalogue.js';
 import { listCounters } from '../../lib/api/operations.js';
 import { listSelectableServices, listTransactionPage } from '../../lib/api/transactions.js';
 import { apiFetch } from '../../lib/auth/session.js';
-import { COMPLIANCE_LABELS, complianceState, outcomeLabel } from '../../lib/ui/complete-transaction.js';
+import { COMPLIANCE_LABELS, NOT_RECORDED_LABEL, complianceState, outcomeLabel, transactionStatusBadge } from '../../lib/ui/complete-transaction.js';
 import { formatDateTime } from '../../lib/ui/date-format.js';
 import { splitDateTime } from '../../lib/ui/audit-log.js';
 import { EMPTY_TX_FILTERS, STATUS_OPTIONS, TRACKING_MAX, emptyMessage, filterErrors, filtersToSearch, hasFilters, listErrorResult, readOnlyFilters, searchToFilters } from '../../lib/ui/transaction-list.js';
@@ -284,7 +284,7 @@ function TransactionList({ user }) {
                 colSpan={columns}
                 icon="document"
                 title="No Transactions Yet"
-                actionLabel={readOnly ? null : '+ Add Transaction'}
+                actionLabel={readOnly ? null : 'Start transaction'}
                 onAction={readOnly ? null : () => setAddOpen(true)}
                 actionVariant="primary"
               >
@@ -295,11 +295,12 @@ function TransactionList({ user }) {
             state.items.map((t) => {
               const result = complianceState(t);
               const decision = outcomeLabel(t); // CC050: Granted / Disapproved / Not recorded, completed rows only
+              const statusBadge = transactionStatusBadge(t, statusLabel(t.status));
               return (
                 <tr key={t.transaction_id} className="tr-row" data-testid="tx-row">
                   <td className="td">
                     <span className="td-id text-maroon-800">{t.tracking_no}</span>
-                    {t.is_backdated === true ? <span className="td-secondary">Entered after the fact</span> : null}
+                    {t.is_backdated === true ? <span className="td-secondary">Late entry</span> : null}
                     {t.started_outside_hours === true ? <span className="td-secondary">Started outside working hours</span> : null}
                   </td>
                   <td className="td">
@@ -308,8 +309,17 @@ function TransactionList({ user }) {
                   <td className="td">{officeName(t)}</td>
                   {readOnly ? null : <td className="td">{t.counter_label || '-'}</td>}
                   <td className="td whitespace-nowrap">
-                    <StatusBadge variant={String(t.status).toLowerCase()}>{statusLabel(t.status)}</StatusBadge>
-                    {decision ? <span className="td-secondary" data-testid="tx-outcome">{decision}</span> : null}
+                    <StatusBadge
+                      variant={statusBadge.variant}
+                      title={t.status === 'AUTO_CLOSED' ? 'Counts as late in compliance rates' : undefined}
+                    >
+                      {statusBadge.label}
+                    </StatusBadge>
+                    {decision ? (
+                      <span className="td-secondary" data-testid="tx-outcome">
+                        {decision === NOT_RECORDED_LABEL ? 'Outcome not recorded' : decision}
+                      </span>
+                    ) : null}
                   </td>
                   <td className="td whitespace-nowrap"><DateTimeCell value={t.started_at} /></td>
                   <td className="td whitespace-nowrap"><DateTimeCell value={t.ended_at} /></td>
@@ -354,7 +364,7 @@ function TransactionList({ user }) {
 
       <Modal
         open={addOpen}
-        title="Add Transaction"
+        title="Start transaction"
         widthClass="max-w-2xl"
         showClose
         flushBody
@@ -391,7 +401,7 @@ function AddTransactionButton({ className = '', onClick }) {
       <svg aria-hidden="true" viewBox="0 0 20 20" className="mr-1.5 h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
         <path d="M10 4v12M4 10h12" />
       </svg>
-      Add Transaction
+      Start transaction
     </button>
   );
 }
@@ -400,7 +410,7 @@ export default function TransactionsPage() {
   return (
     <AppShell
       title="Transactions"
-      subtitle="Newest first. You only see the transactions your role allows. Dates are Manila calendar days (Asia/Manila)."
+      subtitle="Newest first. You only see the transactions your role allows. Dates use Philippine time."
       allowedRoles={TRANSACTION_PAGE_ROLES}
       headerRight={<SettingsLink />}
     >

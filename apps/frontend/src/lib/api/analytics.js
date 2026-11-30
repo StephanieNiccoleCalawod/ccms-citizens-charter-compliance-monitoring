@@ -18,9 +18,9 @@ const DASHBOARD_ANCHOR = Object.freeze({
 const round1 = (value) => Math.round(Number(value) * 10) / 10;
 
 const RISK_META = Object.freeze([
-  { key: 'low', apiKey: 'LOW', label: 'Low', description: "Well inside the Citizen's Charter deadline." },
-  { key: 'medium', apiKey: 'MEDIUM', label: 'Medium', description: 'Needs steady progress to finish on time.' },
-  { key: 'high', apiKey: 'HIGH', label: 'High', description: 'Likely to miss the deadline; follow up first.' },
+  { key: 'low', apiKey: 'LOW', label: 'Low', mark: '✓', description: "Well inside the Citizen's Charter time limit." },
+  { key: 'medium', apiKey: 'MEDIUM', label: 'Medium', mark: '!', description: 'Needs steady progress to finish on time.' },
+  { key: 'high', apiKey: 'HIGH', label: 'High', mark: '▲', description: 'Likely to miss the Charter time limit; follow up first.' },
 ]);
 
 export async function fetchOfficeModels(officeId, fetcher = apiFetch) {
@@ -80,21 +80,35 @@ export function dashboardKpis({ overview, lateRisk }) {
     ? (lateRisk.value?.items ?? []).filter((item) => item.level === 'HIGH').length
     : null;
   const highNote = lateRisk?.state === 'error'
-    ? 'Deadline risk unavailable'
+    ? 'Chance of finishing late unavailable'
     : lateRisk?.state === 'pick'
-      ? 'Select an office'
+      ? 'Choose an office above'
       : highCount === 0
-        ? 'No open high-risk transactions'
+        ? 'No open high-chance transactions'
         : 'In selected office';
 
   const calc = overview?.calculations ?? {};
+  const completedTotal = pulse.results ?? null;
+  const onTimeRate = pulse.on_time_rate ?? null;
+  const hasExactOnTime = pulse.on_time_count !== null && pulse.on_time_count !== undefined && Number.isFinite(Number(pulse.on_time_count));
+  const onTimeCount = hasExactOnTime
+    ? Number(pulse.on_time_count)
+    : completedTotal > 0 && onTimeRate !== null
+      ? Math.round((Number(completedTotal) * Number(onTimeRate)) / 100)
+      : null;
+
   return [
     {
       key: 'ontime',
-      label: 'On-time compliance',
-      value: pulse.on_time_rate ?? null,
+      label: 'On-time rate',
+      value: onTimeRate,
       unit: '%',
       previous: pulse.previous_on_time_rate ?? null,
+      completedTotal,
+      onTimeCount,
+      onTimeApproximate: !hasExactOnTime && onTimeCount !== null,
+      target: 95,
+      directional: true,
       calculation: calc.on_time_rate ?? null,
     },
     {
@@ -103,6 +117,7 @@ export function dashboardKpis({ overview, lateRisk }) {
       value: pulse.results ?? 0,
       unit: '',
       previous: pulse.previous_results ?? null,
+      directional: false,
       note: pulse.previous_results == null ? `${pulse.completed_today ?? 0} finished today` : undefined,
       calculation: calc.on_time_rate ?? null,
     },
@@ -112,6 +127,7 @@ export function dashboardKpis({ overview, lateRisk }) {
       value: pulse.open_now ?? 0,
       unit: '',
       previous: null,
+      directional: false,
       note: pulse.oldest_open_age_minutes != null
         ? `Oldest open ${minutesText(pulse.oldest_open_age_minutes)}`
         : `${pulse.received_today ?? 0} received today`,
@@ -119,10 +135,11 @@ export function dashboardKpis({ overview, lateRisk }) {
     },
     {
       key: 'high_risk',
-      label: 'High deadline risk',
+      label: 'High chance of finishing late',
       value: highCount,
       unit: '',
       previous: null,
+      badge: 'Estimate',
       tone: highCount ? 'danger' : 'default',
       note: highNote,
       calculation: lateRisk?.value?.calculations?.late_risk ?? null,
@@ -143,7 +160,7 @@ export function dashboardLateRisk({ lateRisk, officeName = '' } = {}) {
       stale: false,
       asOf: null,
       officeName,
-      message: lateRisk.message || 'Deadline risk is unavailable right now.',
+      message: lateRisk.message || 'The chance of finishing late is unavailable right now.',
     };
   }
   const items = lateRisk.value?.items ?? [];
@@ -155,12 +172,14 @@ export function dashboardLateRisk({ lateRisk, officeName = '' } = {}) {
       ...RISK_META.map((meta) => ({
         key: meta.key,
         label: meta.label,
+        mark: meta.mark,
         count: items.filter((item) => String(item?.level ?? '').toUpperCase() === meta.apiKey).length,
         description: meta.description,
       })),
       ...extraLevels.map((lvl) => ({
         key: lvl.toLowerCase(),
         label: lvl.charAt(0) + lvl.slice(1).toLowerCase(),
+        mark: '▲',
         count: items.filter((item) => String(item?.level ?? '').toUpperCase() === lvl).length,
         description: 'Requires immediate attention.',
       })),
@@ -219,8 +238,8 @@ export function dashboardKeyInsights({ overview, forecast, lateRisk, names = {},
               : 'Office late rate improved across the reporting window.')
             : t === 4
               ? '9 in 10 transactions completed in under 25% of the Citizen’s Charter time limit.'
-              : t === 5
-                ? 'These transactions took far longer than is normal for their service.'
+      : t === 5
+        ? 'These transactions took far longer than is normal for their service. Check for bottlenecks; unusual cases are excluded from future request forecasts.'
                 : '';
 
     const primaryAction = t === 6

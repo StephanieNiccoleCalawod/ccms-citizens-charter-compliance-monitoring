@@ -6,18 +6,18 @@
 export const COMPLETE_MESSAGES = {
   confirmTitle: 'Complete this transaction?',
   confirm: 'Completing records the end time now and checks the transaction against the standard that was saved when it started. This cannot be undone.',
-  onHold: 'This transaction is pending. Resume it before completing it.',
+  onHold: 'This transaction is on hold. Resume it first so held time stops counting.',
   sessionEnded: 'Your session has ended. Please sign in again.',
   forbidden: 'You do not have permission to complete this transaction.',
   notFound: 'This transaction could not be found.',
   alreadyCompleted: 'This transaction was already completed. The details have been refreshed.',
   notInProgress: 'This transaction is no longer in progress, so it cannot be completed. The details have been refreshed.',
-  mustResume: 'This transaction is pending. Resume it before completing it. The details have been refreshed.',
+  mustResume: 'This transaction is on hold. Resume it before completing it. The details have been refreshed.',
   unknownOutcome: 'We could not confirm whether the transaction was completed. Its current state is being checked; please do not try again until it is.',
   unknownStillUnclear: 'We still cannot tell whether the transaction was completed. Use "Check status" before trying again.',
   completedAfterUnknown: 'The transaction was completed. The details below come from the server.',
   stillInProgressAfterUnknown: 'The transaction was not completed. You can try again.',
-  pendingNote: 'The transaction is completed. Its compliance result has not been computed yet, because the calendar could not be reached. The system fills it in later; use "Refresh result" to check.',
+  pendingNote: 'Saved as completed. The on-time result will appear shortly; refresh in a moment to see it.',
   serverError: 'The transaction could not be completed right now.',
 };
 
@@ -44,6 +44,18 @@ export function complianceState(transaction) {
 
 // Display labels only: the keys are this file's own states, and the API's is_compliant / status values are not renamed.
 export const COMPLIANCE_LABELS = { compliant: 'On time', breach: 'Late', pending: 'Awaiting result' };
+
+/** Maps transaction lifecycle + compliance result to distinct semantic StatusBadge props (Completed on time / Completed late). */
+export function transactionStatusBadge(transaction, fallbackLabel) {
+  if (transaction?.status === 'COMPLETED') {
+    const state = complianceState(transaction);
+    if (state === 'compliant') return { variant: 'completed_on_time', label: 'Completed on time' };
+    if (state === 'breach') return { variant: 'completed_late', label: 'Completed late' };
+    return { variant: 'completed', label: fallbackLabel ?? 'Completed' };
+  }
+  const raw = String(transaction?.status ?? '');
+  return { variant: raw.toLowerCase(), label: fallbackLabel ?? raw };
+}
 
 const minutesText = (n) => `${n} ${n === 1 ? 'minute' : 'minutes'}`;
 

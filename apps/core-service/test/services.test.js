@@ -938,6 +938,24 @@ describe('CC013 public service browse (no login)', () => {
     }
   });
 
+  it('Service-First Ticketing: office_code reliably filters the list (an office QR\'s pre-filter), without ever echoing it back', async () => {
+    await publicLimiter.reset();
+    const byLibrary = await pub(`?office_code=${library.office_code}`);
+    assert.ok(byLibrary.body.items.length > 0);
+    assert.ok(byLibrary.body.items.some((s) => s.service_name === 'Public Hours'));
+    assert.ok(!byLibrary.body.items.some((s) => s.service_name === 'Public Minutes'), 'a Registrar-only service must not appear under Library');
+    const text = JSON.stringify(byLibrary.body);
+    assert.ok(!text.includes('office_id') && !text.includes('office_code'), 'the filter never leaks the identifier it filtered on');
+
+    // Case-insensitive, and combines with `search`.
+    const lower = await pub(`?office_code=${library.office_code.toLowerCase()}&search=Public%20Hours`);
+    assert.equal(lower.body.total, 1);
+    assert.equal(lower.body.items[0].service_name, 'Public Hours');
+
+    const unknown = await pub('?office_code=NOT-A-REAL-OFFICE');
+    assert.equal(unknown.body.total, 0);
+  });
+
   it('AC6: requests over the rate limit get 429 with a readable message and Retry-After; other clients are unaffected', async () => {
     process.env.PUBLIC_RATE_LIMIT = '3';
     process.env.PUBLIC_RATE_WINDOW_SECONDS = '60';

@@ -22,12 +22,27 @@ import Tabs, { tabPanelProps } from '../ui/Tabs.js';
 
 const until = (d) => (d ? formatDateLong(d) : '-');
 
-function useList(load) {
-  const [state, setState] = useState({ items: [], loading: true, error: '' });
+const listCache = new Map();
+
+function useList(load, cacheKey) {
+  const [state, setState] = useState(() =>
+    cacheKey && listCache.has(cacheKey)
+      ? { items: listCache.get(cacheKey), loading: false, error: '' }
+      : { items: [], loading: true, error: '' },
+  );
   const reload = useCallback(() => {
-    setState((s) => ({ ...s, loading: true, error: '' }));
-    load().then((data) => setState({ items: data.items ?? [], loading: false, error: '' })).catch((f) => setState({ items: [], loading: false, error: accessFailureMessage(f) }));
-  }, [load]);
+    const hasCached = Boolean(cacheKey && listCache.has(cacheKey));
+    if (!hasCached) setState((s) => ({ ...s, loading: true, error: '' }));
+    load()
+      .then((data) => {
+        const items = data.items ?? [];
+        if (cacheKey) listCache.set(cacheKey, items);
+        setState({ items, loading: false, error: '' });
+      })
+      .catch((f) => {
+        if (!hasCached) setState({ items: [], loading: false, error: accessFailureMessage(f) });
+      });
+  }, [load, cacheKey]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- read the list when the page opens and after each change
   useEffect(() => { reload(); }, [reload]);
   return [state, reload];
@@ -40,7 +55,7 @@ function AskForAccess({ initialKey }) {
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
   const loadMine = useCallback(() => listAccessRequests(), []);
-  const [mine, reloadMine] = useList(loadMine);
+  const [mine, reloadMine] = useList(loadMine, 'mine');
 
   async function send(event) {
     event.preventDefault();
@@ -112,9 +127,9 @@ function ManageAccess() {
   const [tab, setTab] = useState('requests');
   const today = useMemo(() => todayManila(), []);
   const loadRequests = useCallback(() => listAccessRequests(), []);
-  const [requests, reloadRequests] = useList(loadRequests);
+  const [requests, reloadRequests] = useList(loadRequests, 'requests');
   const loadGrants = useCallback(() => listAccessGrants(), []);
-  const [grants, reloadGrants] = useList(loadGrants);
+  const [grants, reloadGrants] = useList(loadGrants, 'grants');
   const [granting, setGranting] = useState(null); // the request being approved
   const [endsOn, setEndsOn] = useState('');
   const [endsError, setEndsError] = useState('');
