@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { recordAudit } from 'ccms-shared';
+import { Errors, isUuid, recordAudit } from 'ccms-shared';
 import { kickOutbox } from '../../lib/outbox.js';
 import { SAFE_RETRY_WINDOW_MS, TransportError } from '../../lib/idempotent-mail.js';
 import { SYSTEM_ACTOR } from './constants.js';
@@ -175,16 +175,20 @@ export async function sendAcknowledgement(dataSource, transport, emailId, { leas
  * One run: closes rows that can no longer be retried safely, then tries up to 50 due rows, oldest first.
  * Without a configured idempotent transport nothing is attempted and no attempt is counted.
  */
-export async function runAcknowledgementJob({ dataSource, transport, windowMs = SAFE_RETRY_WINDOW_MS }) {
+export async function runAcknowledgementJob({ dataSource, transport, windowMs = SAFE_RETRY_WINDOW_MS, transactionId }) {
+  const restricted = transactionId !== undefined;
+  if (restricted && !isUuid(transactionId)) throw Errors.validation('A valid transaction ID is required for a controlled acknowledgement run.');
   if (!transport.configured) return { skipped: true, reason: transport.reason ?? 'not configured', checked: 0, sent: 0, retried: 0, failed: 0 };
-  const closed = await closeExpired(dataSource, windowMs);
+  // Controlled runs must neither send nor expire any other transaction's email.
+  const closed = restricted ? 0 : await closeExpired(dataSource, windowMs);
   const due = await dataSource.query(
     `SELECT email_id FROM transaction_emails
       WHERE kind = $1 AND attempts < $2
+        ${restricted ? 'AND transaction_id = $3' : ''}
         AND ((status IN ('PENDING', 'FAILED') AND next_attempt_at <= clock_timestamp())
           OR (status = 'SENDING' AND claim_until <= clock_timestamp()))
       ORDER BY created_at ASC, email_id ASC LIMIT ${ACK_BATCH}`,
-    [ACK_KIND, ACK_MAX_ATTEMPTS],
+    restricted ? [ACK_KIND, ACK_MAX_ATTEMPTS, transactionId] : [ACK_KIND, ACK_MAX_ATTEMPTS],
   );
   const counts = { skipped: false, checked: due.length, sent: 0, retried: 0, failed: closed };
   for (const { email_id: id } of due) {

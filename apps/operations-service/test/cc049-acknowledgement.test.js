@@ -71,6 +71,31 @@ describe('CC049 queueing at Start', () => {
 });
 
 describe('CC049 delivery', () => {
+  it('a controlled run sends only its target, preserves unrelated expired rows, and skips a second send', async () => {
+    await start({ client_email: 'older@example.com' });
+    const target = await start({ client_email: 'team@example.com' }, tokens.officeStaffA2);
+    assert.equal(target.status, 201);
+    const [older] = await emails();
+    await env.ds.query("UPDATE transaction_emails SET status = 'SENDING', attempts = 1, claim_until = now() - interval '1 second', first_attempt_at = now() - interval '21 hours' WHERE email_id = $1", [older.email_id]);
+    const [before] = await env.ds.query('SELECT * FROM transaction_emails WHERE email_id = $1', [older.email_id]);
+    const provider = fakeProvider();
+    const options = { dataSource: env.ds, transport: provider.transport, transactionId: target.body.transaction_id };
+    assert.equal((await runAcknowledgementJob(options)).sent, 1);
+    assert.equal((await runAcknowledgementJob(options)).checked, 0);
+    assert.equal(provider.calls.length, 1);
+    assert.equal(provider.calls[0].to, 'team@example.com');
+    const [afterRow] = await env.ds.query('SELECT * FROM transaction_emails WHERE email_id = $1', [older.email_id]);
+    assert.deepEqual(afterRow, before, 'even unrelated expired rows must remain unchanged');
+  });
+
+  it('invalid controlled targets fail before any database query or send', async () => {
+    const provider = fakeProvider();
+    for (const transactionId of ['', null, 'invalid']) {
+      await assert.rejects(runAcknowledgementJob({ dataSource: { query() { assert.fail('must not query'); } }, transport: provider.transport, transactionId }));
+    }
+    assert.equal(provider.calls.length, 0);
+  });
+
   it('sends once; a later run or a retry never sends again', async () => {
     await start({ client_email: 'client@example.com' });
     const provider = fakeProvider();
