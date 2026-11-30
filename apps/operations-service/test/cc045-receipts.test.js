@@ -196,21 +196,38 @@ describe('CC045 AC2: who may see receipts', () => {
 
 describe('CC045 AC3: audit and failures', () => {
   it('upload, view and delete are audited without the image, key or payment details', async () => {
+    // A legitimate tracking number can contain the payment amount's digits.
+    tx.tracking_no = 'PUP-OSAS-20261112-1500';
+    await env.ds.query('UPDATE transactions SET tracking_no = $2 WHERE transaction_id = $1', [tx.transaction_id, tx.tracking_no]);
     const bytes = JPEG(4096);
-    await upload(form(bytes));
-    await image();
-    await remove(tokens.officeHeadA);
+    assert.equal((await upload(form(bytes))).status, 201);
+    assert.equal((await image()).status, 200);
+    assert.equal((await remove(tokens.officeHeadA)).status, 200);
     const events = await audits();
     assert.deepEqual(events.map((e) => e.action), ['RECEIPT_UPLOADED', 'RECEIPT_VIEWED', 'RECEIPT_DELETED']);
     assert.deepEqual(events.map((e) => e.actor_user_id), [USERS.staffA, USERS.staffA, USERS.headA]);
     const [row] = await receiptRows();
     for (const e of events) {
       assert.equal(e.entity_id, tx.transaction_id);
+      assert.equal(e.entity_type, 'transaction');
+      assert.equal(e.entity_name, tx.tracking_no);
       assert.equal(e.office_id, OFFICE_A);
       assert.ok(e.occurred_at);
-      assert.equal(e.after_value.attachment_id, row.attachment_id);
+      // Check the payload's structure rather than searching IDs/timestamps for
+      // short payment values such as "150". Extra payment fields must still fail.
+      assert.equal(e.before_value, null);
+      assert.deepEqual(e.after_value, {
+        attachment_id: row.attachment_id,
+        content_type: 'image/jpeg',
+        size_bytes: bytes.length,
+      });
+      assert.deepEqual(Object.keys(e).sort(), [
+        'action', 'actor_role', 'actor_user_id', 'after_value', 'audit_id',
+        'before_value', 'entity_id', 'entity_name', 'entity_type', 'ip_address',
+        'occurred_at', 'office_id',
+      ].sort());
       const text = JSON.stringify(e);
-      for (const secret of ['0001234', '150', '2026-11-12', row.storage_key, bytes.toString('base64').slice(0, 40), row.sha256]) assert.ok(!text.includes(secret), `${e.action} leaks ${secret}`);
+      for (const secret of [row.storage_key, bytes.toString('base64').slice(0, 40), row.sha256]) assert.ok(!text.includes(secret), `${e.action} leaks ${secret}`);
     }
   });
 

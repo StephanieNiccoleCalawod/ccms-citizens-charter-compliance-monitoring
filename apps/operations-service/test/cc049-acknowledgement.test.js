@@ -76,7 +76,8 @@ describe('CC049 delivery', () => {
     const target = await start({ client_email: 'team@example.com' }, tokens.officeStaffA2);
     assert.equal(target.status, 201);
     const [older] = await emails();
-    await env.ds.query("UPDATE transaction_emails SET status = 'SENDING', attempts = 1, claim_until = now() - interval '1 second', first_attempt_at = now() - interval '21 hours' WHERE email_id = $1", [older.email_id]);
+    // An expired SENDING lease still has its worker token (transaction_emails_values_ck).
+    await env.ds.query("UPDATE transaction_emails SET status = 'SENDING', attempts = 1, claim_token = gen_random_uuid(), claim_until = now() - interval '1 second', first_attempt_at = now() - interval '21 hours' WHERE email_id = $1", [older.email_id]);
     const [before] = await env.ds.query('SELECT * FROM transaction_emails WHERE email_id = $1', [older.email_id]);
     const provider = fakeProvider();
     const options = { dataSource: env.ds, transport: provider.transport, transactionId: target.body.transaction_id };
