@@ -197,6 +197,24 @@ describe('TT3 who may ask (AC2, AC3)', () => {
     assert.equal(staff.totals.received, 17, 'the office total stays an office total');
   });
 
+  it('#22: the per-staff answer carries each staff name, asked of Identity for the own office only', async () => {
+    const saved = { url: process.env.IDENTITY_URL, key: process.env.SERVICE_KEY, fetch: globalThis.fetch };
+    process.env.IDENTITY_URL = 'https://identity.test/api'; process.env.SERVICE_KEY = 'k';
+    const urls = [];
+    globalThis.fetch = async (url) => { urls.push(url); return Response.json({ items: [{ account_id: S1, full_name: 'Ana Reyes' }, { account_id: S2, full_name: 'Ben Cruz' }] }); };
+    try {
+      const head = await getKpis(stub(FIXTURE.filter((r) => r.office_id === OFFICE_A)), { role: ROLES.OFFICE_HEAD, officeId: OFFICE_A, id: randomUUID() }, q({ ...OCT, groupBy: 'staff' }), NOW);
+      assert.deepEqual(urls, [`https://identity.test/api/internal/office-accounts?office_id=${OFFICE_A}`]);
+      assert.deepEqual(Object.fromEntries(head.groups.map((g) => [g.user_id, g.staff_name])), { [S1]: 'Ana Reyes', [S2]: 'Ben Cruz' });
+      const total = await getKpis(stub(FIXTURE.filter((r) => r.office_id === OFFICE_A)), { role: ROLES.OFFICE_HEAD, officeId: OFFICE_A, id: randomUUID() }, q({ ...OCT }), NOW);
+      assert.equal(urls.length, 1, 'only the per-staff grouping asks Identity');
+      assert.ok(!('groups' in total) || total.groups.every((g) => !('staff_name' in g)));
+    } finally {
+      globalThis.fetch = saved.fetch;
+      for (const [k, v] of [['IDENTITY_URL', saved.url], ['SERVICE_KEY', saved.key]]) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+    }
+  });
+
   it('the answer states its period and the counting basis', async () => {
     const answer = await getKpis(stub([]), { role: ROLES.SUPER_ADMIN }, q(), NOW);
     assert.deepEqual([answer.period, answer.from, answer.to], ['half_year', '2026-07-01', '2026-12-31']);

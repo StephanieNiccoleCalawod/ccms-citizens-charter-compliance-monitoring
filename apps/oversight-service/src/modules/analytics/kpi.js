@@ -1,5 +1,6 @@
 import { Errors, ROLES, assertOfficeAccess, calculation, isOfficeBound, isUuid, officeFilter, toManilaDate } from 'ccms-shared';
 import { resolvePeriod } from './period.js';
+import { withStaffNames } from './staff-names.js';
 
 // ONE KPI module for reports, dashboards and Insights (Sprint 5 TT3; spec 2.3). computeKpis is a pure function: rows in, figures out.
 //
@@ -234,6 +235,7 @@ export async function getKpis(dataSource, actor, query, now = new Date()) {
   const figures = await loadKpis(dataSource, { officeId, serviceId, groupBy, period, now });
   // Office Staff see only their own row of a per-staff table.
   if (groupBy === 'staff' && actor.role === ROLES.OFFICE_STAFF) figures.groups = figures.groups.filter((g) => g.user_id === actor.id);
+  if (groupBy === 'staff') figures.groups = await withStaffNames(figures.groups, { officeId, actor }); // #22: names, added by the server
   return {
     period: period.type, from: period.from, to: period.to, group_by: groupBy,
     basis: 'Received counts by start date; results by end date.',
