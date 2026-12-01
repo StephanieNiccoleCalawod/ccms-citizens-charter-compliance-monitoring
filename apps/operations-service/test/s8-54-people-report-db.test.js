@@ -1,7 +1,7 @@
 import { strict as assert } from 'node:assert';
 import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
-import { ROLES } from 'ccms-shared';
+import { ROLES, setGrantGate } from 'ccms-shared';
 import { readPeopleReport } from '../src/modules/reports/people.js';
 import { GET } from '../src/app/api/reports/people/route.js';
 import { OFFICE_A, OFFICE_B, USERS, call, insertTransaction, req, resetData, setupTestEnv, switchState, tokens } from './helpers.js';
@@ -59,14 +59,10 @@ test('S8-54 SQL excludes reserved/provenance seeds, reconciles totals and hides 
     assert.equal(own.items[0].person_id, USERS.staffA);
     assert.equal(own.excluded_seed_count, 2);
     assert.equal((await env.ds.query('SELECT count(*)::int AS n FROM transactions'))[0].n, 7);
-    // S8-6x: a Super Admin's all-offices "Whole office" report (no office_id) combines OFFICE_A and OFFICE_B.
+    // The Super Admin reads published office reports instead: no per-person and no all-offices report, and no database read.
     const superAdmin = { id: USERS.superAdmin ?? randomUUID(), officeId: null, role: ROLES.SUPER_ADMIN };
-    const allOffices = await readPeopleReport(db, superAdmin,
-      new URLSearchParams({ scope: 'office', from: '2026-10-01', to: '2026-10-31' }), { roster: async () => { throw new Error('no roster for all-offices'); } });
-    assert.equal(allOffices.office_id, null);
-    assert.equal(allOffices.items.length, 0);
-    assert.equal(allOffices.totals.handled, office.totals.handled + 1); // + the one OFFICE_B transaction
-    assert.equal(allOffices.excluded_seed_count, 2);
+    await assert.rejects(readPeopleReport({ query: () => assert.fail('No database read for a Super Admin') }, superAdmin,
+      new URLSearchParams({ scope: 'office', from: '2026-10-01', to: '2026-10-31' })), (e) => e.status === 403);
   } finally { await runner.rollbackTransaction(); await runner.release(); }
 });
 
@@ -81,4 +77,26 @@ test('S8-54 HTTP auth and staff switch enforce own-report access', async () => {
   const own = await call(GET, req('GET', path, { token: tokens.officeStaffA }));
   assert.equal(own.status, 200);
   assert.ok(own.body.items.every((p) => p.person_id === USERS.staffA));
+});
+
+test('the Super Admin and the Executive get 403 on the HTTP route; the Office Head is still authorized for the own office', async () => {
+  const path = `/reports/people?${query('all_staff')}`;
+  assert.equal((await call(GET, req('GET', path, { token: tokens.superAdmin }))).status, 403);
+  assert.equal((await call(GET, req('GET', `/reports/people?from=2026-10-01&to=2026-10-31&scope=office`, { token: tokens.superAdmin }))).status, 403, 'no all-offices report');
+  assert.equal((await call(GET, req('GET', path, { token: tokens.executive }))).status, 403);
+  const own = `/reports/people?${query('office')}`;
+  // Authorized (not 403): with no Identity or Oversight in this test the figures themselves are unavailable (503), which is not the point here.
+  assert.notEqual((await call(GET, req('GET', own, { token: tokens.officeHeadA }))).status, 403);
+  assert.equal((await call(GET, req('GET', own, { token: tokens.officeHeadB }))).status, 403, 'another office');
+});
+
+test('a granted "Reports per person" Office Staff member sees only their own report, never the office or other people', async () => {
+  switchState.STAFF_VIEW_REPORTS = false;
+  setGrantGate({ has: async (user, key) => user.id === USERS.staffA && key === 'REPORTS_PER_PERSON' });
+  try {
+    assert.equal((await call(GET, req('GET', `/reports/people?${query('person', USERS.staffA)}`, { token: tokens.officeStaffA }))).status, 200);
+    assert.equal((await call(GET, req('GET', `/reports/people?${query('all_staff')}`, { token: tokens.officeStaffA }))).status, 403);
+    assert.equal((await call(GET, req('GET', `/reports/people?${query('office')}`, { token: tokens.officeStaffA }))).status, 403);
+    assert.equal((await call(GET, req('GET', `/reports/people?${query('person', USERS.headA)}`, { token: tokens.officeStaffA }))).status, 403);
+  } finally { setGrantGate(null); switchState.STAFF_VIEW_REPORTS = true; }
 });

@@ -7,23 +7,20 @@ const validDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && Number(v.slice(0, 4)) 
   new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
 
 export function parsePeopleReport(params, user, now = new Date()) {
-  if (![ROLES.SUPER_ADMIN, ROLES.OFFICE_HEAD, ROLES.OFFICE_STAFF].includes(user.role)) throw Errors.forbidden();
+  if (![ROLES.OFFICE_HEAD, ROLES.OFFICE_STAFF].includes(user.role)) throw Errors.forbidden();
   const scope = params.get('scope') ?? (user.role === ROLES.OFFICE_STAFF ? 'person' : 'office');
   const rawOfficeId = params.get('office_id');
-  // S8-6x: a Super Admin asking for the whole office (not a person or a per-staff breakdown) may leave the office
-  // out entirely, meaning every office combined. Every other case still needs exactly one office, as before - an
-  // Office Head or Office Staff is always scoped to their own office regardless (user.officeId, never absent).
-  const allOffices = scope === 'office' && user.role === ROLES.SUPER_ADMIN && rawOfficeId == null;
-  const officeId = allOffices ? null : lower(rawOfficeId ?? user.officeId);
+  // An Office Head or Office Staff is always scoped to their own office (user.officeId, never absent). There is no all-offices report.
+  const officeId = lower(rawOfficeId ?? user.officeId);
   const personId = lower(params.get('person_id') ?? (scope === 'person' ? user.id : null));
   const from = params.get('from') ?? toManilaDate(now), to = params.get('to') ?? from;
-  if (!['office', 'person', 'all_staff'].includes(scope) || (!allOffices && !isUuid(officeId)) ||
+  if (!['office', 'person', 'all_staff'].includes(scope) || !isUuid(officeId) ||
       (scope === 'person' && !isUuid(personId)) || (scope !== 'person' && params.has('person_id')) ||
       !validDate(from) || !validDate(to) || from > to ||
       [...params.keys()].some((k) => !['scope', 'office_id', 'person_id', 'from', 'to'].includes(k))) {
     throw Errors.validation('Select a valid scope, office, person and date range');
   }
-  if (!allOffices && user.role !== ROLES.SUPER_ADMIN && officeId !== lower(user.officeId)) throw Errors.forbidden();
+  if (officeId !== lower(user.officeId)) throw Errors.forbidden();
   if (user.role === ROLES.OFFICE_STAFF && (scope !== 'person' || personId !== lower(user.id))) throw Errors.forbidden();
   return { scope, officeId, personId: scope === 'person' ? personId : null, from, to };
 }

@@ -157,7 +157,8 @@ describe('Reports through the routes (real database, runtime role)', () => {
     assert.equal((await generate(tokens.officeHeadB, { officeId: OFFICE_A, ...OCT })).status, 403);
     assert.equal((await generate(tokens.officeStaffA)).status, 403);
     assert.equal((await generate(tokens.executive)).status, 403);
-    assert.equal((await generate(tokens.superAdmin, { officeId: OFFICE_B, ...OCT })).status, 200);
+    assert.equal((await generate(tokens.superAdmin, { officeId: OFFICE_B, ...OCT })).status, 403, 'the Super Admin reads reports, never writes one');
+    assert.equal((await generate(tokens.officeHeadB, { officeId: OFFICE_B, ...OCT })).status, 200);
     assert.equal((await generate(null)).status, 401);
   });
 
@@ -189,46 +190,32 @@ describe('Reports through the routes (real database, runtime role)', () => {
     assert.equal(audit[0].after_value.version, 1);
   });
 
-  it('CC030: the Super Admin may publish any office, and it is logged as theirs', async () => {
-    const draft = (await generate(tokens.superAdmin, { officeId: OFFICE_B, ...OCT })).body;
-    assert.equal((await publish(tokens.superAdmin, draft.report_id)).status, 200);
+  it('CC030: the Super Admin cannot publish; only the Office Head of the office does', async () => {
+    const draft = (await generate(tokens.officeHeadB, { officeId: OFFICE_B, ...OCT })).body;
+    assert.equal((await publish(tokens.superAdmin, draft.report_id)).status, 403);
+    assert.equal((await publish(tokens.officeHeadA, draft.report_id)).status, 403, 'another office\'s head cannot either');
+    assert.equal((await publish(tokens.officeHeadB, draft.report_id)).status, 200);
     const [a] = await env.ds.query(`SELECT actor_user_id, actor_role FROM audit_log WHERE action = 'REPORT_PUBLISHED'`);
-    assert.equal(a.actor_user_id, USERS.adminId);
-    assert.equal(a.actor_role, 'super_admin');
+    assert.equal(a.actor_role, 'office_head');
   });
 
-  it('CC030 AC3: version 2 needs a reason; publishing it supersedes version 1, which stays readable', async () => {
+  it('CC030 AC3: a report is Draft or Published only; a published report cannot be replaced by a new version (410)', async () => {
     const v1 = (await generate(tokens.officeHeadA)).body;
-    assert.equal((await newVersion(tokens.officeHeadA, v1.report_id, { reason: 'x' })).status, 409); // v1 is still a draft
     await publish(tokens.officeHeadA, v1.report_id);
-    assert.equal((await newVersion(tokens.officeHeadA, v1.report_id, {})).status, 400);
-    assert.equal((await newVersion(tokens.officeHeadA, v1.report_id, { reason: '   ' })).status, 400);
-    assert.equal((await newVersion(tokens.officeHeadB, v1.report_id, { reason: 'Because' })).status, 403);
-    await tx({ started_at: '2026-10-20T01:00:00Z', ended_at: '2026-10-20T02:00:00Z' });
-    const v2 = await newVersion(tokens.officeHeadA, v1.report_id, { reason: 'A late entry was corrected' });
-    assert.equal(v2.status, 201);
-    assert.equal(v2.body.version, 2);
-    assert.equal(v2.body.status, 'DRAFT');
-    assert.equal(v2.body.supersede_reason, 'A late entry was corrected');
-    assert.equal(v2.body.supersedes_report_id, v1.report_id);
-    assert.equal(v2.body.figures.total.received, 1);
-    assert.equal((await newVersion(tokens.officeHeadA, v1.report_id, { reason: 'again' })).status, 409); // a draft already exists
-    // While v2 is a draft, v1 is still the published one.
-    assert.equal((await one(tokens.officeHeadA, v1.report_id)).body.status, 'PUBLISHED');
-    assert.equal((await publish(tokens.officeHeadA, v2.body.report_id)).status, 200);
-    const old = (await one(tokens.officeHeadA, v1.report_id)).body;
-    assert.equal(old.status, 'SUPERSEDED');
-    assert.equal(old.replaced_by_version, 2);
-    assert.equal(old.replaced_by_report_id, v2.body.report_id);
-    assert.deepEqual(old.figures, v1.figures);
-    const audit = await env.ds.query(`SELECT after_value FROM audit_log WHERE action = 'REPORT_PUBLISHED' ORDER BY occurred_at`);
-    assert.equal(audit.length, 2);
-    assert.equal(audit.at(-1).after_value.reason, 'A late entry was corrected');
+    const res = await newVersion(tokens.officeHeadA, v1.report_id, { reason: 'A late entry was corrected' });
+    assert.equal(res.status, 410);
+    assert.equal(res.body.error?.code ?? res.body.code, 'REPORT_CORRECTION_DISABLED');
+    assert.equal((await newVersion(tokens.superAdmin, v1.report_id, { reason: 'x' })).status, 403);
+    assert.equal((await newVersion(tokens.officeStaffA, v1.report_id, { reason: 'x' })).status, 403);
+    assert.equal((await newVersion(null, v1.report_id, { reason: 'x' })).status, 401);
+    assert.equal((await one(tokens.officeHeadA, v1.report_id)).body.status, 'PUBLISHED', 'nothing changed');
+    const rows = await env.ds.query('SELECT status FROM reports');
+    assert.deepEqual(rows.map((r) => r.status), ['PUBLISHED']);
   });
 
   it('CC031: who reads what', async () => {
     const a = (await generate(tokens.officeHeadA)).body;
-    const b = (await generate(tokens.superAdmin, { officeId: OFFICE_B, ...OCT })).body;
+    const b = (await generate(tokens.officeHeadB, { officeId: OFFICE_B, ...OCT })).body;
     await publish(tokens.officeHeadA, a.report_id);
     // Executive: published only, every office, no names of people.
     assert.deepEqual((await list(tokens.executive)).body.items.map((r) => r.report_id), [a.report_id]);
@@ -236,8 +223,14 @@ describe('Reports through the routes (real database, runtime role)', () => {
     assert.equal(seen.status, 'PUBLISHED');
     assert.ok(!('published_by' in seen) && !('published_by_name' in seen));
     assert.equal((await one(tokens.executive, b.report_id)).status, 404); // a draft does not exist for them
-    await publish(tokens.superAdmin, b.report_id);
+    // Super Admin: published reports of every office only; a draft does not exist for them either.
+    assert.deepEqual((await list(tokens.superAdmin)).body.items.map((r) => r.report_id), [a.report_id]);
+    assert.equal((await one(tokens.superAdmin, b.report_id)).status, 404);
+    assert.equal((await csvRoute(req('GET', `/reports/${b.report_id}/export.csv`, { token: tokens.superAdmin }), { params: Promise.resolve({ id: b.report_id }) })).status, 404, 'a draft cannot be exported either');
+    await publish(tokens.officeHeadB, b.report_id);
     assert.equal((await list(tokens.executive)).body.total, 2);
+    assert.equal((await list(tokens.superAdmin)).body.total, 2);
+    assert.equal((await one(tokens.superAdmin, b.report_id)).status, 200);
     // Office Head: own office only (drafts too), another office is hidden or refused.
     const c = (await generate(tokens.officeHeadA, { officeId: OFFICE_A, periodType: 'monthly', date: '2026-09-10' })).body;
     assert.deepEqual((await list(tokens.officeHeadA)).body.items.map((r) => r.office_id).filter((v, i, all) => all.indexOf(v) === i), [OFFICE_A]);

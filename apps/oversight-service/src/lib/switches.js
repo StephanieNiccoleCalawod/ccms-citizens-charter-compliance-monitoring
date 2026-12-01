@@ -16,11 +16,3 @@ export async function requireReportRead(user) {
   if (user.role === ROLES.OFFICE_STAFF && (await hasGrant(user, 'REPORTS_PER_PERSON') || await hasGrant(user, 'EXPORT_CSV'))) return;
   await requireStaffSwitch(user, 'STAFF_VIEW_REPORTS');
 }
-
-// A CSV grant opens the existing office-report list and download only; it does not authorize producing a per-person
-// report. This deliberately mirrors Operations' /reports/people gate so Oversight never promises a personal draft
-// that Operations will refuse to generate.
-export async function requirePersonalReportRead(user) {
-  if (user.role === ROLES.OFFICE_STAFF && await hasGrant(user, 'REPORTS_PER_PERSON')) return;
-  await requireStaffSwitch(user, 'STAFF_VIEW_REPORTS');
-}

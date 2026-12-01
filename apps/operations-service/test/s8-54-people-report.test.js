@@ -14,16 +14,12 @@ test('S8-54 D-AC-6 denies Executive, cross-office and other-person staff reports
     assert.throws(() => parsePeopleReport(params, actor), (e) => e.status === 403);
   }
   assert.equal(parsePeopleReport(query(), user).personId, person);
-  assert.equal(parsePeopleReport(query({ office_id: other }), { ...user, role: ROLES.SUPER_ADMIN }).officeId, other);
+  assert.throws(() => parsePeopleReport(query({ office_id: other }), { ...user, role: ROLES.SUPER_ADMIN }), (e) => e.status === 403, 'the Super Admin makes no per-person report');
 });
-test('S8-6x a Super Admin may leave the office out of a "Whole office" request, meaning every office; nobody else may', () => {
+test('there is no all-offices report: nobody may leave the office out, and the Super Admin gets 403', () => {
   const noOffice = () => new URLSearchParams({ from: '2026-10-01', to: '2026-10-31', scope: 'office' });
   const admin = { ...user, role: ROLES.SUPER_ADMIN, officeId: null }; // a real Super Admin is tied to no one office
-  assert.equal(parsePeopleReport(noOffice(), admin).officeId, null);
-  // Only the "office" (Whole office) scope may do this - a per-staff or per-person request still needs one office.
-  for (const scope of ['all_staff', 'person']) {
-    assert.throws(() => parsePeopleReport(new URLSearchParams({ from: '2026-10-01', to: '2026-10-31', scope }), admin), (e) => e.status === 400);
-  }
+  assert.throws(() => parsePeopleReport(noOffice(), admin), (e) => e.status === 403);
   // An Office Head or Office Staff can never omit it - their own office fills in instead, never "every office".
   assert.equal(parsePeopleReport(noOffice(), { ...user, role: ROLES.OFFICE_HEAD }).officeId, office);
   assert.equal(parsePeopleReport(new URLSearchParams({ from: '2026-10-01', to: '2026-10-31' }), user).officeId, office);

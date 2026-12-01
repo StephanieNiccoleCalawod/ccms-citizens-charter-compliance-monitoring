@@ -24,7 +24,7 @@ export const writtenDate = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d)) ? `${MO
 // instead of the generic "Access". Only an active grant (ACCESS_GRANTED) points at the feature; a denied, removed or
 // expired notice stays on /access so it never implies the permission is still usable.
 export const GRANT_DESTINATION = Object.freeze({
-  REPORTS_PER_PERSON: { href: '/reports', where: 'Reports \u2192 Generate Report \u2192 Report by Person' },
+  REPORTS_PER_PERSON: { href: '/reports', where: 'Reports (your own report by person)' },
   EXPORT_CSV: { href: '/reports', where: 'Reports (Download CSV on an eligible published office report)' },
   RECORD_PAST_TRANSACTIONS: { href: '/transactions', where: 'Transactions \u2192 Add Transaction' },
   VIEW_OFFICE_QUEUE: { href: '/queue', where: 'Queue' },

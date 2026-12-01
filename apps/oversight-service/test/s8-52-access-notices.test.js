@@ -6,7 +6,7 @@ describe('S8-52 notices to the requester', () => {
   it('an approval names the real destination and the end date (§6)', () => {
     const text = ACCESS_TEXT.ACCESS_GRANTED('Reports per person', { ends_on: '2026-12-01', permission_key: 'REPORTS_PER_PERSON' }, GRANT_DESTINATION.REPORTS_PER_PERSON);
     assert.match(text, /was approved\./);
-    assert.match(text, /Report by Person/, 'names where the feature actually is, not just "Access"');
+    assert.match(text, /report by person/i, 'names where the feature actually is, not just "Access"');
     assert.match(text, /valid until December 1, 2026/);
   });
   it('a CSV approval points at Reports, not Access', () => {

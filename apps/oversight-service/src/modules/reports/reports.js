@@ -44,8 +44,8 @@ export function reportDto(row, viewer, { withFigures = true } = {}) {
 }
 
 function assertMayManage(actor, officeId) {
-  if (actor.role !== ROLES.SUPER_ADMIN && actor.role !== ROLES.OFFICE_HEAD) throw Errors.forbidden();
-  if (actor.role === ROLES.OFFICE_HEAD) assertOfficeAccess(actor, lower(officeId));
+  if (actor.role !== ROLES.OFFICE_HEAD) throw Errors.forbidden(); // only the Office Head of the office writes reports
+  assertOfficeAccess(actor, lower(officeId));
 }
 
 async function buildFigures(db, { officeId, period, now, authorization }) {
@@ -126,7 +126,7 @@ async function loadRow(db, id, { forUpdate = false } = {}) {
 
 /** Who may read this row. A report the person may not read is a 404, never a hint that it exists. */
 export function canRead(actor, row) {
-  if (actor.role === ROLES.SUPER_ADMIN) return true;
+  if (actor.role === ROLES.SUPER_ADMIN) return row.status !== 'DRAFT'; // the Super Admin reads published reports of every office, never a draft
   if (actor.role === ROLES.EXECUTIVE) return row.status !== 'DRAFT';
   if (actor.role === ROLES.OFFICE_HEAD) return lower(row.office_id) === lower(actor.officeId);
   if (actor.role === ROLES.OFFICE_STAFF) return row.status !== 'DRAFT' && lower(row.office_id) === lower(actor.officeId); // the route has already checked the switch
@@ -148,7 +148,8 @@ export async function listReports(db, actor, params) {
   if (actor.role === ROLES.EXECUTIVE) where.push(`status <> 'DRAFT'`);
   else if (actor.role === ROLES.OFFICE_HEAD) add('office_id = ?::uuid', actor.officeId);
   else if (actor.role === ROLES.OFFICE_STAFF) { where.push(`status <> 'DRAFT'`); add('office_id = ?::uuid', actor.officeId); }
-  else if (actor.role !== ROLES.SUPER_ADMIN) throw Errors.forbidden();
+  else if (actor.role === ROLES.SUPER_ADMIN) where.push(`status <> 'DRAFT'`);
+  else throw Errors.forbidden();
   const officeId = params.get('office_id');
   const periodType = params.get('period_type');
   const status = params.get('status');
