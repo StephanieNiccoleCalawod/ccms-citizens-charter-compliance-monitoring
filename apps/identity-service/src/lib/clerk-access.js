@@ -3,6 +3,7 @@ import { Errors, isUniqueViolation, isUuid, recordAudit } from 'ccms-shared';
 import { config } from './config.js';
 import { toAccountDto } from './accounts.js';
 import { Account } from './entities/index.js';
+import { applyClerkSessionLimits } from './clerk-session-limits.js';
 import { recordLogin } from './me.js';
 import { kickOutbox } from './outbox.js';
 import { signAccessToken } from './tokens.js';
@@ -53,6 +54,8 @@ export async function exchangeClerkSession(db, identity, { invitations = null } 
   }
   const account = await db.getRepository(Account).findOneBy({ accountId: link.account_id });
   if (!account || !account.isActive) throw Errors.forbidden(ACCESS_OFF, 'ACCOUNT_INACTIVE');
+  // S8-33: per-role idle and absolute limits for this Clerk session (only when SESSION_POLICY_ENABLED=true).
+  if (config.sessionPolicyEnabled) await applyClerkSessionLimits(db, account, identity);
   await recordLogin(db, account.accountId);
   return { accessToken: await signAccessToken(account), expiresIn: config.accessTokenSeconds, user: userFrom(account) };
 }

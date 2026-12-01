@@ -15,7 +15,7 @@ export const config = {
   get refreshTokenDays() {
     return int('REFRESH_TOKEN_TTL_DAYS', 7);
   },
-  // S8-33 (off by default): when 'true', password sign-ins follow the per-role idle and absolute limits in session-policy.js.
+  // S8-33 (off by default): when 'true', password and Clerk sign-ins follow the per-role idle and absolute limits in session-policy.js.
   get sessionPolicyEnabled() {
     return process.env.SESSION_POLICY_ENABLED === 'true';
   },

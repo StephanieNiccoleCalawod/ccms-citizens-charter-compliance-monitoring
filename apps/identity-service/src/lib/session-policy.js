@@ -1,6 +1,6 @@
 import { ROLES, ROLE_LABELS } from 'ccms-shared';
 
-// S8-33 / S8-34 (BE): how long a password sign-in may sit idle and how long it may last in total, per role.
+// S8-33 / S8-34 (BE): how long a sign-in (password or Clerk) may sit idle and how long it may last in total, per role.
 // Defaults are the numbers APPROVED for Sprint 8 (D8-04, D8-17, D8-05): Super Admin 15 min idle / 4 h, Office Head 20 min / 8 h,
 // Office Staff 30 min / 8 h, Executive 20 min / 8 h. They apply only when SESSION_POLICY_ENABLED=true (off by default until the
 // deployment turns it on together with the front-end warning). Limits are read-only in Settings; nobody edits them from the screen.
@@ -43,7 +43,7 @@ export function limitsFor(role, env = process.env) {
 export function policyView(env = process.env) {
   return {
     enforced: env.SESSION_POLICY_ENABLED === 'true',
-    applies_to: 'Password sign-in. Clerk sign-in follows the Clerk session.',
+    applies_to: 'Password sign-in and Clerk sign-in.',
     roles: Object.keys(DEFAULT_LIMITS).map((role) => {
       const { idleMinutes, absoluteMinutes } = limitsFor(role, env);
       return { role, role_label: ROLE_LABELS[role] ?? role, idle_minutes: idleMinutes, absolute_minutes: absoluteMinutes };
