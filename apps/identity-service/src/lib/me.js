@@ -1,4 +1,4 @@
-import { Errors, ROLES, ROLE_LABELS, capabilitiesFor, recordAudit } from 'ccms-shared';
+import { AppError, Errors, ROLES, ROLE_LABELS, SWITCH_KEYS, capabilitiesFor, recordAudit } from 'ccms-shared';
 import { Account } from './entities/index.js';
 import { toAccountDto } from './accounts.js';
 import { NO_PASSWORD_MARKER } from './accounts.js';
@@ -16,16 +16,20 @@ export async function getMe(db, user) {
   const account = await db.getRepository(Account).findOneBy({ accountId: user.id });
   if (!account || !account.isActive) throw Errors.unauthorized('Your session has ended. Please sign in again.', 'SESSION_ENDED');
   const dto = toAccountDto(account);
-  const [login] = rowsOf(await db.query('SELECT last_login_at FROM account_last_login WHERE account_id = $1', [user.id]));
-  const switches = await readSwitchValuesForOffice(db, dto.office_id);
+  // UAT-01: /me must answer even when one of the optional reads fails (for example a table or column that a migration has not
+  // yet added on this database). Each fallback is the safe side: no last login, every switch off, no extra access. The fault is
+  // logged by name and sent back as `warnings`, so it is seen and fixed instead of breaking every screen that calls /me.
+  const warnings = [];
+  const [login] = await soft('last_login', [], warnings, async () => rowsOf(await db.query('SELECT last_login_at FROM account_last_login WHERE account_id = $1', [user.id])));
+  const switches = await soft('switches', Object.fromEntries(SWITCH_KEYS.map((key) => [key, false])), warnings, () => readSwitchValuesForOffice(db, dto.office_id));
   // S8-52: the extra access the Super Admin granted, so the screens open what the server will now allow. A
   // grant is tied to the requester's office; an account moved since requesting it must not see a menu item for
   // access that the downstream services will correctly refuse. Only Office Head and Office Staff can have any.
   const office = String(dto.office_id ?? '').toLowerCase();
   const extraAccess = dto.role === ROLES.OFFICE_HEAD || dto.role === ROLES.OFFICE_STAFF
-    ? (await activeGrantsFor(db, user.id)).grants
+    ? await soft('extra_access', [], warnings, async () => (await activeGrantsFor(db, user.id)).grants
       .filter((grant) => office && String(grant.office_id ?? '').toLowerCase() === office)
-      .map(({ permission_key: key, ends_on: endsOn }) => ({ permission_key: key, ends_on: endsOn }))
+      .map(({ permission_key: key, ends_on: endsOn }) => ({ permission_key: key, ends_on: endsOn })))
     : [];
   return {
     account: {
@@ -37,7 +41,20 @@ export async function getMe(db, user) {
     extra_access: extraAccess,
     sign_in: await signInMethods(db, account),
     session_policy: policyForRole(dto.role),
+    ...(warnings.length ? { warnings } : {}),
   };
+}
+
+/** Reads one optional part of /me. A rule or validation error (AppError) is kept; a storage fault falls back and is logged without any value. */
+async function soft(label, fallback, warnings, read) {
+  try {
+    return await read();
+  } catch (err) {
+    if (err instanceof AppError) throw err;
+    console.error(`[identity] /me ${label} unavailable: ${err?.code ?? err?.name ?? 'ERROR'} ${String(err?.message ?? '').slice(0, 160)}`);
+    warnings.push(label);
+    return fallback;
+  }
 }
 
 /** Called after a successful sign-in. */
