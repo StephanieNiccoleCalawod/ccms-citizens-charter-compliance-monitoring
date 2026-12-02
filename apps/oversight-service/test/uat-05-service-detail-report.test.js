@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { GET as detailRoute } from '../src/app/api/reports/service-detail/route.js';
 import { getKpis } from '../src/modules/analytics/kpi.js';
-import { buildDetailRows, buildMonthly, serviceDetailToCsv } from '../src/modules/reports/service-detail.js';
+import { buildDetailRows, buildMonthly, hoursAndMinutes, serviceDetailToCsv } from '../src/modules/reports/service-detail.js';
 import { setNamesProvider } from '../src/modules/reports/names.js';
 import { OFFICE_A, OFFICE_B, USERS, call, req, setupTestEnv, tokens } from './helpers.js';
 
@@ -24,10 +24,30 @@ describe('UAT-05 rows and months (pure)', () => {
     assert.equal(rows[3].working_minutes, null);
     assert.equal(rows[0].limit_minutes, 120);
   });
-  it('shows working days of 8 hours and Manila times', () => {
-    const [r] = buildDetailRows([raw({ elapsed_working_minutes: 720, started_at: '2026-08-03T00:30:00Z' })]);
-    assert.equal(r.working_days, 1.5);
-    assert.equal(r.started_manila, '2026-08-03 08:30');
+  it('Manila times; no fixed hours-per-day: days only for a service whose standard is in days, using its own limit', () => {
+    const [hours] = buildDetailRows([raw({ elapsed_working_minutes: 720, started_at: '2026-08-03T00:30:00Z', standard_hours: 2 })]);
+    assert.equal(hours.started_manila, '2026-08-03 08:30');
+    assert.equal(hours.working_days, null);
+    // standard 3 days, limit 1440 working minutes (480 a day): 720 minutes = 1.5 days
+    const [days] = buildDetailRows([raw({ elapsed_working_minutes: 720, variance_minutes: -720, standard_days: 3 })]);
+    assert.equal(days.limit_minutes, 1440);
+    assert.equal(days.working_days, 1.5);
+    // a different office day length gives a different answer for the same minutes (no invented conversion)
+    const [short] = buildDetailRows([raw({ elapsed_working_minutes: 720, variance_minutes: -360, standard_days: 2 })]); // limit 1080, 540 a day
+    assert.equal(short.working_days, 1.3);
+  });
+  it('hours and minutes for the monthly average', () => {
+    assert.deepEqual(hoursAndMinutes(150), { hours: 2, minutes: 30 });
+    assert.deepEqual(hoursAndMinutes(45.4), { hours: 0, minutes: 45 });
+    assert.equal(hoursAndMinutes(null), null);
+  });
+  it('months and the overall line carry hours and minutes, and days only for a day-standard service', () => {
+    const rowsH = buildDetailRows([raw({ elapsed_working_minutes: 150, standard_hours: 4 })]);
+    const h = buildMonthly(rowsH, { from: '2026-08-01', to: '2026-08-31' });
+    assert.deepEqual(h.overall.average_hours_minutes, { hours: 2, minutes: 30 });
+    assert.equal(h.overall.average_days, null);
+    const rowsD = buildDetailRows([raw({ elapsed_working_minutes: 480, variance_minutes: -480, standard_days: 2 })]);
+    assert.equal(buildMonthly(rowsD, { from: '2026-08-01', to: '2026-08-31' }).overall.average_days, 1);
   });
   it('an empty month is a line of zeros, and the monthly averages weigh up to the overall average', () => {
     const rows = buildDetailRows([
@@ -175,7 +195,9 @@ describe('UAT-05 route', () => {
     const text = bytes.toString('utf8');
     assert.match(text, /Service,Transcript of Records/);
     assert.match(text, /PUP-AUG1,2026-08-03 09:00,2026-08-10 11:00,130,/);
-    assert.match(text, /All months,3,2,1,1,113\.3/);
+    assert.match(text, /All months,3,2,1,1,113\.3,1 h 53 min,/);
+    const withStandard = await get(tokens.officeHeadA, url(range));
+    assert.deepEqual(withStandard.body.header.standard, { unit: 'hours', days: 0, hours: 2, minutes: 0 });
     const evil = serviceDetailToCsv({ header: { office_name: '=HYPERLINK("x")', service_name: '+cmd', period_label: null, from: '2026-07-01', to: '2026-07-31', generated_at: '2026-08-01T00:00:00Z', time_basis: 'x' }, transactions: [], monthly: [], overall: {} });
     assert.match(evil, /'=HYPERLINK/); assert.match(evil, /'\+cmd/);
   });

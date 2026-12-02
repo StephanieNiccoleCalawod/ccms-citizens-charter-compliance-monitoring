@@ -1,7 +1,6 @@
 import { Errors, ROLES, assertOfficeAccess, calculation, isUuid, toManilaDate, toManilaDateTime } from 'ccms-shared';
 import { resolvePeriod } from '../analytics/period.js';
 import { resolveTermQuery } from '../analytics/term-period.js';
-import { WORKING_DAY_MINUTES } from '../insights/case-flags.js';
 import { recentMonths } from '../insights/insights.js';
 import { BOM, cell, usDate } from './csv.js';
 import { loadNames } from './names.js';
@@ -30,25 +29,47 @@ export function buildDetailRows(rows) {
   return rows.map((r) => {
     const result = resultOf(r);
     const measured = r.is_compliant !== null && r.is_compliant !== undefined && Number.isFinite(r.elapsed_working_minutes);
+    const limit = measured && Number.isFinite(r.variance_minutes) ? r.elapsed_working_minutes - r.variance_minutes : null;
+    // PM Q7: days only for a service whose own standard is in days, counted with the length of that service's own limit
+    // (limit minutes / standard days). No fixed hours-per-day is assumed, because office hours differ.
+    const days = Number(r.standard_days) > 0 && limit > 0 ? oneDecimal(r.elapsed_working_minutes / (limit / Number(r.standard_days))) : null;
     return {
       tracking_no: r.tracking_no,
       started_at: new Date(r.started_at).toISOString(), started_manila: toManilaDateTime(r.started_at).slice(0, 16),
       ended_at: new Date(r.ended_at).toISOString(), ended_manila: toManilaDateTime(r.ended_at).slice(0, 16),
       working_minutes: measured ? r.elapsed_working_minutes : null,
-      working_days: measured ? oneDecimal(r.elapsed_working_minutes / WORKING_DAY_MINUTES) : null,
-      limit_minutes: measured && Number.isFinite(r.variance_minutes) ? r.elapsed_working_minutes - r.variance_minutes : null,
+      working_days: measured ? days : null,
+      limit_minutes: limit,
       result, result_label: RESULT_LABEL[result],
-      _month: toManilaDate(r.ended_at).slice(0, 7), _measured: measured,
+      _month: toManilaDate(r.ended_at).slice(0, 7), _measured: measured, _standard: standardOf(r),
     };
   });
+}
+
+/** The unit of the service's own standard, as the Charter states it: days, hours or minutes. */
+function standardOf(row) {
+  const days = Number(row.standard_days) || 0; const hours = Number(row.standard_hours) || 0; const minutes = Number(row.standard_minutes) || 0;
+  const unit = days > 0 ? 'days' : hours > 0 ? 'hours' : 'minutes';
+  return { unit, days, hours, minutes };
+}
+
+/** { hours, minutes } of a number of minutes, or null. */
+export function hoursAndMinutes(total) {
+  if (!Number.isFinite(total)) return null;
+  const whole = Math.round(total);
+  return { hours: Math.floor(whole / 60), minutes: whole % 60 };
 }
 
 const monthLabel = (key) => new Date(`${key}-01T00:00:00Z`).toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 function figuresOf(rows) {
   const times = rows.filter((r) => r._measured).map((r) => r.working_minutes);
+  const dayList = rows.filter((r) => r._measured && r.working_days !== null).map((r) => r.working_days);
+  const unit = rows.at(-1)?._standard.unit ?? null;
   return {
     transactions: rows.length, measured: times.length,
+    average_hours_minutes: hoursAndMinutes(average(times)),
+    average_days: unit === 'days' ? average(dayList) : null,
     on_time: rows.filter((r) => r.result === 'ON_TIME' || r.result === 'EARLY').length,
     early: rows.filter((r) => r.result === 'EARLY').length,
     late: rows.filter((r) => r.result === 'LATE').length,
@@ -95,7 +116,8 @@ export async function getServiceDetail(db, actor, searchParams, { authorization,
     period = { ...resolvePeriod(query, now), label };
   }
   const found = rowsOf(await db.query(
-    `SELECT tracking_no, started_at, ended_at, status, is_compliant, variance_minutes, elapsed_working_minutes
+    `SELECT tracking_no, started_at, ended_at, status, is_compliant, variance_minutes, elapsed_working_minutes,
+            standard_days, standard_hours, standard_minutes
        FROM analytics_transactions
       WHERE office_id = $1::uuid AND service_id = $2::uuid AND status = 'COMPLETED'
         AND (outcome IS NULL OR outcome IN ('GRANTED', 'DISAPPROVED'))
@@ -121,9 +143,10 @@ export async function getServiceDetail(db, actor, searchParams, { authorization,
     header: {
       office_id: officeId, office_name: officeName, service_id: serviceId, service_name: serviceName,
       period_label: period.label ?? null, from: period.from, to: period.to, generated_at: now.toISOString(),
-      time_basis: 'Working time: Manila working hours only; lunch breaks, holidays, non-working days and suspensions are not counted. One working day = 8 hours.',
+      standard: shaped.length ? { ...shaped.at(-1)._standard } : null,
+      time_basis: 'Working time: Manila working hours only; lunch breaks, holidays, non-working days and suspensions are not counted. Days, for a service whose standard is in days, are counted with the length of that service\'s own limit.',
     },
-    transactions: shaped.map(({ _month, _measured, ...row }) => row),
+    transactions: shaped.map(({ _month, _measured, _standard, ...row }) => row),
     monthly: monthly.months, overall: monthly.overall,
     calculations: {
       transactions: calculation({ ...base, shows: 'Every completed transaction of this service in the period, one row each.',
@@ -146,18 +169,19 @@ export function serviceDetailFilename(report) {
 }
 
 /** The same report as CSV (UTF-8 with a byte-order mark, dates MM/DD/YYYY): a header block, the transactions, then the months. */
+const hm = (v) => (v ? `${v.hours} h ${v.minutes} min` : '');
+
 export function serviceDetailToCsv(report) {
   const h = report.header;
   const name = (value, kind) => (value ? value : `${kind} name unavailable`);
   const lines = [
     ['Service detail report'], ['Office', name(h.office_name, 'Office')], ['Service', name(h.service_name, 'Service')],
     ['Period', h.period_label ?? ''], ['From', usDate(h.from)], ['To', usDate(h.to)], ['Date generated', usDate(toManilaDate(h.generated_at))], ['Time basis', h.time_basis], [],
-    ['Transaction number', 'Time in (Manila)', 'Time out (Manila)', 'Working minutes', 'Working days (8 hours)', 'Limit (working minutes)', 'Result'],
+    ['Transaction number', 'Time in (Manila)', 'Time out (Manila)', 'Working minutes', 'Working days (services with a standard in days)', 'Limit (working minutes)', 'Result'],
     ...report.transactions.map((t) => [t.tracking_no, t.started_manila, t.ended_manila, t.working_minutes, t.working_days, t.limit_minutes, t.result_label]),
     [],
-    ['Month', 'Transactions', 'On time (including early)', 'Early', 'Late', 'Average working minutes'],
-    ...report.monthly.map((m) => [m.label, m.transactions, m.on_time, m.early, m.late, m.average_minutes]),
-    ['All months', report.overall.transactions, report.overall.on_time, report.overall.early, report.overall.late, report.overall.average_minutes],
+    ['Month', 'Transactions', 'On time (of which early shown separately)', 'Of which finished early', 'Late', 'Average working minutes', 'Average (hours and minutes)', 'Average working days'],
+    ...[...report.monthly.map((m) => [m.label, m]), ['All months', report.overall]].map(([label, m]) => [label, m.transactions, m.on_time, m.early, m.late, m.average_minutes, hm(m.average_hours_minutes), m.average_days]),
   ];
   return BOM + lines.map((line) => line.map(cell).join(',')).join('\r\n') + '\r\n';
 }
