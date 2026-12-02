@@ -25,7 +25,10 @@ function scopeOffice(actor, query) {
   const officeId = get('office_id') || get('officeId') || officeFilter(actor);
   if (officeId && !isUuid(officeId)) throw Errors.validation('Choose a valid office.', { office_id: 'Choose a valid office.' });
   if (isOfficeBound(actor.role)) assertOfficeAccess(actor, officeId);
-  return { officeId: officeId ?? null, get };
+  // UAT-04: an optional service filter. Wrong shape is a 400; a service of another office simply has no rows in this scope.
+  const serviceId = get('service_id') || get('serviceId') || undefined;
+  if (serviceId && !isUuid(serviceId)) throw Errors.validation('Choose a valid service.', { service_id: 'Choose a valid service.' });
+  return { officeId: officeId ?? null, serviceId: serviceId ?? null, get };
 }
 
 const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -46,15 +49,16 @@ export function recentMonths(now = new Date(), count = 6) {
   return out;
 }
 
-async function loadRows(db, { officeId, from, to }) {
+async function loadRows(db, { officeId, serviceId = null, from, to }) {
   return rowsOf(await db.query(
     `SELECT ${COLUMNS} FROM analytics_transactions
       WHERE ((started_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Manila') AND started_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Manila'))
           OR (status = 'COMPLETED' AND ended_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Manila') AND ended_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Manila'))
           OR status IN ('IN_PROGRESS', 'ON_HOLD'))
         AND ($3::uuid IS NULL OR office_id = $3::uuid)
+        AND ($4::uuid IS NULL OR service_id = $4::uuid)
       ORDER BY office_id, service_id, started_at, transaction_id`,
-    [from, to, officeId],
+    [from, to, officeId, serviceId],
   ));
 }
 
@@ -64,7 +68,7 @@ async function loadRows(db, { officeId, from, to }) {
  * completed row with a recordable outcome counts by the Manila month of ended_at; an auto-closed row not marked on time counts as
  * late by the Manila month of started_at; any row started in the window puts its office on the heatmap).
  */
-async function loadTrendCounts(db, { officeId, from, to }) {
+async function loadTrendCounts(db, { officeId, serviceId = null, from, to }) {
   return rowsOf(await db.query(
     `SELECT office_id, month, sum(on_time)::int AS on_time, sum(late)::int AS late, sum(late_auto)::int AS late_auto
        FROM (
@@ -74,6 +78,7 @@ async function loadTrendCounts(db, { officeId, from, to }) {
            FROM analytics_transactions
           WHERE started_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Manila') AND started_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Manila')
             AND ($3::uuid IS NULL OR office_id = $3::uuid)
+            AND ($4::uuid IS NULL OR service_id = $4::uuid)
          UNION ALL
          SELECT office_id, to_char((ended_at AT TIME ZONE 'Asia/Manila')::date, 'YYYY-MM') AS month,
                 CASE WHEN is_compliant IS TRUE THEN 1 ELSE 0 END, CASE WHEN is_compliant IS FALSE THEN 1 ELSE 0 END, 0
@@ -81,9 +86,10 @@ async function loadTrendCounts(db, { officeId, from, to }) {
           WHERE status = 'COMPLETED' AND ended_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Manila') AND ended_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Manila')
             AND (outcome IS NULL OR outcome IN ('GRANTED', 'DISAPPROVED'))
             AND ($3::uuid IS NULL OR office_id = $3::uuid)
+            AND ($4::uuid IS NULL OR service_id = $4::uuid)
        ) events
       GROUP BY office_id, month`,
-    [from, to, officeId],
+    [from, to, officeId, serviceId],
   ));
 }
 
@@ -181,16 +187,51 @@ function canOpenInsightTransaction(actor, row) {
   return false;
 }
 
+/**
+ * UAT-04: how each service performed. The figures are the KPI module's own (groupBy service), so they equal the indicator API.
+ * Rates use the on-time-rate divisor: judged = on time + late (auto-closed not on time count as late). Early = on time with a
+ * negative variance, so early is part of on time. Fewer than MIN_CELL_COMPLETED judged requests: too_few, shown as "too few to judge".
+ */
+export function buildServicePerformance(groups, { from, to, now }) {
+  const pct = (count, judged) => (judged > 0 ? oneDecimal((count / judged) * 100) : null);
+  const services = groups.map((g) => {
+    const judged = g.results.on_time + g.results.late_total;
+    return {
+      service_id: g.service_id,
+      completed: g.outcomes.completed,
+      judged,
+      on_time: g.results.on_time, on_time_rate: g.results.on_time_rate,
+      late: g.results.late_total, late_rate: pct(g.results.late_total, judged),
+      early: g.early.count, early_rate: pct(g.early.count, judged), average_early_margin_minutes: g.early.average_margin_minutes,
+      average_minutes: g.time.average_minutes, median_minutes: g.time.median_minutes, p90_minutes: g.time.p90_minutes,
+      too_few: judged < MIN_CELL_COMPLETED,
+    };
+  }).sort((a, b) => String(a.service_id).localeCompare(String(b.service_id)));
+  const note = (shows, steps, method, count) => calculation({ shows, steps, count, method, from, to, at: now,
+    source: 'analytics_transactions', basis: 'Manila dates; completed results by end date, auto-closed by start date.',
+    parameters: { minimum_judged: MIN_CELL_COMPLETED } });
+  const notes = services.map((s) => ({
+    service_id: s.service_id,
+    late_rate: note('The percentage of judged requests of this service that finished late.',
+      ['Count on-time and late completions of this service by end date; auto-closed requests not marked on time count as late.', 'Divide late by on time plus late, multiply by 100 and round to one decimal.', `Fewer than ${MIN_CELL_COMPLETED} judged requests are shown as too few to judge.`],
+      'late / (on_time + late) * 100', s.judged),
+    early_rate: note('The percentage of judged requests of this service that finished before their limit.',
+      ['Count on-time completions with a negative variance (finished before the limit).', 'Divide by on time plus late, multiply by 100 and round to one decimal.', 'Early requests are also on time.'],
+      'early / (on_time + late) * 100', s.judged),
+  }));
+  return { services, notes };
+}
+
 export async function getInsights(db, actor, query, now = new Date()) {
-  const { officeId } = scopeOffice(actor, query);
+  const { officeId, serviceId } = scopeOffice(actor, query);
   const period = resolvePeriod(query, now);
   const prev = previousPeriod(period);
   const months = recentMonths(now, 6);
   const [rows, trendCounts] = await Promise.all([
-    loadRows(db, { officeId, from: prev.from, to: period.to }),
-    loadTrendCounts(db, { officeId, from: months[0].from, to: months.at(-1).to }),
+    loadRows(db, { officeId, serviceId, from: prev.from, to: period.to }),
+    loadTrendCounts(db, { officeId, serviceId, from: months[0].from, to: months.at(-1).to }),
   ]);
-  const opts = { officeId: officeId ?? undefined, now };
+  const opts = { officeId: officeId ?? undefined, serviceId: serviceId ?? undefined, now };
   const current = computeKpis(rows, { ...opts, from: period.from, to: period.to, groupBy: 'office' });
   const before = computeKpis(rows, { ...opts, from: prev.from, to: prev.to });
   const byService = computeKpis(rows, { ...opts, from: period.from, to: period.to, groupBy: 'service' });
@@ -209,6 +250,8 @@ export async function getInsights(db, actor, query, now = new Date()) {
     case_thresholds: { hold_working_day_minutes: WORKING_DAY_MINUTES, cancellation_min_working_days: MIN_WORKING_DAYS, iqr_factor: IQR_FACTOR },
   };
   const codeOf = new Map(rows.map((r) => [r.service_id, r.service_code]));
+  const servicePerformance = buildServicePerformance(byService.groups, { from: period.from, to: period.to, now });
+  for (const s of servicePerformance.services) s.service_code = codeOf.get(s.service_id) ?? null; // the screen shows the service name, looked up by id
   const totals = current.totals;
 
   const pulse = {
@@ -241,6 +284,7 @@ export async function getInsights(db, actor, query, now = new Date()) {
         method: 'per-cell late / completed * 100', parameters: { minimum_cell_completed: MIN_CELL_COMPLETED } }),
       monthly: monthlyCalculations,
       services: byService.groups.map((g) => ({ service_id: g.service_id, calculations: g.calculations })),
+      service_performance: servicePerformance.notes,
       offices: current.groups.map((g) => ({ office_id: g.office_id, calculations: g.calculations })),
       received_today: calculation({ shows: 'Requests received today within the loaded dashboard records.', steps: ['Use the selected office records loaded for the selected and preceding periods, plus currently open requests.', 'Count loaded requests started on today’s Manila date.'],
         count: pulse.received_today, from: today, to: today, at: now, basis: 'Manila start date within loaded dashboard records.', source: 'analytics_transactions', method: 'count', parameters: { loaded_from: prev.from, loaded_to: period.to } }),
@@ -252,7 +296,8 @@ export async function getInsights(db, actor, query, now = new Date()) {
           source: 'analytics_transactions', method: 'late / completed * 100' }) })),
       charter: rawCharter.services.map((s) => ({ office_id: s.office_id, service_id: s.service_id, ...s.calculations.charter })),
     },
-    scope: officeId ? { kind: 'office', office_id: officeId } : { kind: 'campus' },
+    scope: { ...(officeId ? { kind: 'office', office_id: officeId } : { kind: 'campus' }), ...(serviceId ? { service_id: serviceId } : {}) },
+    service_performance: servicePerformance.services, min_judged_for_service: MIN_CELL_COMPLETED,
     pulse, heatmap, compliance_heatmap, min_cell_completed: MIN_CELL_COMPLETED, sentences, max_sentences: MAX_SENTENCES, charter,
     about: {
       rows_in_store: rows.length, completed_rows: completedAll.length, late_cases: completedAll.filter((r) => r.is_compliant === false).length,
