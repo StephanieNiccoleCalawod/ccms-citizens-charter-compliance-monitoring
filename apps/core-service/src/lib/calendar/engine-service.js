@@ -8,6 +8,7 @@ import {
   createCalendar,
   describeDay,
   formatManilaIso,
+  timeToMinutes,
 } from './engine/working-time.js';
 import { loadEngineEntries } from './exceptions.js';
 import { readEffectiveSchedule } from './office-schedule.js';
@@ -88,10 +89,13 @@ export async function deadline(dataSource, body) {
   }
 }
 
-export async function isWorkingDay(dataSource, { date, officeId, includeIntervals = false }) {
+export async function isWorkingDay(dataSource, { date, officeId, includeIntervals = false, time = null }) {
   if (typeof date !== 'string' || !isValidManilaDate(date)) {
     throw Errors.validation('date must be a date (YYYY-MM-DD)', { date: 'date must be a date (YYYY-MM-DD)' });
   }
   const office = parseEngineOfficeId(officeId);
-  return describeDay(await loadCalendar(dataSource, office), date, { includeIntervals });
+  // UAT-03: `time` (HH:MM, Manila) asks for the reason that minute is or is not working time.
+  const minuteOfDay = time === null || time === undefined ? null : timeToMinutes(time);
+  if (time !== null && time !== undefined && minuteOfDay === null) throw Errors.validation('time must be a time (HH:MM)', { time: 'time must be a time (HH:MM)' });
+  return describeDay(await loadCalendar(dataSource, office), date, { includeIntervals, minuteOfDay });
 }

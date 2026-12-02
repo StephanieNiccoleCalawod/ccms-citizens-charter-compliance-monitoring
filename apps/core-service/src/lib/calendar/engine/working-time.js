@@ -125,14 +125,14 @@ export function createCalendar({ schedule, exceptions = [], officeId = null }) {
     else add(exact, entry.exception_date, entry);
   }
 
+  const entriesOf = (date) => [...(exact.get(date) ?? []), ...(recurring.get(date.slice(5)) ?? [])].filter((entry) => occursOn(entry, date));
+
   const cache = new Map();
   function compute(dayIndex) {
     const base = byWeekday[weekdayOfDayIndex(dayIndex)];
     if (!base) return [];
     const date = dateOfDayIndex(dayIndex);
-    const entries = [...(exact.get(date) ?? []), ...(recurring.get(date.slice(5)) ?? [])].filter((entry) =>
-      occursOn(entry, date),
-    );
+    const entries = entriesOf(date);
     const cuts = [];
     for (const entry of entries) {
       const from = entry.suspended_from == null || entry.suspended_from === '' ? null : timeToMinutes(entry.suspended_from);
@@ -156,14 +156,47 @@ export function createCalendar({ schedule, exceptions = [], officeId = null }) {
     return cache.get(dayIndex);
   };
 
+  /**
+   * UAT-03: why is this minute of the day working or not? One code: WORKING, NON_WORKING_DAY, HOLIDAY, SUSPENSION (whole day, or a
+   * part-day one with from and until), LUNCH_BREAK or OUTSIDE_OFFICE_HOURS. It only explains; windowOf and segmentsOf stay the rules.
+   */
+  function explainOf(dayIndex, minute) {
+    const base = byWeekday[weekdayOfDayIndex(dayIndex)];
+    if (!base) return { code: 'NON_WORKING_DAY' };
+    const entries = entriesOf(dateOfDayIndex(dayIndex));
+    const blank = (value) => value == null || value === '';
+    const whole = entries.find((entry) => blank(entry.suspended_from));
+    if (whole) {
+      return HOLIDAY_TYPES.has(whole.exception_type)
+        ? { code: 'HOLIDAY', description: whole.description ?? '' }
+        : { code: 'SUSPENSION', description: whole.description ?? '', whole_day: true };
+    }
+    if (segmentsOf(dayIndex).some((segment) => minute >= segment.open && minute < segment.close)) return { code: 'WORKING' };
+    for (const entry of entries) {
+      const from = timeToMinutes(entry.suspended_from);
+      if (from === null) continue;
+      const until = blank(entry.suspended_until) ? base.close : Math.max(timeToMinutes(entry.suspended_until) ?? base.close, from);
+      if (minute >= from && minute < until) {
+        return { code: 'SUSPENSION', description: entry.description ?? '', whole_day: false, from: minutesToTime(from), until: minutesToTime(until) };
+      }
+    }
+    if (base.lunch && minute >= base.lunch.from && minute < base.lunch.until) {
+      return { code: 'LUNCH_BREAK', from: minutesToTime(base.lunch.from), until: minutesToTime(base.lunch.until) };
+    }
+    return { code: 'OUTSIDE_OFFICE_HOURS', opening_time: minutesToTime(base.open), closing_time: minutesToTime(base.close) };
+  }
+
   return {
     segmentsOf,
+    explainOf,
     windowOf(dayIndex) {
       const segments = segmentsOf(dayIndex);
       return segments.length ? { open: segments[0].open, close: segments[segments.length - 1].close } : null;
     },
   };
 }
+
+const HOLIDAY_TYPES = new Set(['REGULAR_HOLIDAY', 'SPECIAL_NON_WORKING', 'LOCAL_HOLIDAY']);
 
 /** The working segments of a day; works with any calendar object that has windowOf. */
 function segmentsFor(calendar, dayIndex) {
@@ -245,7 +278,7 @@ export function computeDeadline(calendar, { startMs, workingDays, heldMinutes = 
 }
 
 /** { is_working_day, window: { opening_time, closing_time } | null } for a 'YYYY-MM-DD' Manila date. */
-export function describeDay(calendar, dateString, { includeIntervals = false } = {}) {
+export function describeDay(calendar, dateString, { includeIntervals = false, minuteOfDay = null } = {}) {
   const dayIndex = dayIndexOfDate(dateString);
   const window = calendar.windowOf(dayIndex);
   return {
@@ -257,5 +290,7 @@ export function describeDay(calendar, dateString, { includeIntervals = false } =
         closing_time: minutesToTime(close),
       })),
     } : {}),
+    // UAT-03: only when asked for with a time of day; the fields above never change.
+    ...(minuteOfDay !== null && typeof calendar.explainOf === 'function' ? { reason: calendar.explainOf(dayIndex, minuteOfDay) } : {}),
   };
 }

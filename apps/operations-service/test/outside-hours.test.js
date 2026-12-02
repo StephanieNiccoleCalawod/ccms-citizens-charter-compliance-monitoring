@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { createCoreClient } from '../src/modules/transaction/core-client.js';
 import { startTransaction } from '../src/modules/transaction/start.js';
-import { isWithinWorkingTime } from '../src/modules/transaction/working-time.js';
+import { isWithinWorkingTime, outsideHoursMessage } from '../src/modules/transaction/working-time.js';
 import { NOT_IN_REGISTRY, OFFICE_A, SERVICE_A, USERS, at, resetData, seedCoreServices, setupTestEnv, staff } from './helpers.js';
 
 let env;
@@ -134,5 +134,59 @@ describe('CC051 outside working hours', () => {
       startTransaction(env.ds, { core: createCoreClient(), now: () => new Date(at('2026-10-11', '10:00')) }, staff(USERS.staffB, '00000000-0000-4000-8000-000000000000'), body()),
       (e) => e.status === 403,
     );
+  });
+});
+
+describe('UAT-03 the reason in the confirmation', () => {
+  const reasonOf = (e) => e.details?.reason;
+  const withReason = (reason, over = {}) => env.core.override('GET /is-working-day', () => ({
+    status: 200,
+    body: { is_working_day: false, window: null, reason, ...over },
+  }));
+
+  it('sends the Manila time to Core', async () => {
+    await startAt(at('2026-10-06', '10:00'));
+    const [call] = env.core.callsTo('GET', '/is-working-day');
+    assert.equal(call.query.time, '10:00');
+  });
+
+  it('a part-day suspension: the 409 names the suspension, its times and carries the reason', async () => {
+    withReason({ code: 'SUSPENSION', description: 'Power outage', whole_day: false, from: '08:00', until: '20:00' });
+    await assert.rejects(startAt(at('2026-10-06', '10:30')), (e) => {
+      assert.equal(e.status, 409);
+      assert.equal(e.code, 'OUTSIDE_WORKING_TIME');
+      assert.match(e.message, /suspended from 08:00 to 20:00 \(Power outage\)/);
+      assert.equal(reasonOf(e).code, 'SUSPENSION');
+      return true;
+    });
+    assert.equal(await count(), 0);
+  });
+
+  it('every reason has its own sentence and keeps the confirmation question', () => {
+    const cases = [
+      [{ code: 'NON_WORKING_DAY' }, /not a working day/],
+      [{ code: 'HOLIDAY', description: 'Founding Day' }, /holiday \(Founding Day\)/],
+      [{ code: 'SUSPENSION', description: 'Typhoon', whole_day: true }, /suspended today \(Typhoon\)/],
+      [{ code: 'LUNCH_BREAK', from: '12:00', until: '13:00' }, /lunch break \(12:00 to 13:00\)/],
+      [{ code: 'OUTSIDE_OFFICE_HOURS', opening_time: '08:00', closing_time: '17:00' }, /open from 08:00 to 17:00/],
+    ];
+    for (const [reason, pattern] of cases) {
+      const text = outsideHoursMessage(reason);
+      assert.match(text, pattern);
+      assert.match(text, /Start anyway\?$/);
+    }
+  });
+
+  it('no reason (older Core) or an unknown one: the old sentence, and no details', async () => {
+    assert.equal(outsideHoursMessage(null), 'It is outside working hours. The time count starts at the next opening. Start anyway?');
+    assert.equal(outsideHoursMessage({ code: 'SOMETHING_NEW' }), outsideHoursMessage(null));
+    env.core.override('GET /is-working-day', () => ({ status: 200, body: { is_working_day: false, window: null } }));
+    await assert.rejects(startAt(at('2026-10-06', '10:00')), (e) => e.status === 409 && e.details == null && /outside working hours/.test(e.message));
+  });
+
+  it('a confirmed start still goes through with a reason present', async () => {
+    withReason({ code: 'HOLIDAY', description: 'Founding Day' });
+    const t = await startAt(at('2026-10-06', '10:00'), { confirmOutsideHours: true });
+    assert.equal(t.started_outside_hours, true);
   });
 });

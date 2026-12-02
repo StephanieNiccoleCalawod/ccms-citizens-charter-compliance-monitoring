@@ -102,9 +102,10 @@ export function createCoreClient({ baseUrl = coreBaseUrl(), serviceKey = process
     },
 
     /** GET /is-working-day?date=&officeId= -> { is_working_day, window: { opening_time, closing_time } | null } (CC051). */
-    async isWorkingDay(date, officeId, { includeIntervals = false } = {}) {
+    async isWorkingDay(date, officeId, { includeIntervals = false, time: atTime = null } = {}) {
       const params = new URLSearchParams({ date, officeId });
       if (includeIntervals) params.set('includeIntervals', 'true');
+      if (atTime) params.set('time', atTime); // UAT-03: Core also says why that minute is not working time
       const data = await call('GET', `/is-working-day?${params}`);
       const w = data.window;
       const time = (v) => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
