@@ -10,6 +10,8 @@ import { GET as oneRoute } from '../src/app/api/reports/[id]/route.js';
 import { POST as publishRoute } from '../src/app/api/reports/[id]/publish/route.js';
 import { POST as versionRoute } from '../src/app/api/reports/[id]/new-version/route.js';
 import { GET as csvRoute } from '../src/app/api/reports/[id]/export.csv/route.js';
+import { GET as xlsxRoute } from '../src/app/api/reports/[id]/export.xlsx/route.js';
+import { GET as docxRoute } from '../src/app/api/reports/[id]/export.docx/route.js';
 import { entities } from '../src/lib/entities/index.js';
 import { loadKpis } from '../src/modules/analytics/kpi.js';
 import { BOM, cell, reportToCsv, usDate } from '../src/modules/reports/csv.js';
@@ -272,6 +274,24 @@ describe('Reports through the routes (real database, runtime role)', () => {
     assert.equal(total[11], String(draft.figures.total.results.on_time_rate));
     const stranger = await csvRoute(req('GET', `/reports/${draft.report_id}/export.csv`, { token: tokens.officeHeadB }), { params: Promise.resolve({ id: draft.report_id }) });
     assert.equal(stranger.status, 404);
+  });
+
+  it('UAT-08: Excel and Word downloads are real files with the right type and name, for the office head; a stranger gets 404', async () => {
+    await seed();
+    const draft = (await generate(tokens.officeHeadA)).body;
+    const get = (route, ext, token) => route(req('GET', `/reports/${draft.report_id}/export.${ext}`, { token }), { params: Promise.resolve({ id: draft.report_id }) });
+    for (const [route, ext, type, part] of [[xlsxRoute, 'xlsx', 'spreadsheetml.sheet', 'xl/workbook.xml'], [docxRoute, 'docx', 'wordprocessingml.document', 'word/document.xml']]) {
+      const response = await get(route, ext, tokens.officeHeadA);
+      assert.equal(response.status, 200);
+      assert.match(response.headers.get('content-type'), new RegExp(type));
+      assert.match(response.headers.get('content-disposition'), new RegExp(`^attachment; filename="CCCMS_Report_Office_of_Student_Affairs_\\d{8}\\.${ext}"$`));
+      assert.equal(response.headers.get('cache-control'), 'no-store');
+      const bytes = Buffer.from(await response.arrayBuffer());
+      assert.equal(bytes.subarray(0, 2).toString(), 'PK');
+      assert.ok(bytes.includes(part), 'the zip holds the main part');
+      assert.equal((await get(route, ext, tokens.officeHeadB)).status, 404);
+      assert.equal((await get(route, ext, tokens.superAdmin)).status, 404, 'a draft cannot be exported by others, the same as the CSV');
+    }
   });
 
   it('Core down: nothing is saved', async () => {

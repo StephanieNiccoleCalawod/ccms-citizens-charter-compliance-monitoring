@@ -4,12 +4,13 @@ export const BOM = '﻿';
 
 import { toManilaDate } from 'ccms-shared';
 
-export function reportCsvFilename(report) {
+export function reportFilename(report, extension = 'csv') {
   const office = String(report.office_name ?? 'Office').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^A-Za-z0-9_-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 100) || 'Office';
   const [year, month, day] = toManilaDate(report.generated_at ?? new Date()).split('-');
-  return `CCCMS_Report_${office}_${month}${day}${year}.csv`;
+  return `CCCMS_Report_${office}_${month}${day}${year}.${extension}`;
 }
+export const reportCsvFilename = (report) => reportFilename(report, 'csv');
 
 export const usDate = (isoDate) => {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate ?? ''));
@@ -29,7 +30,7 @@ export function cell(value) {
 /** Keep the full Charter name verbatim; a missing name must never fall back to a code or ID. */
 const displayName = (value, kind) => typeof value === 'string' && value.trim() ? value : `${kind} name unavailable (historical record)`;
 
-const HEAD = [
+export const HEAD = [
   'Office', 'Period', 'From', 'To', 'Version', 'Status', 'Service', 'Received', 'On time', 'Late (including closed automatically)',
   'Closed automatically', '% finished on time', 'Cancelled', 'Pending now', 'Not in registry', 'Past transactions recorded', 'Started outside hours',
   'Average processing time (working minutes)', 'Typical processing time (working minutes)', 'Processing time for 90% of transactions (working minutes)',
@@ -37,7 +38,7 @@ const HEAD = [
   'Queue waits measured', 'Average queue wait (minutes)',
 ];
 
-function row(report, label, b) {
+export function row(report, label, b) {
   const r = b.results ?? {};
   return [
     displayName(report.office_name, 'Office'), PERIOD_LABEL[report.period_type] ?? 'Period not recorded', usDate(report.from), usDate(report.to), report.version,
@@ -48,9 +49,15 @@ function row(report, label, b) {
   ];
 }
 
+/** The header and one row per service plus the total row, as plain values (shared by the CSV, Excel and Word exports). */
+export function reportTable(report) {
+  const figures = report.figures ?? {};
+  return { head: HEAD, rows: [...(figures.services ?? []).map((s) => row(report, displayName(s.service_name, 'Service'), s)), row(report, 'Total (all services)', figures.total ?? {})] };
+}
+
 /** `report` is the DTO of reports.js (from/to as YYYY-MM-DD). */
 export function reportToCsv(report) {
-  const figures = report.figures ?? {};
-  const lines = [HEAD, ...(figures.services ?? []).map((s) => row(report, displayName(s.service_name, 'Service'), s)), row(report, 'Total (all services)', figures.total ?? {})];
+  const { head, rows } = reportTable(report);
+  const lines = [head, ...rows];
   return BOM + lines.map((line) => line.map(cell).join(',')).join('\r\n') + '\r\n';
 }

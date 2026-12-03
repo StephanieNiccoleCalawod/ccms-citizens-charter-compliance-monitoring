@@ -5,6 +5,8 @@ import { after, before, beforeEach, describe, it } from 'node:test';
 import { GET as listRoute, POST as generateRoute } from '../src/app/api/reports/route.js';
 import { GET as oneRoute } from '../src/app/api/reports/[id]/route.js';
 import { GET as csvRoute } from '../src/app/api/reports/[id]/export.csv/route.js';
+import { GET as xlsxRoute } from '../src/app/api/reports/[id]/export.xlsx/route.js';
+import { GET as docxRoute } from '../src/app/api/reports/[id]/export.docx/route.js';
 import { POST as publishRoute } from '../src/app/api/reports/[id]/publish/route.js';
 import { OFFICE_A, OFFICE_B, USERS, call, fakeGate, grantState, req, setupTestEnv, switchState, tokens } from './helpers.js';
 
@@ -29,6 +31,10 @@ async function insert(officeId, status, day) {
 const list = (token, q = '') => call(listRoute, req('GET', `/reports${q}`, { token }));
 const one = (token, id) => call(oneRoute, req('GET', `/reports/${id}`, { token }), { params: { id } });
 const csv = async (token, id) => (await csvRoute(req('GET', `/reports/${id}/export.csv`, { token }), { params: { id } })).status;
+// UAT-08: Excel and Word follow exactly the same access rule as the CSV.
+const xlsx = async (token, id) => (await xlsxRoute(req('GET', `/reports/${id}/export.xlsx`, { token }), { params: { id } })).status;
+const docx = async (token, id) => (await docxRoute(req('GET', `/reports/${id}/export.docx`, { token }), { params: { id } })).status;
+const downloads = async (token, id) => [await csv(token, id), await xlsx(token, id), await docx(token, id)];
 
 describe('CC056 Office Staff and reports', () => {
   it('switch off: 403 on list, detail and CSV', async () => {
@@ -36,6 +42,7 @@ describe('CC056 Office Staff and reports', () => {
     assert.equal((await list(tokens.officeStaffA)).status, 403);
     assert.equal((await one(tokens.officeStaffA, id)).status, 403);
     assert.equal(await csv(tokens.officeStaffA, id), 403);
+    assert.deepEqual(await downloads(tokens.officeStaffA, id), [403, 403, 403]);
   });
 
   it('switch on: own office, published only, no publisher name, other offices hidden', async () => {
@@ -52,6 +59,8 @@ describe('CC056 Office Staff and reports', () => {
     assert.equal((await one(tokens.officeStaffA, other)).status, 404);
     assert.equal((await list(tokens.officeStaffA, `?office_id=${OFFICE_B}`)).status, 403);
     assert.equal(await csv(tokens.officeStaffA, mine), 200);
+    assert.deepEqual(await downloads(tokens.officeStaffA, mine), [200, 200, 200]);
+    assert.deepEqual(await downloads(tokens.officeStaffA, other), [404, 404, 404], 'another office stays a 404');
   });
 
   it('switch on never lets staff generate or publish', async () => {
@@ -106,6 +115,7 @@ describe('S8-52 grant-based report access', () => {
     assert.equal((await list(tokens.officeStaffA)).status, 200);
     assert.equal((await one(tokens.officeStaffA, mine)).status, 200);
     assert.equal(await csv(tokens.officeStaffA, mine), 200);
+    assert.deepEqual(await downloads(tokens.officeStaffA, mine), [200, 200, 200], 'Excel and Word use the same grant');
   });
 
   it('C/independence: "Reports per person" alone reads reports but cannot download CSV', async () => {
@@ -113,6 +123,7 @@ describe('S8-52 grant-based report access', () => {
     grant('REPORTS_PER_PERSON');
     assert.equal((await one(tokens.officeStaffA, mine)).status, 200);
     assert.equal(await csv(tokens.officeStaffA, mine), 403, 'CSV still needs EXPORT_CSV');
+    assert.deepEqual(await downloads(tokens.officeStaffA, mine), [403, 403, 403], 'so do Excel and Word');
   });
 
   it('E/D: no active grant and switch off stays a 403 (a notification is not a grant)', async () => {
