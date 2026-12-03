@@ -67,7 +67,7 @@
   },
   "overrides": {
     "typeorm": {
-      "glob": "14.0.2"
+      "glob": "14.0.6"
     },
     "@vercel/cli-config": "0.3.8"
   },
