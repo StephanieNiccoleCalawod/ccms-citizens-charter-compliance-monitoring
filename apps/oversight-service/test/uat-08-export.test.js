@@ -43,36 +43,45 @@ test('UAT-08 filename keeps the CSV pattern with the right extension', () => {
   assert.equal(reportFilename({ office_name: 'Registrar', generated_at: '2026-11-23T16:01:00Z' }), 'CCCMS_Report_Registrar_11242026.csv');
 });
 
-test('UAT-08 Excel file is a real xlsx with the same table as the CSV, numbers as numbers and text never as a formula', async () => {
+test('UAT-08 Excel file is a real xlsx: title block like the report sheet, the same table as the CSV, numbers as numbers, text never a formula', async () => {
   const files = unzip(await reportToXlsx(REPORT));
   assert.ok(files['[Content_Types].xml'] && files['xl/workbook.xml'] && files['xl/worksheets/sheet1.xml']);
   assert.match(files['xl/workbook.xml'], /name="Report"/);
   const sheet = files['xl/worksheets/sheet1.xml'];
-  const { head, rows } = reportTable(REPORT);
-  assert.equal((sheet.match(/<row /g) ?? []).length, 1 + rows.length);
+  const { head } = reportTable(REPORT);
   assert.doesNotMatch(sheet, /<f[ >]/, 'no formula cell');
   const strings = files['xl/sharedStrings.xml'] ?? '';
   assert.ok(strings.includes('=1+1 Résumé &amp; &lt;request&gt;'), 'the text is kept as text, escaped');
-  assert.ok(strings.includes(head[0]));
+  for (const label of head) assert.ok(strings.includes(label.replaceAll('&', '&amp;')), `header: ${label}`);
+  for (const line of ['POLYTECHNIC UNIVERSITY OF THE PHILIPPINES, QUEZON CITY', 'Office Accomplishment Report', 'Monthly, 11/01/2026 – 11/30/2026', '2 (Published)', 'Total (all services)']) assert.ok(strings.includes(line), line);
   assert.match(sheet, /<v>12\.5<\/v>/);
   assert.match(sheet, /<v>80<\/v>/);
+  assert.match(files['xl/styles.xml'], /800000/, 'the PUP maroon header');
 });
 
-test('UAT-08 Word file is a real docx with the office, the period and one row per service plus the total', async () => {
+test('UAT-08 Word file is a real docx laid out like the report sheet: seal, title, facts, figures, notes and signature lines', async () => {
   const files = unzip(await reportToDocx(REPORT));
   assert.ok(files['[Content_Types].xml'] && files['word/document.xml']);
+  assert.ok(Object.keys(files).some((name) => /^word\/media\/.+\.png$/.test(name)), 'the PUP seal is inside the file');
   const xml = files['word/document.xml'];
   assert.match(xml, /w:orient="landscape"/);
-  assert.ok(xml.includes('École =HYPERLINK'));
-  assert.ok(xml.includes('Monthly, 11/01/2026 to 11/30/2026'));
-  assert.ok(xml.includes('=1+1 Résumé &amp; &lt;request&gt;'));
-  assert.ok(xml.includes('Total (all services)'));
-  assert.equal((xml.match(/<w:tr[ >]/g) ?? []).length, 3, 'header, one service, total');
+  assert.match(xml, /w:fill="800000"/, 'the PUP maroon table header');
+  for (const line of ['POLYTECHNIC UNIVERSITY OF THE PHILIPPINES, QUEZON CITY', 'Office Accomplishment Report', 'École =HYPERLINK', 'Monthly, 11/01/2026 – 11/30/2026',
+    '2 (Published)', '=1+1 Résumé &amp; &lt;request&gt;', 'Total (all services)', 'On-time rate', '80%', 'Received counts transactions by start date', 'Prepared by', 'Noted by']) {
+    assert.ok(xml.includes(line), line);
+  }
 });
 
-test('UAT-08 an empty report still gives both files (header and total row only)', async () => {
+test('UAT-08 dates and times are written as the screen writes them (Manila) and a draft says it is not official', async () => {
+  const draft = { ...REPORT, status: 'DRAFT', generated_at: '2026-11-28T17:48:00Z', published_at: '2026-11-30T12:51:00Z', published_by_name: 'Emy Monsoon' };
+  const xml = unzip(await reportToDocx(draft))['word/document.xml'];
+  assert.ok(xml.includes('11/29/2026 1:48 AM'));
+  assert.ok(xml.includes('Emy Monsoon, 11/30/2026 8:51 PM'));
+  assert.ok(xml.includes('Draft: the figures are not official until the report is published.'));
+});
+
+test('UAT-08 an empty report still gives both files (the total row only)', async () => {
   const empty = { office_name: 'Registrar', period_type: 'weekly', from: '2026-11-01', to: '2026-11-07', figures: { services: [], total: {} } };
-  const sheet = unzip(await reportToXlsx(empty))['xl/worksheets/sheet1.xml'];
-  assert.equal((sheet.match(/<row /g) ?? []).length, 2);
+  assert.ok((unzip(await reportToXlsx(empty))['xl/sharedStrings.xml'] ?? '').includes('Total (all services)'));
   assert.ok(unzip(await reportToDocx(empty))['word/document.xml'].includes('Total (all services)'));
 });

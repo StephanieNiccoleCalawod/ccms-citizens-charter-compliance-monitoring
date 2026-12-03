@@ -1,23 +1,44 @@
-// UAT-08: Excel export of a report. Same table as the CSV (one row per service plus a total row), written as a real .xlsx
-// by write-excel-file (exact version in package.json). Numbers stay numbers; text is always written as text, never as a
-// formula, so a value that starts with = + - @ cannot run in Excel.
+// UAT-08: Excel export of a report. Title block like the report sheet (university, title, office, period, version, generated,
+// published), then the same table as the CSV (one row per service plus the total row, every column), with the system's PUP
+// maroon header. Written as a real .xlsx by write-excel-file (exact version in package.json). Numbers stay numbers; text is
+// always written as text, never as a formula, so a value that starts with = + - @ cannot run in Excel.
 import writeExcelFile from 'write-excel-file/node';
 import { reportTable } from './csv.js';
+import { MAROON, MAROON_TINT, REPORT_TITLE, UNIVERSITY_LINE, formatDateTime, periodSentence, publishedSentence, versionSentence } from './report-text.js';
 
 export const XLSX_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
-const cellOf = (value) => {
-  if (value === null || value === undefined || value === '') return null;
-  if (typeof value === 'number') return Number.isFinite(value) ? { value, type: Number } : null;
-  return { value: String(value), type: String };
-};
+const HEADER_COLOR = `#${MAROON}`;
+const TINT = `#${MAROON_TINT}`;
+const THIN = { borderColor: '#D9C4C4', borderStyle: 'thin' };
+// Column widths by position in the CSV table: Office, Period, From, To, Version, Status, Service, then the figures.
+const WIDTHS = [42, 14, 12, 12, 9, 12, 50];
+const RATE_COLUMN = 11; // "% finished on time"
+const FONT = { fontFamily: 'Calibri' };
+
+function body(value, index, total) {
+  const style = { ...FONT, ...THIN, ...(total ? { fontWeight: 'bold', backgroundColor: TINT } : {}) };
+  if (value === null || value === undefined || value === '') return { value: null, type: String, ...style };
+  if (typeof value === 'number' && Number.isFinite(value)) return { value, type: Number, align: 'right', ...(index === RATE_COLUMN ? { format: '0.0"%"' } : {}), ...style };
+  return { value: String(value), type: String, ...(index >= 7 ? { align: 'right' } : {}), ...style };
+}
 
 /** @returns {Promise<Buffer>} */
 export async function reportToXlsx(report) {
   const { head, rows } = reportTable(report);
+  const note = (label, value) => [{ value: label, type: String, fontWeight: 'bold', ...FONT }, { value: String(value), type: String, ...FONT }];
   const data = [
-    head.map((label) => ({ value: label, type: String, fontWeight: 'bold', wrap: true, alignVertical: 'top' })),
-    ...rows.map((line) => line.map(cellOf)),
+    [{ value: UNIVERSITY_LINE, type: String, fontWeight: 'bold', textColor: '#4A0808', fontSize: 10, ...FONT }],
+    [{ value: REPORT_TITLE, type: String, fontWeight: 'bold', fontSize: 18, textColor: HEADER_COLOR, ...FONT }],
+    [{ value: report.office_name || 'Office name unavailable (historical record)', type: String, fontWeight: 'bold', fontSize: 12, ...FONT }],
+    note('Period', periodSentence(report)),
+    note('Version', versionSentence(report)),
+    note('Generated', formatDateTime(report.generated_at) || '-'),
+    ...(report.published_at ? [note('Published', publishedSentence(report))] : []),
+    ...(report.status === 'DRAFT' ? [[{ value: 'Draft: the figures are not official until the report is published.', type: String, fontWeight: 'bold', textColor: HEADER_COLOR, ...FONT }]] : []),
+    [],
+    head.map((label) => ({ value: label, type: String, fontWeight: 'bold', textColor: '#FFFFFF', backgroundColor: HEADER_COLOR, wrap: true, align: 'center', alignVertical: 'center', ...FONT, ...THIN })),
+    ...rows.map((line, r) => line.map((value, i) => body(value, i, r === rows.length - 1))),
   ];
-  return writeExcelFile(data, { sheet: 'Report', columns: head.map((_, i) => ({ width: i === 6 ? 40 : 16 })) }).toBuffer();
+  return writeExcelFile(data, { sheet: 'Report', orientation: 'landscape', columns: head.map((label, i) => ({ width: WIDTHS[i] ?? (label.length > 40 ? 22 : 16) })) }).toBuffer();
 }
