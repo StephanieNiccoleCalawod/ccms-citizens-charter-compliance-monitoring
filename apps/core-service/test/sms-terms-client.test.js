@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
-import { fetchSmsTerms, readSmsDate, readTermsForScreen, validateSmsCatalogue } from '../src/lib/calendar/sms-terms-client.js';
+import { fetchSmsCatalogue, fetchSmsTerms, parseSmsCatalogue, readSmsDate, readTermsForScreen, validateSmsCatalogue } from '../src/lib/calendar/sms-terms-client.js';
 
 // What the ACMS code sends: { statusCode, count, data: [term] }. Mocked answers only: no network, no database.
 const env = { SMS_URL: 'https://acms.example/some/path', SMS_SERVICE_TOKEN: 'acms-test-key', SMS_TERMS_ENABLED: 'true' };
@@ -86,7 +86,7 @@ describe('ACMS terms: refused answers', () => {
   });
 
   it('a status ACMS does not define is refused and is never read as ACTIVE', () => {
-    for (const status of ['REMOVED', 'DELETED', 'active ', '', null, undefined, 1]) {
+    for (const status of ['REMOVED', 'GONE', 'active ', '', null, undefined, 1]) {
       assert.equal(code(() => validateSmsCatalogue(envelope([term({ status })]))), status === 'active ' ? null : 'INVALID_RESPONSE', String(status));
     }
   });
@@ -154,5 +154,82 @@ describe('ACMS terms: failures are classified safely', () => {
     assert.equal(seen.url, 'https://acms.example/api/v1/terms');
     assert.deepEqual(Object.keys(seen.init.headers), ['authorization']);
     assert.equal(seen.init.headers.authorization, 'Bearer acms-test-key');
+  });
+});
+
+// The answer ACMS sent on 12/05/2026 (redacted handler output): 2026-1S ACTIVE, 2026-2S DELETED, catalogue revision and watermark.
+const acmsAnswer = () => ({
+  statusCode: 200, count: 2, total_count: 2, revision: 1796372354020, catalogue_revision: 1796372354020, watermark: '2026-12-04T08:19:14.020Z',
+  data: [
+    term({ id: '11111111-1111-4111-8111-111111111111', semester_label: 'First Semester', submission_window_start: '2026-09-01T00:00:00.000Z', submission_window_end: '2027-01-31T23:59:59.000Z', created_at: '2026-11-11T12:17:45.703Z', deleted_at: null }),
+    term({ id: '22222222-2222-4222-8222-222222222222', term_code: '2026-2S', semester_number: 2, semester_label: 'Second Semester', display_label: 'A.Y. 2026-2027 Second Semester', start_date: '2027-01-20', end_date: '2027-05-30', status: 'DELETED', deleted_at: '2026-12-04T08:19:14.020Z' }),
+  ],
+});
+
+describe('ACMS terms: soft-deleted terms and the catalogue revision', () => {
+  it('reads the real answer: 2026-1S live and unchanged, 2026-2S deleted, revision and watermark kept', async () => {
+    const result = await fetchSmsCatalogue({ env, fetchImpl: reply(acmsAnswer()) });
+    assert.deepEqual(result.terms.map((t) => [t.termCode, t.status, t.startDate, t.endDate]), [['2026-1S', 'ACTIVE', '2026-09-01', '2027-01-31']]);
+    assert.deepEqual(result.deleted.map((t) => [t.termCode, t.status, t.deletedAt]), [['2026-2S', 'DELETED', '2026-12-04T08:19:14.020Z']]);
+    assert.equal(result.revision, 1796372354020);
+    assert.equal(result.watermark, '2026-12-04T08:19:14.020Z');
+    assert.equal(result.versioned, true);
+  });
+
+  it('a DELETED term never reaches the live list, the screen or the import', async () => {
+    assert.deepEqual((await fetchSmsTerms({ env, fetchImpl: reply(acmsAnswer()) })).terms.map((t) => t.termCode), ['2026-1S']);
+    const screen = await readTermsForScreen({ env, fetchImpl: reply(acmsAnswer()) });
+    assert.equal(screen.state, 'OK');
+    assert.deepEqual(screen.items.map((t) => t.term_code), ['2026-1S']);
+  });
+
+  it('a DELETED term that overlaps an ACTIVE one is not an overlap (2026-2S starts January 20, 2026-1S ends January 31)', () => {
+    assert.equal(code(() => parseSmsCatalogue(acmsAnswer())), null);
+  });
+
+  it('a DELETED term needs a real deleted_at, and a live term must not carry one', () => {
+    const answer = acmsAnswer();
+    answer.data[1].deleted_at = null;
+    assert.equal(code(() => parseSmsCatalogue(answer)), 'INVALID_RESPONSE');
+    const other = acmsAnswer();
+    other.data[0].deleted_at = '2026-12-04T08:19:14.020Z';
+    assert.equal(code(() => parseSmsCatalogue(other)), 'INVALID_RESPONSE');
+  });
+
+  it('an answer with no revision or watermark is read, but is not a verified versioned catalogue', () => {
+    const result = parseSmsCatalogue(envelope([term()]));
+    assert.deepEqual([result.revision, result.watermark, result.versioned], [null, null, false]);
+    const revisionOnly = parseSmsCatalogue(envelope([term()], { revision: 1796372354020 }));
+    assert.equal(revisionOnly.versioned, false);
+  });
+
+  it('refuses a revision that is not a whole number, a catalogue_revision that differs from it, or a watermark that is not a timestamp', () => {
+    for (const extra of [
+      { revision: '1796372354020' }, { revision: -1 }, { revision: 1.5 },
+      { revision: 1796372354020, catalogue_revision: 1796372354021 },
+      { watermark: 'yesterday' },
+    ]) assert.equal(code(() => parseSmsCatalogue(envelope([term()], extra))), 'INVALID_RESPONSE', JSON.stringify(extra));
+  });
+
+  it('revision and watermark are two counters: they are kept as sent and never required to be equal', () => {
+    const result = parseSmsCatalogue(envelope([term()], { revision: 7, watermark: '2026-12-04T08:19:14.021Z' }));
+    assert.deepEqual([result.revision, result.watermark, result.versioned], [7, '2026-12-04T08:19:14.021Z', true]);
+    assert.equal('sequence' in result, false, 'no sequence is made up from them');
+  });
+
+  it('a total_count that is not the number of terms is an incomplete answer', () => {
+    assert.equal(code(() => parseSmsCatalogue(envelope([term()], { total_count: 3 }))), 'INCOMPLETE_RESPONSE');
+  });
+
+  it('the same term code live and DELETED is refused, since it cannot be told which one is true', () => {
+    const answer = acmsAnswer();
+    answer.data[1].term_code = '2026-1S';
+    assert.equal(code(() => parseSmsCatalogue(answer)), 'INVALID_RESPONSE');
+  });
+
+  it('a failed read still never looks like a removal: there is no deleted list on a failure', async () => {
+    const result = await fetchSmsCatalogue({ env, fetchImpl: reply(envelope([term()])) });
+    assert.deepEqual(result.deleted, [], 'a term that is only missing is not reported as deleted');
+    await assert.rejects(fetchSmsCatalogue({ env, fetchImpl: reply('', 500) }), { code: 'SERVICE_ERROR' });
   });
 });
