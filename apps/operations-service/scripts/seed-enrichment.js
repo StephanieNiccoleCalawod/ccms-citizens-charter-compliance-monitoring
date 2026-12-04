@@ -7,7 +7,7 @@ import { createCoreClient } from '../src/modules/transaction/core-client.js';
 import { datesBetween, loadAccounts, loadCalendar, loadCatalogue, verifyOperator } from '../src/modules/seed/inputs.js';
 import { storedDigest } from '../src/modules/seed/writer.js';
 import { enrichmentDigest, planNameUpdates, planRatings, removeRatingsRun, summarizeRatings, writeNameUpdates, writeRatings } from '../src/modules/seed/enrichment.js';
-import { planComplaints, removeComplaintsRun, writeComplaints } from '../../oversight-service/src/modules/complaints/seed.js';
+import { COMPLAINT_OFFICES, planComplaints, removeComplaintsRun, writeComplaints } from '../../oversight-service/src/modules/complaints/seed.js';
 
 export function parseEnrichmentArgs(argv) {
   const o = { task: null, dryRun: true, seed: 'cccms-seed-batch2-12042026' };
@@ -63,7 +63,7 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
     if (o.task === 'ratings') plan = { rows: planRatings(transactions, { seed: o.seed, now: o.at }) };
     if (o.task === 'names') plan = { rows: planNameUpdates(transactions, accounts) };
     if (o.task === 'complaints') {
-      const offices = Object.fromEntries(catalogue.offices.filter((r) => /^PUP-/.test(r.office_code)).map((r) => [r.office_code.slice(4), r.office_id]));
+      const offices = Object.fromEntries(catalogue.offices.filter((r) => r.office_code.startsWith('PUP-') && Object.hasOwn(COMPLAINT_OFFICES, r.office_code.slice(4))).map((r) => [r.office_code.slice(4), r.office_id]));
       const heads = Object.fromEntries(Object.entries(offices).map(([key, id]) => {
         // The approved roster names Alma as OSAS Head; a separate active QA head also exists today.
         const h = (accounts.get(id) ?? []).filter((a) => a.role === 'office_head' && (key !== 'OSAS' || a.name === 'Alma Fernadez'));

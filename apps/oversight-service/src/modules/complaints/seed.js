@@ -38,7 +38,9 @@ const allowed = (category, office) => category === 'ADDITIONAL_REQUIREMENTS' ? [
 export async function planComplaints({ transactions, offices, heads, calendar, core, now, batch1, batch2 }) {
   const asOf = new Date(now); const today = toManilaDate(asOf);
   const budgets = { ...COMPLAINT_OFFICES }; const months = MONTHS.map(([from, to, n]) => ({ from, to: to > today ? today : to, n }));
-  const days = (office) => [...(calendar.get(offices[office])?.keys() ?? [])].sort();
+  const days = (office) => [...(calendar.get(offices[office])?.entries() ?? [])]
+    .filter(([, windows]) => windows.some((w) => Math.max(480, w.open) < Math.min(1020, w.close)))
+    .map(([date]) => date).sort();
   const inMonth = (d, m) => d >= m.from && d <= m.to;
   const created = (office, date) => {
     const window = calendar.get(offices[office]).get(date).find((w) => Math.max(480, w.open) < Math.min(1020, w.close));

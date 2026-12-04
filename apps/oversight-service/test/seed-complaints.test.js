@@ -44,6 +44,17 @@ describe('Complaint enrichment ownership and schedule', () => {
   it('refuses contradictory complaint age/month counts instead of modifying targets', async () => {
     await assert.rejects(planComplaints({ ...input, now: '2026-12-29T04:00:00Z' }), /age\/month conflict/);
   });
+  it('skips working days whose office hours cannot accept a complaint between 08:00 and 17:00', async () => {
+    const office = input.offices.ACAD;
+    const original = plan.rows.find((r) => r.office_id === office);
+    const date = original.created_at.slice(0, 10);
+    const calendar = new Map(input.calendar);
+    calendar.set(office, new Map(input.calendar.get(office)));
+    calendar.get(office).set(date, [{ open: 1080, close: 1140 }]);
+    const adjusted = await planComplaints({ ...input, calendar });
+    assert.equal(adjusted.rows.length, 24);
+    assert.ok(adjusted.rows.every((r) => r.office_id !== office || r.created_at.slice(0, 10) !== date));
+  });
   it('writes one audit per ownership run; removes only that enrichment and keeps live complaints', async () => {
     const live = randomUUID();
     await ds.query("INSERT INTO complaints(complaint_id,reference,office_id,category,description,status) VALUES($1,'CMP-20261204-ABCDEF',$2,'OTHER','Live complaint retained for scoped rollback verification.','RECEIVED')", [live, input.offices.REG]);
