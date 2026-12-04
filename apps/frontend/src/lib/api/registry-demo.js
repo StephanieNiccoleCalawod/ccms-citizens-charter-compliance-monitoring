@@ -161,11 +161,26 @@ export function createDemoFetcher() {
     return { items };
   }
 
+  function directory(path) {
+    const params = new URL(path, 'http://demo.local').searchParams;
+    const q = (params.get('q') ?? '').toLowerCase();
+    const program = params.get('program');
+    const page = Number(params.get('page') ?? 1);
+    const pageSize = Number(params.get('page_size') ?? 50);
+    const matches = [...registry.values()].filter(r => (!program || r.program === program)
+      && (!q || r.student_number === q || r.full_name.toLowerCase().includes(q)))
+      .sort((a,b) => a.full_name.toLowerCase().localeCompare(b.full_name.toLowerCase()) || a.student_number.localeCompare(b.student_number));
+    return { total: matches.length, page, page_size: pageSize, items: matches.slice((page-1)*pageSize,page*pageSize).map(r=>({
+      student_number:r.student_number,full_name:r.full_name,program:r.program,year_level:r.year_level ? Number(r.year_level) : null,status:r.status,valid_until:r.valid_until||null,is_expired:false,
+    })) };
+  }
+
   return async function demoFetch(path, { method = 'GET', body } = {}) {
     if (method === 'POST' && path.endsWith('/registry/imports')) return post(body);
     if (path.endsWith('/registry/imports')) return { items: [...history].reverse(), total: history.length };
     if (path.endsWith('/registry/summary')) return summary();
     if (path.includes('/registry/search')) return search(path);
+    if (path.includes('/registry/people')) return directory(path);
     throw new ApiError('Not found', { status: 404 });
   };
 }

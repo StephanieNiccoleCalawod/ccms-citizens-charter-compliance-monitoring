@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import FilterBar from '../../components/forms/FilterBar.js';
 import SearchInput from '../../components/forms/SearchInput.js';
 import StatusBanner from '../../components/feedback/StatusBanner.js';
@@ -9,14 +9,14 @@ import StatusBadge from '../../components/ui/StatusBadge.js';
 import TableShell, { Table, Th } from '../../components/ui/TableShell.js';
 import TableState from '../../components/ui/TableState.js';
 import Tabs from '../../components/ui/Tabs.js';
-import { registryFetcher, searchRegistry } from '../../lib/api/registry.js';
+import { registryFetcher, listRegistryPeople } from '../../lib/api/registry.js';
+import Pager from '../../components/navigation/Pager.js';
 import { formatDate } from '../../lib/ui/date-format.js';
 import {
   aggregateProgramTotals,
   filterAndSortPrograms,
   getProgramDegreeTitle,
 } from '../../lib/ui/registry-import.js';
-import { isSearchable } from '../../lib/ui/start-transaction.js';
 import { UploadIcon } from './ImportPanel.js';
 
 const n = (value) => Number(value ?? 0).toLocaleString('en-PH');
@@ -38,23 +38,34 @@ export default function RegistryOverview({ summary, onImportClick }) {
   // Directory tab state
   const [selectedProgram, setSelectedProgram] = useState('');
   const [directoryQuery, setDirectoryQuery] = useState('');
+  const [directoryPage, setDirectoryPage] = useState(1);
+  const [directoryPageSize, setDirectoryPageSize] = useState(50);
   const [directoryState, setDirectoryState] = useState({
     status: 'idle', // 'idle' | 'loading' | 'ready' | 'failed'
     items: [],
+    total: 0,
     message: null,
   });
 
-  const latestSearchRef = useRef(0);
-  const debounceTimerRef = useRef(null);
-
+  // This overview is mounted only inside the Super Admin registry page.
+  // The dedicated endpoint independently enforces that role before any data read.
   useEffect(() => {
-    const timer = debounceTimerRef;
-    const latest = latestSearchRef;
-    return () => {
-      clearTimeout(timer.current);
-      latest.current += 1;
-    };
-  }, []);
+    if (activeTab !== 'directory') return;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setDirectoryState(prev => ({ ...prev, status: 'loading', message: null }));
+      try {
+        const res = await listRegistryPeople({ q: directoryQuery, program: selectedProgram, page: directoryPage, pageSize: directoryPageSize }, registryFetcher());
+        if (cancelled) return;
+        const lastPage = Math.max(1, Math.ceil(res.total / directoryPageSize));
+        if (directoryPage > lastPage) { setDirectoryPage(lastPage); return; }
+        setDirectoryState({ status: 'ready', items: res.items ?? [], total: res.total ?? 0, message: null });
+      } catch (err) {
+        if (!cancelled) setDirectoryState({ status: 'failed', items: [], total: 0, message: err?.message || 'The registry directory is not available right now.' });
+      }
+    }, DIRECTORY_DEBOUNCE_MS);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [activeTab, directoryQuery, selectedProgram, directoryPage, directoryPageSize, data]);
 
   const totalProgramCount = data?.programs?.length ?? 0;
 
@@ -86,40 +97,18 @@ export default function RegistryOverview({ summary, onImportClick }) {
   }, [selectedProgram, data]);
 
   function runDirectorySearch(text) {
-    clearTimeout(debounceTimerRef.current);
-    const reqId = ++latestSearchRef.current;
-    if (!isSearchable(text)) {
-      setDirectoryState({ status: 'idle', items: [], message: null });
-      return;
-    }
-    setDirectoryState((prev) => ({ ...prev, status: 'loading', message: null }));
-    debounceTimerRef.current = setTimeout(async () => {
-      try {
-        const fetcher = registryFetcher();
-        const res = await searchRegistry(text.trim(), undefined, fetcher);
-        if (reqId === latestSearchRef.current) {
-          setDirectoryState({ status: 'ready', items: res?.items ?? [], message: null });
-        }
-      } catch (err) {
-        if (reqId !== latestSearchRef.current) return;
-        const message = err?.status === 429
-          ? 'Too many searches in a minute. Please wait a moment and try again.'
-          : err?.message || 'The registry directory search is not available right now.';
-        setDirectoryState({ status: 'failed', items: [], message });
-      }
-    }, DIRECTORY_DEBOUNCE_MS);
+    setDirectoryQuery(text);
+    setDirectoryPage(1);
   }
 
   function inspectProgram(programCode) {
     setSelectedProgram(programCode);
+    setDirectoryPage(1);
     setActiveTab('directory');
   }
 
-  const directoryItems = useMemo(() => {
-    const raw = directoryState.items ?? [];
-    if (!selectedProgram) return raw;
-    return raw.filter((item) => String(item.program ?? '').toUpperCase() === selectedProgram.toUpperCase());
-  }, [directoryState.items, selectedProgram]);
+  const directoryItems = directoryState.items;
+  function clearProgram() { setSelectedProgram(''); setDirectoryPage(1); }
 
   const registryTabs = [
     {
@@ -175,10 +164,9 @@ export default function RegistryOverview({ summary, onImportClick }) {
               id="registry-directory-search"
               data-testid="registry-directory-search"
               maxLength={100}
-              customPlaceholder="Student number or name (3+ letters)..."
+              customPlaceholder="Filter by student number or name..."
               value={directoryQuery}
               onChange={(e) => {
-                setDirectoryQuery(e.target.value);
                 runDirectorySearch(e.target.value);
               }}
             />
@@ -197,7 +185,7 @@ export default function RegistryOverview({ summary, onImportClick }) {
       />
 
       {/* 3. Registry Table Card */}
-      <TableShell>
+      <TableShell footer={activeTab === 'directory' ? <Pager page={directoryPage} pageSize={directoryPageSize} total={directoryState.total} loading={directoryState.status === 'loading'} onPage={setDirectoryPage} onPageSizeChange={size => { setDirectoryPageSize(size); setDirectoryPage(1); }} /> : null}>
         {/* Tab 1: Program Summary Table (4 Columns: Program & Degree Title [left], Enrolled [center], Alumni [center], Total [center]) */}
         {activeTab === 'programs' ? (
           <div
@@ -335,7 +323,7 @@ export default function RegistryOverview({ summary, onImportClick }) {
                 <button
                   type="button"
                   data-testid="registry-clear-program-filter"
-                  onClick={() => setSelectedProgram('')}
+                  onClick={clearProgram}
                   className="cursor-pointer font-sans text-xs font-semibold text-pup-maroon hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon"
                 >
                   Show all programs
@@ -378,39 +366,24 @@ export default function RegistryOverview({ summary, onImportClick }) {
                 <TableState
                   colSpan={6}
                   icon="search"
-                  title={selectedProgram ? `Inspecting ${selectedProgram}` : 'Search Student & Alumni Directory'}
+                  title="Loading Student & Alumni Directory"
                   actionLabel={selectedProgram ? 'Show All Programs' : null}
-                  onAction={selectedProgram ? () => setSelectedProgram('') : null}
+                  onAction={selectedProgram ? clearProgram : null}
                 >
                   {selectedProgram
-                    ? `Inspecting ${selectedProgram} (${getProgramDegreeTitle(selectedProgram)}). Enter a student number or at least 3 letters of a name above to look up records.`
-                    : 'Enter a complete student number or at least 3 letters of a student or alumni name above to search the directory.'}
+                    ? `Loading the ${selectedProgram} roster.`
+                    : 'Loading all student and alumni records.'}
                 </TableState>
               ) : directoryItems.length === 0 ? (
                 <TableState
                   colSpan={6}
                   variant="search"
-                  title={
-                    selectedProgram && directoryState.items.length > 0
-                      ? `No Matching Records in ${selectedProgram}`
-                      : 'No Matching Directory Records'
-                  }
-                  actionLabel={
-                    selectedProgram && directoryState.items.length > 0
-                      ? 'Show All Programs'
-                      : 'Clear Search'
-                  }
-                  onAction={
-                    selectedProgram && directoryState.items.length > 0
-                      ? () => setSelectedProgram('')
-                      : () => {
-                          setDirectoryQuery('');
-                          runDirectorySearch('');
-                        }
-                  }
+                  title={selectedProgram ? `No Matching Records in ${selectedProgram}` : 'No Matching Directory Records'}
+                  actionLabel={selectedProgram ? 'Show All Programs' : directoryQuery ? 'Clear Search' : null}
+                  onAction={selectedProgram ? clearProgram : () => runDirectorySearch('')}
                 >
-                  {selectedProgram && directoryState.items.length > 0
-                    ? `No matching records in ${selectedProgram}. Select "Show all programs" to view ${n(directoryState.items.length)} match(es) from other programs.`
+                  {selectedProgram
+                    ? `No matching records in ${selectedProgram}. Select "Show all programs" to browse other programs.`
                     : 'No matching student or alumni records found in the directory.'}
                 </TableState>
               ) : (

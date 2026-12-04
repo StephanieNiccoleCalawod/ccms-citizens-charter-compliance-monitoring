@@ -41,6 +41,15 @@ export const checkRegistryFile = (file, fetcher = apiFetch) => importRegistry(fi
 export const listRegistryImports = (fetcher = apiFetch) => fetcher(REGISTRY_IMPORTS_API);
 export const getRegistrySummary = (fetcher = apiFetch) => fetcher(REGISTRY_SUMMARY_API);
 
+export const REGISTRY_DIRECTORY_API = `${REGISTRY_API}/people`;
+export function listRegistryPeople({ q = '', program = '', status = '', page = 1, pageSize = 50 } = {}, fetcher = apiFetch) {
+  const params = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
+  if (q.trim()) params.set('q', q.trim());
+  if (program) params.set('program', program);
+  if (status) params.set('status', status);
+  return fetcher(`${REGISTRY_DIRECTORY_API}?${params}`);
+}
+
 // CC044: GET /api/operations/registry/search?q=&status= (Office Staff, Office Head, Super Admin; 30 per minute per user).
 // status: STUDENT (enrolled) or ALUMNI. Results never include the registry email. Never cached.
 export const REGISTRY_SEARCH_API = `${REGISTRY_API}/search`;
