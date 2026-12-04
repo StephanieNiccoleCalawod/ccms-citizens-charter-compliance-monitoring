@@ -153,7 +153,8 @@ export async function readPeopleReport(db, user, params, { now = new Date(), ros
   const names = new Map(people.map((p) => [lower(p.account_id), p.full_name]));
   if (user.role === ROLES.OFFICE_HEAD && q.scope === 'person' && q.personId !== lower(user.id) && !names.has(q.personId)) throw Errors.forbidden();
   if (user.role === ROLES.OFFICE_HEAD && !names.has(lower(user.id))) names.set(lower(user.id), user.fullName ?? null);
-  const allowed = user.role === ROLES.OFFICE_HEAD ? [...names.keys()] : null;
+  // Multi-person totals retain historical work in an anonymous bucket, including for Super Admin.
+  const allowed = user.role === ROLES.OFFICE_HEAD || q.scope !== 'person' ? [...names.keys()] : null;
   const end = new Date(`${q.to}T00:00:00+08:00`); end.setUTCDate(end.getUTCDate() + 1);
   const rows = await db.query(PEOPLE_REPORT_SQL, [q.officeId, `${q.from}T00:00:00+08:00`, end.toISOString(), q.personId, allowed]);
   const total = rows.find((r) => r.is_total) ?? {};
@@ -173,7 +174,9 @@ export async function readPeopleReport(db, user, params, { now = new Date(), ros
     }
   }
   const complaintsOf = (id) => (byPerson ? byPerson.get(id ?? null) ?? 0 : null);
-  const items = rows.filter((r) => !r.is_total && r.person_id && (q.scope === 'person' ? lower(r.person_id) === q.personId : names.has(lower(r.person_id)))).map((r) => ({ person_id: r.person_id,
+  const items = rows.filter((r) => !r.is_total && (q.scope === 'person'
+    ? lower(r.person_id) === q.personId
+    : r.person_id === null || names.has(lower(r.person_id)))).map((r) => ({ person_id: r.person_id,
     person_name: r.person_id ? names.get(lower(r.person_id)) ?? null : 'Other or former handlers', ...metrics(r, complaintsOf(r.person_id ? lower(r.person_id) : null)) }));
   if (q.scope !== 'person') for (const [id, name] of names) {
     if (!items.some((p) => lower(p.person_id) === id)) items.push({ person_id: id, person_name: name, ...metrics({}, complaintsOf(id)) });

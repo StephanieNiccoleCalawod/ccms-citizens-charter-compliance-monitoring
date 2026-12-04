@@ -62,17 +62,26 @@ test('S8-54 SQL excludes reserved/provenance seeds, reconciles totals and hides 
     assert.equal((await env.ds.query('SELECT count(*)::int AS n FROM transactions'))[0].n, 7);
     // Super Admin (no assigned office): explicit Whole office aggregates all offices in the date range, while named office / person stay strictly scoped.
     const superAdmin = { id: USERS.adminId, officeId: null, role: ROLES.SUPER_ADMIN };
+    const adminRoster = async (id) => [USERS.headA, USERS.staffA, USERS.staffA2, USERS.staffB]
+      .filter((accountId) => !id || (id === OFFICE_B ? accountId === USERS.staffB : accountId !== USERS.staffB))
+      .map((account_id) => ({ account_id, full_name: `Current ${account_id}` }));
     const whole = await readPeopleReport(db, superAdmin,
-      new URLSearchParams({ scope: 'office', whole_office: 'true', from: '2026-10-01', to: '2026-10-31' }));
+      new URLSearchParams({ scope: 'office', whole_office: 'true', from: '2026-10-01', to: '2026-10-31' }), { roster: adminRoster });
     assert.equal(whole.office_id, null);
     assert.equal(whole.totals.handled, 4);
     assert.equal(whole.excluded_seed_count, 2);
-    assert.deepEqual(whole.items, []);
+    assert.equal(whole.items.reduce((sum, p) => sum + p.handled, 0), whole.totals.handled);
+    assert.equal(whole.items.reduce((sum, p) => sum + p.paused_minutes, 0), whole.totals.paused_minutes);
+    assert.equal(whole.items.filter((p) => p.person_id === null).length, 1);
+    assert.equal(whole.items.find((p) => p.person_id === null).handled, 1);
+    assert.equal(JSON.stringify(whole).includes(former), false);
 
     const adminOfficeB = await readPeopleReport(db, superAdmin,
-      new URLSearchParams({ scope: 'office', office_id: OFFICE_B, from: '2026-10-01', to: '2026-10-31' }));
+      new URLSearchParams({ scope: 'office', office_id: OFFICE_B, from: '2026-10-01', to: '2026-10-31' }), { roster: adminRoster });
     assert.equal(adminOfficeB.office_id, OFFICE_B);
     assert.equal(adminOfficeB.totals.handled, 1);
+    assert.equal(adminOfficeB.items.reduce((sum, p) => sum + p.handled, 0), 1);
+    assert.ok(!adminOfficeB.items.some((p) => p.person_id === null));
 
     const adminPersonA = await readPeopleReport(db, superAdmin,
       new URLSearchParams({ scope: 'person', office_id: OFFICE_A, person_id: USERS.staffA, from: '2026-10-01', to: '2026-10-31' }), { roster });
@@ -115,7 +124,9 @@ test('Super Admin can generate Whole office and One person over HTTP; Executive 
     const u = new URL(request.url, 'http://127.0.0.1');
     response.setHeader('content-type', 'application/json');
     if (u.pathname === '/api/internal/office-accounts') {
-      response.end(JSON.stringify({ items: rosters.get(u.searchParams.get('office_id')) ?? [] }));
+      const items = u.searchParams.get('all_offices') === 'true'
+        ? [...rosters.values()].flat() : rosters.get(u.searchParams.get('office_id')) ?? [];
+      response.end(JSON.stringify({ items }));
       return;
     }
     const id = u.pathname.split('/').pop();
@@ -131,7 +142,13 @@ test('Super Admin can generate Whole office and One person over HTTP; Executive 
     assert.equal(whole.status, 200);
     assert.equal(whole.body.office_id, null);
     assert.equal(whole.body.totals.handled, 5);
-    assert.deepEqual(whole.body.items, []);
+    assert.equal(whole.body.items.reduce((sum, p) => sum + p.handled, 0), whole.body.totals.handled);
+    assert.equal(whole.body.items.reduce((sum, p) => sum + p.paused_minutes, 0), whole.body.totals.paused_minutes);
+    const anonymous = whole.body.items.filter((p) => p.person_id === null);
+    assert.equal(anonymous.length, 1);
+    assert.equal(anonymous[0].handled, 1);
+    assert.equal(anonymous[0].person_name, 'Other or former handlers');
+    assert.ok(whole.body.items.some((p) => p.person_id === USERS.staffA && p.person_name === 'Staff A'));
 
     const staffList = await call(GET, req('GET', `/reports/people?${query('all_staff')}`, { token: tokens.superAdmin }));
     assert.equal(staffList.status, 200);

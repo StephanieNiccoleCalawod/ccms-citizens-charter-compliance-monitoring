@@ -132,3 +132,63 @@ test('S8-54 the complaint count call is not made without OVERSIGHT_SERVICE_URL a
   const ok = await fetchComplaintCounts(office, { env, fetcher: async (url, init) => { assert.match(url, /\/internal\/complaint-links\?office_id=/); assert.equal(init.headers['x-service-key'], 'k'); return new Response('{"items":[{"tracking_no":"t-1","count":2}]}'); } });
   assert.equal(ok.get('T-1'), 2);
 });
+
+for (const role of [ROLES.OFFICE_HEAD, ROLES.SUPER_ADMIN]) for (const scope of ['office', 'all_staff']) {
+  test(`${role} ${scope}: anonymous history reconciles counts, pauses and complaints without identity lookups`, async () => {
+    const former = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+    const lookedUp = [];
+    const db = { query: async (sql, args) => {
+      if (/upper\(t\.tracking_no\)=ANY/.test(sql)) return [
+        { started_by: person, tracking_no: 'CURRENT' }, { started_by: former, tracking_no: 'FORMER' },
+      ];
+      assert.deepEqual([...args[4]].sort(), [person, other].sort());
+      return [
+        { is_total: true, handled: 3, on_time: 2, paused_minutes: 7, rating_count: 1, rating_sum: 4 },
+        { is_total: false, person_id: person, handled: 2, on_time: 1, paused_minutes: 3, rating_count: 1, rating_sum: 4 },
+        { is_total: false, person_id: null, handled: 1, on_time: 1, paused_minutes: 4 },
+      ];
+    } };
+    const actor = role === ROLES.SUPER_ADMIN ? adminUser : { ...user, role };
+    const report = await readPeopleReport(db, actor, query({ scope }), {
+      roster: async () => [{ account_id: person, full_name: 'Current staff' }, { account_id: other, full_name: 'No activity' }],
+      complaintCounts: async () => new Map([['CURRENT', 1], ['FORMER', 2]]),
+      identity: { starterOf: async (id) => { lookedUp.push(id); return { name: id === former ? 'PRIVATE FORMER NAME' : 'Current staff' }; } },
+    });
+    for (const key of ['handled', 'on_time', 'paused_minutes', 'rating_count', 'linked_complaints']) {
+      assert.equal(report.items.reduce((n, item) => n + item[key], 0), report.totals[key], key);
+    }
+    const anonymous = report.items.filter((row) => row.person_id === null);
+    assert.equal(anonymous.length, 1);
+    assert.equal(anonymous[0].person_name, 'Other or former handlers');
+    assert.equal(anonymous[0].linked_complaints, 2);
+    assert.equal(report.items.find((row) => row.person_id === other).handled, 0);
+    assert.ok(!lookedUp.includes(former));
+    assert.ok(!JSON.stringify(report).includes(former));
+    assert.ok(!JSON.stringify(report).includes('PRIVATE FORMER NAME'));
+  });
+}
+
+test('an empty current roster retains historical work in a single anonymous row', async () => {
+  const report = await readPeopleReport({ query: async (_sql, args) => {
+    assert.deepEqual(args[4], []);
+    return [{ is_total: true, handled: 2 }, { is_total: false, person_id: null, handled: 2 }];
+  } }, adminUser, query({ scope: 'all_staff' }), {
+    roster: async () => [], complaintCounts: async () => null,
+    identity: { starterOf: () => assert.fail('Anonymous history must not request an identity') },
+  });
+  assert.equal(report.items.length, 1);
+  assert.equal(report.items[0].person_id, null);
+  assert.equal(report.items[0].handled, report.totals.handled);
+});
+
+test('an individual report never includes the anonymous bucket or another person', async () => {
+  const report = await readPeopleReport({ query: async (_sql, args) => {
+    assert.equal(args[3], person);
+    assert.equal(args[4], null);
+    return [{ is_total: true, handled: 2 }, { is_total: false, person_id: person, handled: 2 },
+      { is_total: false, person_id: null, handled: 1 }, { is_total: false, person_id: other, handled: 1 }];
+  } }, user, query(), { complaintCounts: async () => null });
+  assert.equal(report.items.length, 1);
+  assert.equal(report.items[0].person_id, person);
+  assert.equal(report.items[0].handled, 2);
+});
