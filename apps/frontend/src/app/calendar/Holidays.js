@@ -345,7 +345,7 @@ export default function Holidays({ canWrite = false, onChanged }) {
         onClear={() => setFilters({ search: '', type: '', applies_to: '' })}
         actions={canWrite ? (
           <Button className="w-full sm:w-auto" onClick={() => openForm(null)}>
-            + Add Holiday
+            + Add holiday/suspension
           </Button>
         ) : null}
       >
