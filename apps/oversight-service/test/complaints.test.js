@@ -18,7 +18,8 @@ const active = async () => true;
 
 describe('validation and references', () => {
   it('reports every bad field together', () => {
-    assert.throws(() => validateComplaint({}), (e) => e.status === 400 && 'office_id' in e.details && 'category' in e.details && 'description' in e.details);
+    assert.throws(() => validateComplaint({}), (e) => e.status === 400 && 'office_id' in e.details && 'category' in e.details && !('description' in e.details));
+    assert.throws(() => validateComplaint({ category: 'OTHER' }), (e) => e.status === 400 && 'description' in e.details);
     assert.throws(() => validateComplaint(good({ description: 'x'.repeat(2001) })), (e) => /2000/.test(e.details.description));
     assert.throws(() => validateComplaint(good({ email: 'not-an-email' })), (e) => 'email' in e.details);
     assert.throws(() => validateComplaint(good({ name: 'n'.repeat(201) })), (e) => 'name' in e.details);
@@ -92,11 +93,20 @@ describe('Complaints through the routes (real database, runtime role)', () => {
     assert.equal(row.status, 'RECEIVED');
   });
 
-  it('AC1: office, category and description are required (400, nothing stored)', async () => {
-    for (const bad of [good({ office_id: undefined }), good({ category: undefined }), good({ description: '' })]) {
+  it('AC1: office and category are required; the description only for the category Other (400, nothing stored)', async () => {
+    for (const bad of [good({ office_id: undefined }), good({ category: undefined }), good({ category: 'OTHER', description: '' }), good({ category: 'OTHER', description: undefined })]) {
       assert.equal((await file(bad)).status, 400);
     }
     assert.equal((await env.ds.query('SELECT count(*)::int AS n FROM complaints'))[0].n, 0);
+  });
+
+  it('a complaint with a category other than Other may leave the description empty; it is stored as an empty text', async () => {
+    for (const description of ['', undefined, '   ']) {
+      const r = await file(good({ description }));
+      assert.equal(r.status, 201);
+    }
+    const rows = await env.ds.query('SELECT description FROM complaints');
+    assert.ok(rows.length >= 1 && rows.every((row) => row.description === ''));
   });
 
   it('AC2: an inactive office is refused', async () => {

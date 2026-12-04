@@ -98,8 +98,11 @@ export function validateComplaint(body) {
   if (!isUuid(officeId)) d.office_id = 'Choose the office.';
   const category = clean(body?.category);
   if (!CATEGORY_VALUES.includes(category)) d.category = 'Choose a category.';
-  const description = clean(body?.description);
-  if (typeof description !== 'string' || !description) d.description = 'Describe what happened.';
+  // "Please specify" is optional, except for the category Other, where it is the only thing that says what the complaint is about.
+  // The column is NOT NULL, so a blank one is stored as an empty text (no migration).
+  const rawDescription = clean(body?.description);
+  const description = typeof rawDescription === 'string' ? rawDescription : '';
+  if (!description && category === 'OTHER') d.description = 'Please specify what happened.';
   else if (description.length > LIMITS.description) d.description = `The description must be ${LIMITS.description} characters or fewer.`;
   else if (CONTROL.test(description)) d.description = 'The description contains characters that cannot be used.';
   const optional = (field, max, label, test) => {

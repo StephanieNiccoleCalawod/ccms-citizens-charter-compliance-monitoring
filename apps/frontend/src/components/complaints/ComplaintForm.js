@@ -125,7 +125,7 @@ export default function ComplaintForm({ initialTracking = '' }) {
                   {error('category')}
                 </div>
                 <div>
-                  <label htmlFor="c-description" className="label">What happened? *</label>
+                  <label htmlFor="c-description" className="label">{form.category === 'OTHER' ? 'Please specify *' : 'Please specify (optional)'}</label>
                   <textarea id="c-description" className="input" rows={6} maxLength={LIMITS.description} value={form.description} onChange={set('description')} {...aria('description')} />
                   <p className="mt-1 text-xs text-slate-500">{remaining(form)} characters left</p>
                   {error('description')}

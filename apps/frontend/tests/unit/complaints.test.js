@@ -9,8 +9,10 @@ const okForm = { ...EMPTY_FORM, office_id: 'o1', category: 'OTHER', description:
 const reply = (status, body, headers = {}) => ({ ok: status < 400, status, headers: { get: (k) => headers[k.toLowerCase()] ?? null }, json: async () => body });
 
 describe('complaint form rules', () => {
-  it('needs office, category and description (AC1)', () => {
-    assert.deepEqual(Object.keys(formErrors(EMPTY_FORM)).sort(), ['category', 'description', 'office_id']);
+  it('needs office and category; the description only for the category Other (AC1)', () => {
+    assert.deepEqual(Object.keys(formErrors(EMPTY_FORM)).sort(), ['category', 'office_id']);
+    assert.deepEqual(Object.keys(formErrors({ ...okForm, description: '' })), ['description']);
+    assert.deepEqual(formErrors({ ...okForm, category: 'DELAYED_SERVICE', description: '' }), {});
     assert.deepEqual(formErrors(okForm), {});
   });
   it('limits the description to 2000, and checks an optional email only when given', () => {

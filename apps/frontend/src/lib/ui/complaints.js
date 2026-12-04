@@ -25,7 +25,8 @@ export function formErrors(form) {
   if (!form.office_id) e.office_id = 'Choose the office.';
   if (!form.category) e.category = 'Choose a category.';
   const description = String(form.description ?? '').trim();
-  if (!description) e.description = 'Describe what happened.';
+  // "Please specify" is optional, except for the category Other, where it is the only thing that says what the complaint is about.
+  if (!description && form.category === 'OTHER') e.description = 'Please specify what happened.';
   else if (description.length > LIMITS.description) e.description = `The description must be ${LIMITS.description} characters or fewer.`;
   if (String(form.tracking_no ?? '').trim().length > LIMITS.tracking) e.tracking_no = `The tracking number must be ${LIMITS.tracking} characters or fewer.`;
   if (String(form.name ?? '').trim().length > LIMITS.name) e.name = `The name must be ${LIMITS.name} characters or fewer.`;
