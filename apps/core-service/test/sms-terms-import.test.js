@@ -139,10 +139,25 @@ describe('import of the terms SMS owns', () => {
     assert.equal((await stored()).some((t) => t.term_name === '2025-2S'), true);
   });
 
-  it('a term code that is not an SMS term code or has bad dates is reported, and the rest still imports', async () => {
-    const result = await run([smsTerm('First Semester', '2026-08-17', '2026-12-12'), smsTerm('2026-1S', '2026-12-12', '2026-08-17'), SMS[1]]);
+  it('a term code that is not an SMS term code is reported, and the rest still imports', async () => {
+    const result = await run([smsTerm('First Semester', '2026-08-17', '2026-12-12'), SMS[1]]);
     assert.deepEqual(result.added, ['2026-2S']);
-    assert.deepEqual(result.invalid.sort(), ['2026-1S', 'First Semester']);
+    assert.deepEqual(result.invalid, ['First Semester']);
+  });
+
+  it('an answer ACMS cannot be trusted on (a term that starts after it ends) imports nothing at all', async () => {
+    const result = await run([smsTerm('2026-1S', '2026-12-12', '2026-08-17'), SMS[1]]);
+    assert.equal(result.state, 'UNAVAILABLE');
+    assert.equal(result.reason, 'INVALID_RESPONSE');
+    assert.equal((await stored()).length, 0);
+  });
+
+  it('an answer that is cut short (count is not the number of terms) imports nothing and never removes a stored term', async () => {
+    await createTerm(env.ds, SYSTEM_ACTOR, { term_name: '2025-2S', start_date: '2026-01-05', end_date: '2026-05-29' }, { env: {} });
+    const cut = async () => new Response(JSON.stringify({ statusCode: 200, count: 3, data: [SMS[0]] }));
+    const result = await importSmsTerms(env.ds, { env: on, fetchImpl: cut });
+    assert.equal(result.reason, 'INCOMPLETE_RESPONSE');
+    assert.deepEqual((await stored()).map((t) => t.term_name), ['2025-2S']);
   });
 
   it('a refused key or an unreachable SMS is reported with a fixed state and never throws', async () => {

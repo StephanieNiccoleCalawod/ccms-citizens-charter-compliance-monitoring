@@ -1,6 +1,6 @@
 import { SYSTEM_ACTOR } from './holiday-import.js';
 import { buildTermSnapshot, enqueueTermSnapshot, smsTermCode } from './sms-snapshot.js';
-import { fetchSmsTerms, termsEnabled } from './sms-terms-client.js';
+import { fetchSmsTerms, stateForError, termsEnabled } from './sms-terms-client.js';
 import { createTerm, listTerms, updateTerm } from './terms.js';
 
 // SMS owns the academic terms. CCMS keeps a copy of them in its own term list (term_dates) because the snapshot sent to SMS and
@@ -22,7 +22,8 @@ export async function importSmsTerms(dataSource, { env = process.env, fetchImpl 
   try {
     fetched = await fetchSmsTerms({ env, fetchImpl });
   } catch (error) {
-    return { skipped: false, state: error?.code === 'KEY_REJECTED' ? 'KEY_REJECTED' : 'UNAVAILABLE' };
+    // reason is only a fixed code (INVALID_RESPONSE, TIMEOUT, ...), never text from the service.
+    return { skipped: false, state: stateForError(error), reason: typeof error?.code === 'string' ? error.code : 'ERROR' };
   }
   if (fetched.skipped) return { skipped: false, state: 'NOT_CONFIGURED' };
 

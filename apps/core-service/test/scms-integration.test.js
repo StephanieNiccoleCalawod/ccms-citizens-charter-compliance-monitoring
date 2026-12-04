@@ -254,7 +254,7 @@ describe('sync status for the Calendar page (SMS)', () => {
 describe('Academic terms tab: SMS owns the terms (SMS_TERMS_ENABLED)', () => {
   const on = { SMS_TERMS_ENABLED: 'true', SMS_URL: 'https://sms.example/api/v1/calendar/sync', SMS_SERVICE_TOKEN: 'scms-test-key' };
   const reply = (body, status = 200) => async () => new Response(JSON.stringify(body), { status });
-  const term = (code, start) => ({ term_code: code, academic_year: '2026-2027', semester_number: 1, semester_label: '1st Semester', display_label: `AY ${code}`, start_date: start, end_date: '2026-12-12', status: 'ACTIVE' });
+  const term = (code, start, end = '2026-12-12') => ({ term_code: code, academic_year: '2026-2027', semester_number: 1, semester_label: '1st Semester', display_label: `AY ${code}`, start_date: start, end_date: end, status: 'ACTIVE' });
 
   it('off: the tab keeps its own list and Core still adds terms', async () => {
     assert.deepEqual(await readTermsForScreen({ env: {} }), { enabled: false, state: 'OFF', items: [] });
@@ -262,7 +262,7 @@ describe('Academic terms tab: SMS owns the terms (SMS_TERMS_ENABLED)', () => {
   });
 
   it('on: shows the terms from SMS, sorted by start date, with the display label as the name', async () => {
-    const result = await readTermsForScreen({ env: on, fetchImpl: reply({ data: [term('2026-2S', '2027-01-05'), term('2026-1S', '2026-08-17')] }) });
+    const result = await readTermsForScreen({ env: on, fetchImpl: reply({ data: [term('2026-2S', '2027-01-05', '2027-05-28'), term('2026-1S', '2026-08-17')] }) });
     assert.equal(result.enabled, true);
     assert.equal(result.state, 'OK');
     assert.deepEqual(result.items.map((t) => [t.term_code, t.term_name, t.start_date]), [['2026-1S', 'AY 2026-1S', '2026-08-17'], ['2026-2S', 'AY 2026-2S', '2027-01-05']]);
