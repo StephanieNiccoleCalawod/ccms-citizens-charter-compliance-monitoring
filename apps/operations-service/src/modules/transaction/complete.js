@@ -1,4 +1,5 @@
-import { Errors, recordAudit, ROLES, hasGrant } from 'ccms-shared';
+import { Errors, recordAudit, ROLES, hasGrant, toManilaDate } from 'ccms-shared';
+import { assertCompletionReceipt, serviceHasFee } from '../receipts/fee-check.js';
 import { kickAnalytics, kickOutbox, kickReceipts } from '../../lib/outbox.js';
 import { recordAnalytics } from '../analytics/producer.js';
 import { DISAPPROVAL_REASON_MAX, MSG, OUTCOMES, STATUS, SYSTEM_ACTOR } from './constants.js';
@@ -91,7 +92,8 @@ export async function computeAndStoreResult(dataSource, core, row, { actor, syst
  * CC023 Complete a transaction.
  *   Step 1 (database transaction 1): IN_PROGRESS -> COMPLETED with ended_at = the click (server time), guarded by the status,
  *          so a second click, or a cancel at the same moment, gets 409 with the current status. Audited TRANSACTION_COMPLETED.
- *   Step 2/3: computeAndStoreResult. The end time is saved even if Core is down; the answer then has a null result.
+ *   Step 2/3: computeAndStoreResult. A later compliance/calendar failure leaves the saved end time with a null result.
+ *   The initial fee lookup must succeed before Step 1. A later compliance/calendar failure leaves only the result pending.
  * CC026: { ended_at, backdate_reason } records an end time entered by the user (after the fact), which flags the entry.
  * CC024: a transaction with a client email is marked receipt PENDING in step 1 and the email is tried after the response.
  */
@@ -102,12 +104,16 @@ export async function completeTransaction(dataSource, { core, now = () => new Da
 
   const decision = parseOutcome(body);
   const requestTime = now();
+  // Already-completed history is grandfathered. Core is checked before acquiring a database lock.
+  const hasFee = existing.status === STATUS.IN_PROGRESS ? await serviceHasFee(core, existing.service_id, toManilaDate(requestTime)) : undefined;
   const backdate = parseBackdate(body ?? {}, { now: requestTime, storedStart: existing.started_at, allowStart: false });
   const endedAt = backdate.endedAt ?? requestTime;
   const backdated = backdate.endedAt !== null;
   if (backdated && !(user.role === ROLES.OFFICE_STAFF && await hasGrant(user, 'RECORD_PAST_TRANSACTIONS'))) await requireStaffSwitch(user, 'STAFF_BACKDATE'); // CC056; S8-52: the granted permission replaces the switch
 
   const completed = await dataSource.transaction(async (manager) => {
+    const [locked] = await manager.query('SELECT status FROM transactions WHERE transaction_id = $1 FOR UPDATE', [id]);
+    if (locked?.status === STATUS.IN_PROGRESS) await assertCompletionReceipt(manager, id, hasFee);
     const rows = rowsOf(
       await manager.query(
         `UPDATE transactions

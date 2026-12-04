@@ -115,14 +115,18 @@ describe('TT2 producer: one complete snapshot per transition, in the business tr
     assert.equal(list[2].payload.snapshot.elapsed_working_minutes, 60);
   });
 
-  it('delayed result: Core down at completion leaves the result null; compute-pending later emits RESULT_COMPUTED from the updated row', async () => {
+  it('fee lookup failure writes no completion; a later calendar failure leaves a pending result for compute-pending', async () => {
     const t = await startTransaction(env.ds, deps('2026-10-06T10:00:00+08:00'), staffA, body());
     env.core.setMode('down');
+    await assert.rejects(completeTransaction(env.ds, deps('2026-10-06T10:30:00+08:00'), staffA, t.transaction_id, { outcome: 'GRANTED' }), { code: 'SERVICE_FEE_UNAVAILABLE' });
+    assert.deepEqual((await events(t.transaction_id)).map((e) => e.event_type), ['TRANSACTION_STARTED']);
+    env.core.setMode('up');
+    env.core.override('POST /working-minutes', () => ({ status: 503, body: {} }));
     await completeTransaction(env.ds, deps('2026-10-06T10:30:00+08:00'), staffA, t.transaction_id, { outcome: 'GRANTED' });
     let list = await events(t.transaction_id);
     assert.deepEqual(list.map((e) => e.event_type), ['TRANSACTION_STARTED', 'TRANSACTION_COMPLETED']);
     assert.equal(list[1].payload.snapshot.is_compliant, null);
-    env.core.setMode('up');
+    env.core.reset();
     const run = await runComputePending({ dataSource: env.ds, core: createCoreClient() });
     assert.equal(run.computed, 1);
     list = await events(t.transaction_id);

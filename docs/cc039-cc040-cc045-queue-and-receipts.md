@@ -44,7 +44,8 @@ Executive: 403 on every queue route. Pages: public `/queue/take` (link in the pu
 |---|---|
 | `GET /api/transactions/:id/receipt` | `{ receipt: { attachment_id, transaction_id, or_number, amount, receipt_date, content_type, size_bytes, uploaded_by, uploaded_at } \| null }` |
 | `POST /api/transactions/:id/receipt` | multipart `file, or_number, amount, receipt_date` → 201 `{ receipt }`; 400 field errors; 413 `RECEIPT_TOO_LARGE`; 409 `RECEIPT_EXISTS` / `RECEIPT_UPLOAD_IN_PROGRESS`; 503 `RECEIPT_STORAGE_UNAVAILABLE` / `RECEIPT_NOT_SAVED` |
-| `DELETE /api/transactions/:id/receipt` | `{ deleted: true, storage_purged }` |
+| `DELETE /api/transactions/:id/receipt` | `{ deleted: true, storage_purged }`; 409 `RECEIPT_LOCKED` on a completed fee-based transaction (all roles); 503 `SERVICE_FEE_UNAVAILABLE` if the fee cannot be checked |
+| `POST /api/transactions/:id/complete` | 409 `RECEIPT_REQUIRED` if Core says the service has a fee and no ACTIVE proof of payment exists; 503 `SERVICE_FEE_UNAVAILABLE` if Core cannot answer; neither refusal writes anything |
 | `GET /api/transactions/:id/receipt/image` | the bytes; `cache-control: private, no-store`, `nosniff`, CSP `default-src 'none'` |
 | `GET /api/jobs/receipt-storage-cleanup` | cron (CRON_SECRET), daily 01:40 UTC; blocked at the gateway |
 

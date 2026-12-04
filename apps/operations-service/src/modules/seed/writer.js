@@ -3,6 +3,8 @@ import { ANALYTICS_SOURCE_COLUMNS, buildAnalyticsEvent, isSeededTrackingNo, reco
 import { ALGORITHM_VERSION } from './config.js';
 import { businessRecord, planDigest } from './planner.js';
 import { sha256, uuidFromName } from './random.js';
+import { receiptStorage } from '../receipts/storage.js';
+import { prepareReceiptRemoval } from './receipt-removal.js';
 
 // Sprint 6 TT1 writer: the dedicated import path. It never calls the Start/Complete endpoints or modules, never touches
 // tracking_sequences, queues no email (no transaction_emails row, receipt status NONE, no client email), sends nothing to
@@ -45,6 +47,10 @@ async function removeOwned(manager, runId, { onlyRun = null } = {}) {
   if (!ids.length) return { removed: 0, outbox: 0, ratings: 0 };
   // Lock the rows first so a live Complete/Cancel on a seeded open row cannot interleave.
   await manager.query('SELECT transaction_id FROM transactions WHERE transaction_id = ANY($1::uuid[]) ORDER BY transaction_id FOR UPDATE', [ids]);
+  const [blocked] = await manager.query(`SELECT count(*)::int AS n FROM transaction_receipts r LEFT JOIN seeded_receipts s USING(attachment_id)
+    WHERE r.transaction_id=ANY($1::uuid[]) AND (s.attachment_id IS NULL OR s.removed_at IS NULL OR s.storage_purged_at IS NULL)`, [ids]);
+  if (blocked.n) throw new SeedWriteError('Receipt removal is incomplete or an unowned receipt exists; use the reviewed --remove/--remove-run workflow');
+  await manager.query('DELETE FROM transaction_receipts WHERE transaction_id=ANY($1::uuid[]) AND attachment_id IN (SELECT attachment_id FROM seeded_receipts WHERE removed_at IS NOT NULL AND storage_purged_at IS NOT NULL)', [ids]);
   await manager.query('DELETE FROM seeded_ratings WHERE rating_id IN (SELECT rating_id FROM service_ratings WHERE transaction_id = ANY($1::uuid[]))', [ids]);
   const ratings = rowsOf(await manager.query('DELETE FROM service_ratings WHERE transaction_id = ANY($1::uuid[]) RETURNING rating_id', [ids])).length;
   const outbox = rowsOf(await manager.query('DELETE FROM analytics_outbox WHERE transaction_id = ANY($1::uuid[]) RETURNING event_id', [ids])).length;
@@ -111,8 +117,16 @@ async function publishAnalytics(manager, ids, occurredAt) {
  * Runs one IMPORT / APPEND / REMOVE / REMOVE_RUN. Returns { runId, counts }. The summary audit entry is part of
  * the same database transaction, with an id derived from the run id (idempotent delivery to the Logs service).
  */
-export async function writeRun(dataSource, { mode, plan = null, options, operator, inputsDigest = null, backups }) {
+export async function writeRun(dataSource, { mode, plan = null, options, operator, inputsDigest = null, backups, storage = receiptStorage() }) {
   if (!['IMPORT', 'APPEND', 'REMOVE', 'REMOVE_RUN'].includes(mode)) throw new SeedWriteError('Unknown seed write mode');
+  if (mode === 'REMOVE' || mode === 'REMOVE_RUN') {
+    if ((await reservedRangeState(dataSource)).unowned) throw new SeedWriteError('Unowned reserved transactions; stop before receipt removal');
+    if (mode === 'REMOVE_RUN') {
+      const [target] = await dataSource.query('SELECT mode FROM seed_runs WHERE run_id=$1', [options.removeRun]);
+      if (!target || !['IMPORT', 'APPEND'].includes(target.mode)) throw new SeedWriteError('Target must be an IMPORT or APPEND run');
+    }
+    await prepareReceiptRemoval(dataSource, { onlyRun: mode === 'REMOVE_RUN' ? options.removeRun : null, storage, lock: SEED_LOCK });
+  }
   const runId = randomUUID();
   const now = new Date();
   const counts = await dataSource.transaction(async (manager) => {

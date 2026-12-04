@@ -4,7 +4,7 @@ import { kickOutbox } from '../../lib/outbox.js';
 import { canAccessTransaction } from '../transaction/access.js';
 import { RECEIPT_MAX_BYTES } from '../../../migrations/1794900200000-Cc045TransactionReceipts.js';
 import { StorageUnavailableError } from './storage.js';
-import { assertServiceHasFee } from './fee-check.js';
+import { assertServiceHasFee, serviceHasFee } from './fee-check.js';
 
 // =================================================================================================================
 // CC045 proof of payment: a cashier receipt photo with its official receipt (OR) number, amount and receipt date.
@@ -58,7 +58,7 @@ export function canAccessReceipts(user, transaction) {
 
 async function loadScopedTransaction(manager, user, transactionId) {
   if (!isUuid(transactionId)) throw Errors.notFound('Transaction not found', 'TRANSACTION_NOT_FOUND');
-  const [row] = await manager.query('SELECT transaction_id, tracking_no, office_id, service_id, started_by FROM transactions WHERE transaction_id = $1', [transactionId]);
+  const [row] = await manager.query('SELECT transaction_id, tracking_no, office_id, service_id, started_by, status FROM transactions WHERE transaction_id = $1', [transactionId]);
   if (!row) throw Errors.notFound('Transaction not found', 'TRANSACTION_NOT_FOUND');
   if (!canAccessReceipts(user, row)) throw Errors.forbidden();
   return row;
@@ -291,10 +291,15 @@ export async function readReceiptImage(dataSource, { storage }, user, transactio
 }
 
 /** Delete: DELETED + audit in one database transaction, then the object. Returns { deleted: true, storage_purged }. */
-export async function deleteReceipt(dataSource, { storage, now = () => new Date() }, user, transactionId, { ipAddress } = {}) {
+export async function deleteReceipt(dataSource, { storage, core, now = () => new Date() }, user, transactionId, { ipAddress } = {}) {
   const transaction = await loadScopedTransaction(dataSource, user, transactionId);
   const at = now();
+  const hasFee = await serviceHasFee(core, transaction.service_id, toManilaDate(at));
   const row = await dataSource.transaction(async (manager) => {
+    const [locked] = await manager.query('SELECT status FROM transactions WHERE transaction_id = $1 FOR UPDATE', [transactionId]);
+    if (locked?.status === 'COMPLETED' && hasFee === true) {
+      throw Errors.conflict('This transaction is completed, so its proof of payment cannot be deleted.', 'RECEIPT_LOCKED');
+    }
     const [active] = await manager.query(`SELECT ${RECEIPT_COLUMNS} FROM transaction_receipts WHERE transaction_id = $1 AND status = 'ACTIVE' FOR UPDATE`, [transactionId]);
     if (!active) throw notFound();
     await manager.query(

@@ -24,6 +24,11 @@ export const COMPLETE_MESSAGES = {
 /** Complete is offered only for a transaction the server reports as IN_PROGRESS. Who may act is decided by the server. */
 export const canComplete = (transaction) => transaction?.status === 'IN_PROGRESS';
 
+export function completionPaymentMessage(transactionId, payment) {
+  if (String(payment?.transactionId).toLowerCase() !== String(transactionId).toLowerCase() || payment.loading) return 'Checking proof of payment…';
+  return payment.hasFee === true && !payment.hasReceipt ? 'Attach the proof of payment before completing this transaction.' : null;
+}
+
 /** Pending (ON_HOLD): no Complete button, but the person is told why. */
 export const mustResumeFirst = (transaction) => transaction?.status === 'ON_HOLD';
 
@@ -93,6 +98,8 @@ export function completeErrorResult(err) {
   if (status === 401) return result('auth', COMPLETE_MESSAGES.sessionEnded);
   if (status === 403) return result('forbidden', COMPLETE_MESSAGES.forbidden);
   if (status === 404) return result('notfound', COMPLETE_MESSAGES.notFound);
+  if (code === 'RECEIPT_REQUIRED') return result('receipt', 'Attach the proof of payment before completing this transaction.');
+  if (code === 'SERVICE_FEE_UNAVAILABLE') return result('fee_unavailable', 'Cannot check whether this service has a fee. Please try again.');
   if (status === 409 && code === 'INVALID_STATE') {
     const now = err.details?.status;
     if (now === 'ON_HOLD') return result('on_hold', COMPLETE_MESSAGES.mustResume, { reload: true });
