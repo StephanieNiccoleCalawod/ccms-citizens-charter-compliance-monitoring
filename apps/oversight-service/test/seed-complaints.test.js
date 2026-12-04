@@ -44,6 +44,14 @@ describe('Complaint enrichment ownership and schedule', () => {
   it('refuses contradictory complaint age/month counts instead of modifying targets', async () => {
     await assert.rejects(planComplaints({ ...input, now: '2026-12-29T04:00:00Z' }), /age\/month conflict/);
   });
+  it('owns unlinked complaints by the recorded Batch 2 start while retaining linked transaction ownership', async () => {
+    const batch2From = '2026-12-01';
+    const adjusted = await planComplaints({ ...input, batch2From });
+    assert.ok(adjusted.rows.some((r) => !r.tracking_no && r.created_at >= '2026-11-07' && r.created_at < batch2From));
+    for (const r of adjusted.rows) {
+      assert.equal(r.source_run_id, r.tracking_no ? tx.find((t) => t.tracking_no === r.tracking_no).run_id : r.created_at.slice(0, 10) < batch2From ? batch1 : batch2);
+    }
+  });
   it('skips working days whose office hours cannot accept a complaint between 08:00 and 17:00', async () => {
     const office = input.offices.ACAD;
     const original = plan.rows.find((r) => r.office_id === office);

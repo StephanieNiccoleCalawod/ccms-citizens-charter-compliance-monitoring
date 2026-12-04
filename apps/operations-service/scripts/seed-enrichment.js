@@ -71,7 +71,9 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
         return [key, h[0].id];
       }));
       const core = createCoreClient(); const calendar = await loadCalendar(core, Object.values(offices), datesBetween('2026-01-05', toManilaDate(o.at)));
-      plan = await planComplaints({ transactions, offices, heads, calendar, core, now: o.at, batch1: o.batch1, batch2: o.batch2 });
+      const [{ period_from: batch2From }] = await ds.query('SELECT period_from::text AS period_from FROM seed_runs WHERE run_id=$1', [o.batch2]);
+      if (!batch2From) throw new Error('Batch 2 has no recorded start date');
+      plan = await planComplaints({ transactions, offices, heads, calendar, core, now: o.at, batch1: o.batch1, batch2: o.batch2, batch2From });
     }
     if (o.task.includes('complaints')) {
       const url = env.OVERSIGHT_DATABASE_ADMIN_URL; if (!url) throw new Error('OVERSIGHT_DATABASE_ADMIN_URL is required (owner connection)');

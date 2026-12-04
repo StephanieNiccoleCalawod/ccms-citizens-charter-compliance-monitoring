@@ -35,7 +35,7 @@ const keyOf = (t) => t.office_code.replace('PUP-', '');
 const allowed = (category, office) => category === 'ADDITIONAL_REQUIREMENTS' ? ['REG', 'ADMREG', 'ACAD'].includes(office) : category === 'NO_WRITTEN_NOTICE' ? ['ACAD', 'ADMREG'].includes(office) : ['ADDITIONAL_COSTS', 'NO_OFFICIAL_RECEIPT'].includes(category) ? office === 'ACCT' : true;
 
 /** Plan from Core's effective office calendar and real seeded completed rows. Fails instead of relaxing a quota. */
-export async function planComplaints({ transactions, offices, heads, calendar, core, now, batch1, batch2 }) {
+export async function planComplaints({ transactions, offices, heads, calendar, core, now, batch1, batch2, batch2From = '2026-11-07' }) {
   const asOf = new Date(now); const today = toManilaDate(asOf);
   const budgets = { ...COMPLAINT_OFFICES }; const months = MONTHS.map(([from, to, n]) => ({ from, to: to > today ? today : to, n }));
   const days = (office) => [...(calendar.get(offices[office])?.entries() ?? [])]
@@ -86,7 +86,7 @@ export async function planComplaints({ transactions, offices, heads, calendar, c
         // Spread the November recent cases so one received case can be overdue and one December case still in time.
         const date = options[Math.min(options.length - 1, Math.floor(options.length * (m.n === 4 ? 0.1 : m.n === 3 ? 0.3 : m.n === 2 ? 0.5 : 0.7)))];
         if (!date) continue;
-        selected.push({ office, date, mi, category, tracking_no: null, source_run_id: date <= '2026-11-06' ? batch1 : batch2 }); budgets[office]--; m.n--;
+        selected.push({ office, date, mi, category, tracking_no: null, source_run_id: date < batch2From ? batch1 : batch2 }); budgets[office]--; m.n--;
         if (fill(i + 1)) return true;
         selected.pop(); budgets[office]++; m.n++;
       }
