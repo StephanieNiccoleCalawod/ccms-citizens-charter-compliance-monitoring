@@ -234,7 +234,7 @@ export async function purgeOversight(dataSource, { oversightUrl, serviceKey, fet
 /** Reads the owned rows back and computes the same business digest as the plan (read only). */
 export async function storedDigest(queryable, { run = null } = {}) {
   const rows = await queryable.query(
-    `SELECT t.* FROM transactions t JOIN seeded_transactions s ON s.transaction_id = t.transaction_id AND s.removed_at IS NULL WHERE ($1::uuid IS NULL OR s.run_id = $1)`, [run],
+    `SELECT t.* FROM transactions t JOIN seeded_transactions s ON s.transaction_id = t.transaction_id AND s.removed_at IS NULL WHERE ($1::uuid IS NULL OR s.run_id = $1) ORDER BY t.tracking_no, t.transaction_id`, [run],
   );
   return { rows: rows.length, digest: planDigest(rows), sample: rows.length ? sha256(JSON.stringify(businessRecord(rows[0]))).slice(0, 8) : null };
 }
