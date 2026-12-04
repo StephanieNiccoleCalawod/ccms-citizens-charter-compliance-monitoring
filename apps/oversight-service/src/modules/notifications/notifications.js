@@ -1,6 +1,7 @@
 import { Errors, GRANTABLE, ROLES } from 'ccms-shared';
 import { requireStaffSwitch } from '../../lib/switches.js';
 import { readVolumeNotices } from './volume.js';
+import { loadNames } from '../reports/names.js';
 
 // Sprint 7 CC055: the Oversight half of the notification bell, worked out each time it is asked for (nothing is stored but the read marks).
 //   COMPLAINT  a complaint of the person's office was acknowledged or resolved in the last 7 days (the reference only: never the citizen's name)
@@ -39,7 +40,7 @@ export const ACCESS_TEXT = Object.freeze({
 
 const CALENDAR_VERB = { CALENDAR_EXCEPTION_ADDED: 'added', CALENDAR_EXCEPTION_UPDATED: 'changed', CALENDAR_EXCEPTION_REMOVED: 'removed' };
 
-export async function listNotifications(db, actor, { now = new Date() } = {}) {
+export async function listNotifications(db, actor, { now = new Date(), authorization } = {}) {
   if (actor.role === ROLES.EXECUTIVE) throw Errors.forbidden();
   const since = new Date(now.getTime() - WINDOW_DAYS * 86_400_000);
   const office = bound(actor) ? actor.officeId : null;
@@ -74,6 +75,23 @@ export async function listNotifications(db, actor, { now = new Date() } = {}) {
 
   // S8-50 (b): only the Office Head (own office) and the Super Admin hear about an unusually busy day.
   if (actor.role === ROLES.OFFICE_HEAD || actor.role === ROLES.SUPER_ADMIN) items.push(...(await readVolumeNotices(db, { officeId: office, now })));
+  if (actor.role === ROLES.SUPER_ADMIN || (actor.role === ROLES.OFFICE_HEAD && actor.officeId)) {
+    const reports = rowsOf(await db.query(
+      `SELECT audit_id, entity_id, office_id, after_value, occurred_at FROM audit_log
+       WHERE entity_type = 'personal_report' AND action = 'STAFF_REPORT_PUBLISHED'
+         AND occurred_at >= $2 AND ($1::uuid IS NULL OR office_id = $1::uuid)
+       ORDER BY occurred_at DESC LIMIT ${MAX_PER_KIND}`, [office, since]));
+    const names = new Map();
+    await Promise.all([...new Set(reports.map((row) => row.office_id))].map(async (id) => {
+      try { names.set(id, (await loadNames({ officeId: id, authorization })).officeName); } catch { names.set(id, null); }
+    }));
+    for (const row of reports) {
+      const info = row.after_value ?? {};
+      items.push({ key: `staff_report:${row.entity_id}`, kind: 'STAFF_REPORT',
+        text: `${info.person_name || 'Office Staff'} published a Transaction Report for ${names.get(row.office_id) || row.office_id}, ${info.from} to ${info.to}.`,
+        at: iso(row.occurred_at), office_id: row.office_id, href: `/reports/view?personal=${row.entity_id}` });
+    }
+  }
 
   // S8-52: what happened to this person's access requests (granted, not approved, removed, ended), from the audit trail. Only to the person.
   if (actor.role === ROLES.OFFICE_HEAD || actor.role === ROLES.OFFICE_STAFF) {

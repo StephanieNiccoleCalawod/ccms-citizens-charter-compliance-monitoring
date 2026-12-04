@@ -6,7 +6,7 @@ import { smsSyncNotice } from '../../src/lib/api/calendar.js';
 
 const read = (path) => readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), 'utf8');
 
-describe('Calendar page notice about the Syllabus Management System (SMS)', () => {
+describe('Calendar page notice about the Academic Compliance and Monitoring System (ACMS)', () => {
   it('says nothing when there is no issue', () => {
     assert.equal(smsSyncNotice(null), null);
     assert.equal(smsSyncNotice({ sms_issue: null }), null);
@@ -16,13 +16,14 @@ describe('Calendar page notice about the Syllabus Management System (SMS)', () =
   it('a refused key is its own state and says sending stops until the key is fixed', () => {
     const notice = smsSyncNotice({ sms_issue: { state: 'KEY_REJECTED', at: '2026-11-06T10:00:00.000Z' } });
     assert.equal(notice.state, 'KEY_REJECTED');
-    assert.match(notice.text, /Syllabus Management System \(SMS\) refused the key/);
+    assert.match(notice.text, /Academic Compliance and Monitoring System \(ACMS\) refused the key/);
     assert.match(notice.text, /until the key is fixed/);
   });
 
   it('another failure says it is retried and the changes are saved', () => {
     const notice = smsSyncNotice({ sms_issue: { state: 'FAILED' } });
     assert.equal(notice.state, 'FAILED');
+    assert.match(notice.text, /Academic Compliance and Monitoring System \(ACMS\) failed/);
     assert.match(notice.text, /retried automatically/);
     assert.match(notice.text, /changes are saved/);
   });

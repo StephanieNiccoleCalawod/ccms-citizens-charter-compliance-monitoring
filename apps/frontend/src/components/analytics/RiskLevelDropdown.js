@@ -75,7 +75,7 @@ export default function RiskLevelDropdown({ value, onChange, options }) {
         onClick={() => setOpen((o) => !o)}
         onKeyDown={onButtonKeyDown}
         data-testid="late-risk-level-trigger"
-        className="input select-chevron flex w-full items-center gap-2 text-left font-medium sm:w-56"
+        className="input select-chevron flex w-full items-center gap-2 text-left font-medium"
       >
         {selected.dot ? <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${selected.dot}`} /> : null}
         <span className="truncate">{selected.label}</span>

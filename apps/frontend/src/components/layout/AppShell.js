@@ -10,7 +10,7 @@ import { BRAND } from '../../lib/constants/brand.js';
 import { ROLE_NOT_RECOGNIZED, ROLE_NOT_RECOGNIZED_MESSAGE, isRoleAllowed } from '../../lib/auth/guards.js';
 import { getAccessToken, getVerifiedSessionUser, redirectToLogin, refreshSession, sessionRejection, setVerifiedSessionUser } from '../../lib/auth/session.js';
 import { useSignOut } from '../../lib/auth/useSignOut.js';
-import { getMe } from '../../lib/api/account.js';
+import { getCachedMe } from '../../lib/api/account.js';
 import { initials, staffAccessFrom } from '../../lib/ui/account.js';
 import Breadcrumb from '../navigation/Breadcrumb.js';
 import ConfirmDialog from '../dialogs/ConfirmDialog.js';
@@ -87,6 +87,7 @@ export default function AppShell({ title, subtitle, eyebrow, breadcrumb, headerR
   const [collapsed, setCollapsedState] = useState(getInitialCollapsed);
   const [wide, setWide] = useState(readWide);
   const [staffAccess, setStaffAccess] = useState(() => staffAccessFor(state.user?.id)); // CC056: which switch-gated pages an Office Staff member may open right now
+  const [staffAccessError, setStaffAccessError] = useState(false); // UAT-01: true only while a fresh read of /me has failed; the menu keeps the last confirmed access instead of hiding items
   const signOutControl = useSignOut();
   const signOutButtonRef = useRef(null);
 
@@ -172,12 +173,17 @@ export default function AppShell({ title, subtitle, eyebrow, breadcrumb, headerR
   useEffect(() => {
     if (!staffAccountId) return undefined;
     let cancelled = false;
-    getMe().then((me) => {
+    // UAT-01: getCachedMe() never rejects; a failed /me resolves to null instead, so it is told apart from a
+    // real (even empty) answer. On failure the menu keeps showing the last confirmed access (never hidden) and
+    // a dismissible notice says access could not be refreshed, instead of failing silently.
+    getCachedMe().then((me) => {
       if (cancelled) return;
+      setStaffAccessError(me === null);
+      if (me === null) return;
       const access = staffAccessFrom(me);
       activeStaffAccess = { accountId: staffAccountId, access };
       setStaffAccess(access);
-    }).catch(() => {});
+    });
     return () => { cancelled = true; };
   }, [staffAccountId]);
 
@@ -291,10 +297,10 @@ export default function AppShell({ title, subtitle, eyebrow, breadcrumb, headerR
                             aria-current={active ? 'page' : undefined}
                             title={item.label}
                             onClick={() => setMenuOpen(false)}
-                            className={`group relative flex h-[38px] items-center rounded-lg text-sm font-medium transition-all duration-150 focus:outline-none focus-visible:ring-1 focus-visible:ring-[#E5B53A] ${
+                            className={`group relative flex h-[38px] items-center rounded-lg text-sm font-medium transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:ring-offset-2 focus-visible:ring-offset-pup-maroon ${
                               active
-                                ? 'bg-white/15 text-white shadow-sm font-semibold'
-                                : 'text-white/80 hover:bg-white/10 hover:text-white'
+                                ? 'bg-pup-maroon-active text-white shadow-sm font-semibold'
+                                : 'text-white/90 hover:bg-pup-maroon-active/60 hover:text-white'
                             } ${
                               iconOnly
                                 ? 'mx-auto w-10 justify-center px-0'
@@ -303,7 +309,7 @@ export default function AppShell({ title, subtitle, eyebrow, breadcrumb, headerR
                           >
                             {active && (
                               <span
-                                className="absolute left-1 top-1/2 -translate-y-1/2 h-4 w-[3px] rounded-full bg-[#E5B53A]"
+                                className="absolute left-1 top-1/2 -translate-y-1/2 h-4 w-[3px] rounded-full bg-gold-400"
                                 aria-hidden="true"
                               />
                             )}
@@ -379,6 +385,12 @@ export default function AppShell({ title, subtitle, eyebrow, breadcrumb, headerR
         </header>
 
         <main className="px-4 py-6 sm:px-8">
+          {staffAccessError ? (
+            <ErrorBanner
+              message="Your menu could not be refreshed just now, so it may be out of date. Reload the page to try again."
+              onDismiss={() => setStaffAccessError(false)}
+            />
+          ) : null}
           <PageHeader
             title={title}
             description={subtitle}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { downloadReportCsv, publishReport, startNewVersion } from '../../lib/api/reports.js';
+import { downloadReportCsv, downloadReportDocx, downloadReportXlsx, publishReport, startNewVersion } from '../../lib/api/reports.js';
 import { formatDateTime } from '../../lib/ui/date-format.js';
 import {
   REASON_MAX, STATUS_LABEL, canManageReports, failureMessage, figureRows, periodSentence, publishedByText, reasonError, reportActions, versionBanner, versionText,
@@ -52,9 +52,18 @@ function ReportNotesList({ report }) {
   );
 }
 
+const EXPORT_KINDS = new Set(['csv', 'xlsx', 'docx']);
+
+function saveBlob({ blob, filename }) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 /** The office report sheet (CC029 / CC030 / CC031), shown on the dedicated report page (/reports/view) whether
  * the report was just generated or opened from the reports list. */
-export default function ReportDetail({ report, role, generatedBy, onBack, onOpen, onChanged }) {
+export default function ReportDetail({ report, role, onOpen, onChanged }) {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [locked, setLocked] = useState(false); // the CSV download was refused for lack of access (S8-52)
@@ -71,7 +80,7 @@ export default function ReportDetail({ report, role, generatedBy, onBack, onOpen
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(kind); setError(''); setLocked(false);
-    try { const result = await task(); setConfirm(null); done(result); } catch (failure) { setError(failureMessage(failure)); setLocked(kind === 'csv' && failure?.status === 403); setConfirm(null); } finally { busyRef.current = false; setBusy(''); }
+    try { const result = await task(); setConfirm(null); done(result); } catch (failure) { setError(failureMessage(failure)); setLocked(EXPORT_KINDS.has(kind) && failure?.status === 403); setConfirm(null); } finally { busyRef.current = false; setBusy(''); }
   }
   const doPublish = () => run('publish', () => publishReport(report.report_id), (r) => { setNotice(`Version ${r.version} is now published.`); onChanged(r); });
   const doCorrect = () => {
@@ -80,21 +89,19 @@ export default function ReportDetail({ report, role, generatedBy, onBack, onOpen
     if (problem) return;
     run('correct', () => startNewVersion(report.report_id, reason.trim()), (r) => { setReason(''); onOpen(r); });
   };
-  const doCsv = () => run('csv', () => downloadReportCsv(report.report_id), ({ blob, filename }) => {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  });
+  const doCsv = () => run('csv', () => downloadReportCsv(report.report_id), saveBlob);
+  const doXlsx = () => run('xlsx', () => downloadReportXlsx(report.report_id), saveBlob);
+  const doDocx = () => run('docx', () => downloadReportDocx(report.report_id), saveBlob);
 
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
-        <Button variant="secondary" onClick={onBack} data-testid="report-back">Back to reports</Button>
         <div className="flex flex-wrap gap-2">
           {actions.publish ? <Button disabled={Boolean(busy)} onClick={() => setConfirm('publish')} data-testid="report-publish">Publish</Button> : null}
           {actions.correct ? <Button variant="secondary" disabled={Boolean(busy)} onClick={() => { setReasonProblem(''); setConfirm('correct'); }} data-testid="report-correct">Correct with a new version</Button> : null}
           {actions.csv ? <Button variant="secondary" disabled={Boolean(busy)} loading={busy === 'csv'} loadingLabel="Preparing CSV…" onClick={doCsv} data-testid="report-csv">Download CSV</Button> : null}
+          {actions.xlsx ? <Button variant="secondary" disabled={Boolean(busy)} loading={busy === 'xlsx'} loadingLabel="Preparing Excel…" onClick={doXlsx} data-testid="report-xlsx">Download Excel</Button> : null}
+          {actions.docx ? <Button variant="secondary" disabled={Boolean(busy)} loading={busy === 'docx'} loadingLabel="Preparing Word…" onClick={doDocx} data-testid="report-docx">Download Word</Button> : null}
           {actions.print ? <Button variant="secondary" onClick={() => window.print()} data-testid="report-print">Print / Save as PDF</Button> : null}
         </div>
       </div>
@@ -139,19 +146,14 @@ export default function ReportDetail({ report, role, generatedBy, onBack, onOpen
 
       {/* The official printed document: shown only in Print / Save as PDF (see .report-print-area and @page report in globals.css). */}
       <article className="report-print-area hidden card space-y-4 p-6 print:block" data-testid="report-sheet">
-        <header className="flex items-start gap-3 border-b border-slate-200 pb-3">
-          <img src="/pup-logo.png" alt="" className="h-12 w-12 shrink-0" />
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Polytechnic University of the Philippines, Quezon City</p>
-            <h2 className="title-section">Office Accomplishment Report</h2>
-            <p className="text-sm font-semibold">{report.office_name ?? 'Office'}</p>
-          </div>
+        <header className="border-b border-slate-200 pb-3">
+          <h2 className="title-section">Office Accomplishment Report</h2>
+          <p className="text-sm font-semibold">{report.office_name ?? 'Office'}</p>
         </header>
         <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
           <div><dt className="inline font-semibold">Period: </dt><dd className="inline">{periodSentence(report)}</dd></div>
           <div><dt className="inline font-semibold">Version: </dt><dd className="inline">{versionText(report).replace('Version ', '')} ({STATUS_LABEL[report.status] ?? report.status})</dd></div>
           <div><dt className="inline font-semibold">Generated: </dt><dd className="inline">{formatDateTime(report.generated_at)}</dd></div>
-          {generatedBy ? <div><dt className="inline font-semibold">Printed by: </dt><dd className="inline">{generatedBy}</dd></div> : null}
           {report.published_at ? <div><dt className="inline font-semibold">Published: </dt><dd className="inline">{manage ? publishedByText(report) : formatDateTime(report.published_at)}</dd></div> : null}
           {report.status === 'DRAFT' ? <div className="sm:col-span-2 font-semibold text-amber-800">Draft: the figures are not official until the report is published.</div> : null}
           {report.supersede_reason ? <div className="sm:col-span-2"><dt className="inline font-semibold">Reason for this version: </dt><dd className="inline">{report.supersede_reason}</dd></div> : null}

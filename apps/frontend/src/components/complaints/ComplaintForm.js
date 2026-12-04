@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRef, useState } from 'react';
 import ErrorBanner from '../feedback/ErrorBanner.js';
 import PublicHeader from '../layout/PublicHeader.js';
+import PageBack from '../ui/PageBack.js';
 import PublicFooter from '../layout/PublicFooter.js';
 import { checkTrackingNumber, fileComplaint } from '../../lib/api/complaints.js';
 import { CATEGORIES, EMPTY_FORM, LIMITS, TRACKING_NOT_FOUND, TRACKING_REQUIRED, describeFailure, formErrors, foundLine, privacyNoticeUrl, remaining } from '../../lib/ui/complaints.js';
@@ -11,14 +12,16 @@ import { CATEGORIES, EMPTY_FORM, LIMITS, TRACKING_NOT_FOUND, TRACKING_REQUIRED, 
 // CC032: a citizen files a complaint without an account. The page keeps nothing after the reference is shown.
 // S8-56: step 1 asks for the transaction tracking number and checks it. The rest of the form opens only when it is found; the office is then
 // filled in from that transaction and locked.
-export default function ComplaintForm() {
+export default function ComplaintForm({ initialTracking = '' }) {
   const [form, setForm] = useState({ ...EMPTY_FORM });
   const [errors, setErrors] = useState({});
   const [banner, setBanner] = useState('');
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false); // set synchronously, so a double click or double Enter cannot send two requests
   const [done, setDone] = useState(null);
-  const [tracking, setTracking] = useState(''); // what is typed in step 1
+  // A low-rating follow-up may prefill its own tracking number, but the citizen still runs the same public
+  // tracking check before the complaint form opens; no complaint is created by arriving with this value.
+  const [tracking, setTracking] = useState(() => String(initialTracking ?? '').trim()); // what is typed in step 1
   const [check, setCheck] = useState({ status: 'idle', found: null, message: '' }); // idle | checking | found | notfound | error
   const privacy = privacyNoticeUrl();
 
@@ -76,13 +79,7 @@ export default function ComplaintForm() {
       <PublicHeader />
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
         <div className="mb-4">
-          <Link
-            href="/"
-            data-testid="complaint-back-link"
-            className="inline-flex items-center gap-2 rounded text-sm font-semibold text-pup-maroon hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon focus-visible:ring-offset-2"
-          >
-            <span aria-hidden="true">&larr;</span> Back
-          </Link>
+          <PageBack href="/" data-testid="complaint-back-link">Back to home</PageBack>
         </div>
         {done ? (
           <section className="card space-y-3 p-6" role="status" data-testid="complaint-done">

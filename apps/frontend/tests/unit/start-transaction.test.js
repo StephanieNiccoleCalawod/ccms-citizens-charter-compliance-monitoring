@@ -484,11 +484,12 @@ describe('the Client fields layout (source checks, not a browser)', () => {
 
 describe('the searchable dropdown can open a list wider than a narrow field (source checks, not a browser)', () => {
   const widget = read('src/components/forms/SearchableSelect.js');
+  const placement = read('src/lib/ui/dropdown-placement.js');
   it('has an optional minimum list width that is still kept inside the screen', () => {
     assert.ok(widget.includes('listMinWidth = 0'));
-    assert.ok(widget.includes('Math.min(Math.max(rect.width, listMinWidth), window.innerWidth - 16)'));
-    assert.ok(widget.includes('Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))'));
-    assert.ok(widget.includes('[listMinWidth]'));
+    assert.ok(widget.includes('dropdownPlacement({'));
+    assert.ok(placement.includes('Math.min(Math.max(Number(rect.width) || 0, listMinWidth), availableWidth)'));
+    assert.ok(placement.includes('Math.max(boundaryLeft, Math.min(Number(rect.left) || 0, boundaryRight - width))'));
   });
 });
 

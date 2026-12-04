@@ -3,12 +3,26 @@
 import { apiFetch } from '../auth/session.js';
 import { parseTerms } from '../ui/term-period.js';
 
+async function fetchTerms(fetcher) {
+  const sms = await fetcher('/api/calendar/terms/sms', { background: true });
+  if (sms?.enabled) return sms.state === 'OK' ? parseTerms(sms) : [];
+  return parseTerms(await fetcher('/api/calendar/terms', { background: true }));
+}
+
 export async function loadTerms(fetcher = apiFetch) {
   try {
-    const sms = await fetcher('/api/calendar/terms/sms', { background: true });
-    if (sms?.enabled) return sms.state === 'OK' ? parseTerms(sms) : [];
-    return parseTerms(await fetcher('/api/calendar/terms', { background: true }));
+    return await fetchTerms(fetcher);
   } catch {
     return [];
+  }
+}
+
+/** Like loadTerms, but tells a genuine fetch failure apart from "no terms configured yet" - the Academic term
+ * period picker (AcademicTermSelect.js) shows these as two different states, loading/empty/error. */
+export async function loadTermsResult(fetcher = apiFetch) {
+  try {
+    return { terms: await fetchTerms(fetcher), error: false };
+  } catch {
+    return { terms: [], error: true };
   }
 }

@@ -1,11 +1,13 @@
-// S8-64: choose a Dashboard, Home or Report period by academic term or school year. The terms are the read-only copy Core keeps of
-// what SMS sends. A choice is one string in the period selector ("term:2026-1S", "year:2026-2027"); the server turns it into the
+// S8-64: choose a Dashboard, Home or Report period by academic term. The terms are the read-only copy Core keeps of
+// what SMS sends. A choice is one string in the period selector ("term:2026-1S"); the server turns it into the
 // term's start and end dates, so the figures equal the same dates chosen as a custom range.
+// School year was removed from every report period dropdown (Reports-module plan, decision 8); the "year:" choice
+// below is intentionally gone - an old saved report that still carries a school-year period_label still reads and
+// prints correctly (periodSentence in reports.js just shows that label as plain text, no "year:" parsing involved).
 import { formatDateRange } from './date-format.js';
 
-export const TERMS_NOT_AVAILABLE = 'Academic terms are not available yet. They come from the Syllabus Management System.';
+export const TERMS_NOT_AVAILABLE = 'Academic terms are not available yet. They come from the Academic Compliance and Monitoring System.';
 const TERM = 'term:';
-const YEAR = 'year:';
 
 const text = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
@@ -22,36 +24,25 @@ export function parseTerms(payload) {
     .sort((a, b) => b.from.localeCompare(a.from));
 }
 
-/** { terms: [{value,label}], years: [{value,label}] }. A school year needs the school year to be known. */
+/** { terms: [{value,label}] } for a term <select>. */
 export function termChoices(terms) {
-  const years = [...new Set(terms.map((t) => t.schoolYear).filter(Boolean))].sort().reverse();
   return {
     terms: terms.map((t) => ({ value: `${TERM}${t.code}`, label: t.schoolYear ? `${t.name} (School Year ${t.schoolYear})` : t.name })),
-    years: years.map((y) => ({ value: `${YEAR}${y}`, label: `School Year ${y}` })),
   };
 }
 
-export const isTermChoice = (value) => typeof value === 'string' && (value.startsWith(TERM) || value.startsWith(YEAR));
+export const isTermChoice = (value) => typeof value === 'string' && value.startsWith(TERM);
 
-/** The query parts for a period selector value: { period } for the usual ones, { term } or { school_year } for the new ones. */
+/** The query parts for a period selector value: { period } for the usual ones, { term } for a chosen term. */
 export function periodParams(value) {
   if (typeof value === 'string' && value.startsWith(TERM)) return { term: value.slice(TERM.length) };
-  if (typeof value === 'string' && value.startsWith(YEAR)) return { school_year: value.slice(YEAR.length) };
   return { period: value };
 }
 
 /** '1st Semester, School Year 2026–2027 (August 17 – December 2, 2026)', or null when the choice is not a term. */
 export function termPeriodText(value, terms) {
   if (!isTermChoice(value)) return null;
-  if (value.startsWith(TERM)) {
-    const t = terms.find((x) => x.code === value.slice(TERM.length));
-    if (!t) return null;
-    return `${t.name}${t.schoolYear ? `, School Year ${t.schoolYear.replace('-', '–')}` : ''} (${formatDateRange(t.from, t.to)})`;
-  }
-  const year = value.slice(YEAR.length);
-  const inYear = terms.filter((t) => t.schoolYear === year);
-  if (!inYear.length) return null;
-  const from = inYear.map((t) => t.from).sort()[0];
-  const to = inYear.map((t) => t.to).sort().at(-1);
-  return `School Year ${year.replace('-', '–')} (${formatDateRange(from, to)})`;
+  const t = terms.find((x) => x.code === value.slice(TERM.length));
+  if (!t) return null;
+  return `${t.name}${t.schoolYear ? `, School Year ${t.schoolYear.replace('-', '–')}` : ''} (${formatDateRange(t.from, t.to)})`;
 }

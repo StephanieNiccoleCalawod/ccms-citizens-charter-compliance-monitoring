@@ -16,6 +16,7 @@ export const KIND_STYLE = Object.freeze({
   MANY_HIGH_RISK: Object.freeze({ label: 'Many Likely Late Notification', color: '#F97316', text: '#C2410C', icon: 'flag' }),
   VOLUME: Object.freeze({ label: 'Busy Day Notification', color: '#3B82F6', text: '#1D4ED8', icon: 'alert' }),
   ACCESS: Object.freeze({ label: 'Access Notification', color: '#8B5CF6', text: '#6D28D9', icon: 'check' }),
+  STAFF_REPORT: Object.freeze({ label: 'Transaction Report', color: '#15803D', text: '#166534', icon: 'check' }),
 });
 const OTHER_STYLE = Object.freeze({ color: '#64748B', text: '#334155', icon: 'bell' });
 export const kindStyle = (kind) => KIND_STYLE[kind] ?? { ...OTHER_STYLE, label: KIND_LABEL[kind] ?? String(kind) };
@@ -121,6 +122,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export function noticePage(item) {
   const href = item?.href;
   if (!href) return null;
+  if (item.kind === 'STAFF_REPORT' && /^\/reports\/view\?personal=[0-9a-f-]{36}$/i.test(href)) return { href, label: 'Transaction Report' };
   if (item.kind === 'COMPLAINT') {
     const id = String(item.key ?? '').split(':')[1];
     if (UUID.test(id)) return { href: `/complaints?open=${id}`, label: 'Complaint' };

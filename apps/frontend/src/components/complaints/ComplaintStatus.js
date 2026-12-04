@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import PublicHeader from '../layout/PublicHeader.js';
+import PageBack from '../ui/PageBack.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
 import StatusBadge from '../ui/StatusBadge.js';
 import { getComplaintStatus } from '../../lib/api/complaints.js';
@@ -37,13 +38,7 @@ export default function ComplaintStatus({ initialRef = '' }) {
       <PublicHeader />
       <main className="mx-auto max-w-xl px-4 py-8">
         <div className="mb-4">
-          <Link
-            href="/complaint"
-            data-testid="complaint-status-back-link"
-            className="inline-flex items-center gap-2 rounded text-sm font-semibold text-pup-maroon hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon focus-visible:ring-offset-2"
-          >
-            <span aria-hidden="true">&larr;</span> Back
-          </Link>
+          <PageBack href="/complaint" data-testid="complaint-status-back-link">Back to complaint</PageBack>
         </div>
         <form className="card space-y-4 p-6" onSubmit={(event) => { event.preventDefault(); check(ref); }} noValidate data-testid="complaint-status-form">
           <h1 className="text-xl font-bold text-maroon-950">Check the status of a complaint</h1>

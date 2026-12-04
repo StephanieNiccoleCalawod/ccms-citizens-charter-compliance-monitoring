@@ -17,9 +17,9 @@ import { getServiceStandardAsOf, listRecordsOnDate } from '../../lib/api/backdat
 import { getSettings, listCounters } from '../../lib/api/operations.js';
 import { getServiceDetail, getServiceStandard, listOpenTransactions, listSelectableServices, postTransaction } from '../../lib/api/transactions.js';
 import { getCachedMe } from '../../lib/api/account.js';
-import { canRequestAccess, extraAccessKeys, hasExtraAccess } from '../../lib/ui/access.js';
+import { extraAccessKeys, hasExtraAccess } from '../../lib/ui/access.js';
 import LockedNotice from '../access/LockedNotice.js';
-import { BACKDATE_MESSAGES, BACKDATE_REASON_MAX, EMPTY_PAST, backdateErrors, isAmbiguousWrite, manilaDateOf, pastStandardMessage, roleAllowsPast, withBackdate } from '../../lib/ui/backdate.js';
+import { BACKDATE_MESSAGES, BACKDATE_REASON_MAX, EMPTY_PAST, backdateErrors, isAmbiguousWrite, manilaDateOf, pastStandardMessage, resolvePastAccessState, roleAllowsPast, withBackdate } from '../../lib/ui/backdate.js';
 import { COMPLIANCE_LABELS, complianceState, describeElapsed, describeVariance } from '../../lib/ui/complete-transaction.js';
 import StatusBadge from '../ui/StatusBadge.js';
 import Checkbox from '../ui/Checkbox.js';
@@ -28,6 +28,7 @@ import { getQueueBoard } from '../../lib/api/queue.js';
 import { queueWaitText, ticketPickerOptions } from '../../lib/ui/queue.js';
 import { formatDate, formatDateTime } from '../../lib/ui/date-format.js';
 import { officeName } from '../../lib/ui/names.js';
+import { outsideHoursMessage } from '../../lib/ui/working-time.js';
 import {
   EMAIL_MAX,
   EMPTY_REGISTRY,
@@ -97,6 +98,12 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
   const [outsideDraft, setOutsideDraft] = useState(null);
   const [result, setResult] = useState(null);
   const [past, setPast] = useState({ ...EMPTY_PAST }); // "Record past transaction": what the person typed (Manila time)
+  const [pastRequested, setPastRequested] = useState(false); // true only after the person clicks #start-past in this open form
+  const pastRequestedRef = useRef(false);
+  const latestPastContextRef = useRef({ serviceId: '', startedAt: '', role: user.role });
+  useEffect(() => {
+    latestPastContextRef.current = { serviceId: form.service_id, startedAt: past.started_at, role: user.role };
+  });
   const [pastStandard, setPastStandard] = useState({ state: 'idle', data: null, message: null }); // the standard of the day of the typed start
   const [lock, setLock] = useState(null); // after an unclear past write: null | { checked, state, records }
   const latestPastStandard = useRef(0);
@@ -131,12 +138,25 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
   const [me, setMe] = useState(null);
   useEffect(() => {
     let alive = true;
-    getCachedMe().then((data) => alive && setMe(data ?? {}));
+    getCachedMe().then((data) => {
+      if (!alive) return;
+      const resolved = data ?? {};
+      setMe(resolved);
+      if (pastRequestedRef.current) {
+        const ctx = latestPastContextRef.current;
+        const allowed = roleAllowsPast(resolved, ctx.role) || hasExtraAccess(extraAccessKeys(resolved), 'RECORD_PAST_TRANSACTIONS');
+        if (allowed) {
+          setPast((p) => (p.enabled ? p : { ...p, enabled: true }));
+          loadPastStandard(ctx.serviceId, ctx.startedAt);
+        }
+      }
+    });
     return () => { alive = false; };
   }, []);
   const grantKeys = me === null ? null : extraAccessKeys(me);
   const hasPastGrant = hasExtraAccess(grantKeys, 'RECORD_PAST_TRANSACTIONS');
   const pastAllowed = roleAllowsPast(me, user.role) || hasPastGrant;
+  const pastAccess = resolvePastAccessState({ role: user.role, me, pastRequested });
   useEffect(() => {
     if (!pastAllowed && past.enabled) togglePast(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -313,13 +333,27 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
   function togglePast(enabled) {
     setBanner(null);
     setFieldErrors({});
-    setPast(enabled ? { ...past, enabled: true } : { ...EMPTY_PAST });
-    if (enabled) loadPastStandard(form.service_id, past.started_at);
-    else {
+    if (!enabled) {
+      pastRequestedRef.current = false;
+      setPastRequested(false);
+      setPast({ ...EMPTY_PAST });
       latestPastStandard.current += 1;
       setPastStandard({ state: 'idle', data: null, message: null });
       setLock(null);
+      return;
     }
+    pastRequestedRef.current = true;
+    setPastRequested(true);
+    if (pastAccess.loading) return;
+    if (!pastAllowed) {
+      setPast({ ...EMPTY_PAST });
+      latestPastStandard.current += 1;
+      setPastStandard({ state: 'idle', data: null, message: null });
+      setLock(null);
+      return;
+    }
+    setPast({ ...past, enabled: true });
+    loadPastStandard(form.service_id, past.started_at);
   }
 
   function validatePastField(name) {
@@ -399,7 +433,9 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
       else setResult(transaction);
     } catch (err) {
       if (err?.status === 409 && err.code === 'OUTSIDE_WORKING_TIME' && body.confirmOutsideHours !== true) {
-        setOutsideDraft(body);
+        // UAT-03: keep the server's reason (why today/now is outside working time) alongside the draft body, so
+        // the dialog can say why instead of only the old fixed sentence.
+        setOutsideDraft({ body, reason: err.details?.reason ?? null });
         return;
       }
       setOutsideDraft(null);
@@ -423,7 +459,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
 
   function confirmOutsideHours() {
     if (!outsideDraft) return;
-    return sendStart({ ...outsideDraft, confirmOutsideHours: true });
+    return sendStart({ ...outsideDraft.body, confirmOutsideHours: true });
   }
 
   function startAnother() {
@@ -440,6 +476,8 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
     latestTickets.current += 1;
     setTickets({ state: 'idle', officeId: null, options: [] });
     setTicketRequestedServices([]);
+    pastRequestedRef.current = false;
+    setPastRequested(false);
     setPast({ ...EMPTY_PAST });
     setPastStandard({ state: 'idle', data: null, message: null });
     setLock(null);
@@ -767,17 +805,28 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
         </div>
       </Section>
 
-      {!pastAllowed && grantKeys !== null && canRequestAccess(user.role)
-        ? <LockedNotice permissionKey="RECORD_PAST_TRANSACTIONS" role={user.role} message="Recording a transaction that already happened is not open for your office. You don’t have access to this yet." />
-        : null}
-      {pastAllowed ? <Section flat={embedded} title="Late entry" id="past-heading">
+      <Section flat={embedded} title="Late entry" id="past-heading">
         <Checkbox
           id="start-past"
           checked={past.enabled}
+          disabled={pastAccess.showLoading}
           onChange={(e) => togglePast(e.target.checked)}
           label="This was already done. I am recording it now."
           description="Enter the real start and end time. A reason is required, and this transaction will be marked as a late entry in the records. Times are Philippine time. The service standard that was in effect on the start date is used automatically."
         />
+        {pastAccess.showLoading ? (
+          <p className="mt-3 text-sm text-slate-500" role="status" data-testid="past-permission-loading">
+            Checking your access…
+          </p>
+        ) : null}
+        {pastAccess.showWarning ? (
+          <LockedNotice
+            className="mt-3"
+            permissionKey="RECORD_PAST_TRANSACTIONS"
+            role={user.role}
+            message="Recording a transaction that already happened is not open for your office. You don’t have access to this yet."
+          />
+        ) : null}
         {past.enabled ? (
           <div className="mt-4 space-y-4">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -807,7 +856,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
             </div>
           </div>
         ) : null}
-      </Section> : null}
+      </Section>
 
       {lock ? (
         <section className="card border-amber-300 p-5" aria-labelledby="lock-heading" data-testid="unclear-write">
@@ -899,7 +948,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
       <ConfirmDialog
         open={outsideDraft !== null}
         title="Start outside working hours"
-        message="It is outside working hours. The time count starts at the next opening. Start anyway?"
+        message={outsideHoursMessage(outsideDraft?.reason)}
         confirmLabel="Start anyway"
         busyLabel="Creating…"
         busy={submitting}

@@ -191,7 +191,10 @@ describe('the Offices page and the institution code panel (source checks, not a 
     const sheetStart = page.indexOf('data-testid="office-qr-print-sheet"');
     assert.ok(sheetStart !== -1);
     const sheetBlock = page.slice(sheetStart);
-    assert.match(page, /@page \{ margin: 0; \}/);
+    // It also resets the shared landscape @page back to the browser default and hides the shared PUP letterhead:
+    // this ticket sheet is counter signage, not a formal document (see globals.css / PrintLetterhead.js).
+    assert.match(page, /@page \{ size: auto; margin: 0; \}/);
+    assert.match(page, /\.print-header, \.print-footer \{ display: none !important; \}/);
     assert.match(sheetBlock, /<BrandMark/);
     assert.doesNotMatch(sheetBlock, /\/queue\/take\?office=/);
   });

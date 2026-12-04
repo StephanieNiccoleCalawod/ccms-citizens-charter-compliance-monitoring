@@ -1,9 +1,11 @@
 'use client';
 
 import CalculationInfo from '../analytics/CalculationInfo.js';
+import { useMemo } from 'react';
 import Link from 'next/link';
 import { formatDateTime } from '../../lib/ui/date-format.js';
 import { buildUnusualEmptyState, filterScopedUnusual, minutesText } from '../../lib/ui/insights.js';
+import { useDashboardTablePagination } from '../../lib/ui/use-dashboard-table-pagination.js';
 import StatusBanner from '../feedback/StatusBanner.js';
 import Card from '../ui/Card.js';
 import DataTable from '../ui/DataTable.js';
@@ -71,6 +73,8 @@ export default function UnusualCasesPanel({
   error = null,
   embedded = false,
 }) {
+  const unusual = useMemo(() => filterScopedUnusual(overview?.charter?.unusual, scope), [overview, scope]);
+  const unusualPager = useDashboardTablePagination(unusual, unusual);
   if (!overview && !loading && !error) return null;
 
   if (loading && !overview) {
@@ -89,7 +93,6 @@ export default function UnusualCasesPanel({
     );
   }
 
-  const unusual = filterScopedUnusual(overview?.charter?.unusual, scope);
   const emptyState = buildUnusualEmptyState({ overview, scope });
   const minCompleted = emptyState.minCompleted;
 
@@ -142,10 +145,11 @@ export default function UnusualCasesPanel({
     <DataTable
       label="Unusual delays"
       columns={unusualCols}
-      data={unusual}
+      data={unusualPager.rows}
       keyExtractor={(r) => r.transaction_id}
       loading={loading}
       error={error}
+      pagination={unusualPager.pagination}
       emptyMessage="No unusual delays."
       minWidth="38rem"
     />

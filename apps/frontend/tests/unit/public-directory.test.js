@@ -79,13 +79,15 @@ describe('the split-screen directory (source checks, not a browser)', () => {
     assert.ok(hero.includes('placeholder="Search by service or office name"') && hero.includes('Browse all services'));
     assert.ok(hero.includes('<em className="text-[#FFDF00]">what to bring</em>'));
     assert.ok(hero.includes('Every service shows its requirements, steps, and processing time.'));
-    // Primary "Take a Queue Number" (/queue/take) precedes "Browse all services" (/directory) in hero-actions,
-    // and "File a complaint" (/complaint) sits inline beside the helper caption below without requiring login.
+    // Primary "Take a Queue Number" (/queue/take) precedes "Browse all services" (/directory). Public feedback
+    // is one hero control which opens a chooser; complaint status remains a separate direct link.
     const actions = hero.slice(hero.indexOf('data-testid="hero-actions"'));
     assert.ok(actions.indexOf('href="/queue/take"') !== -1 && actions.indexOf('href="/queue/take"') < actions.indexOf('href={DIRECTORY_PATH}'), 'Take a Queue Number precedes Browse all services');
     assert.ok(actions.includes('Take a Queue Number') && hero.includes('flex flex-wrap items-center gap-3'));
-    assert.ok(actions.indexOf('Every service shows its requirements, steps, and processing time.') < actions.indexOf('href="/complaint"'), 'File a complaint follows the helper caption');
-    assert.ok(actions.includes('File a complaint'));
+    assert.ok(actions.includes('Share service feedback'));
+    assert.ok(actions.includes('hero-service-feedback'));
+    assert.ok(actions.includes('Check complaint status'));
+    assert.ok(!actions.includes('hero-file-complaint') && !actions.includes('hero-rate-service'));
     const complaintPage = read('src/app/complaint/page.js');
     assert.ok(complaintPage.includes('ComplaintForm') && !complaintPage.includes('AppShell'), '/complaint is the public form');
     assert.ok(read('src/app/directory/page.js').includes("useSearchParams().get('q')"));
@@ -104,7 +106,7 @@ describe('the split-screen directory (source checks, not a browser)', () => {
   it('has no sidebar: a cream page with a text Back link to the landing page, and the office filter is a select next to the search', () => {
     assert.ok(!dir.includes('Sidebar') && !dir.includes('Background.png') && !dir.includes('BrandMark'));
     assert.ok(dir.includes("const CREAM = '#F8F5F0'"));
-    assert.ok(dir.includes('<Link href="/"') && dir.includes('&larr;</span> Back'));
+    assert.ok(dir.includes('<PageBack href="/">Back to home</PageBack>'));
     assert.ok(dir.includes('id="public-office"') && dir.includes('All offices ({counts.total})'));
   });
   it('the search, the three time filters with A-Z, the numbered rows, View requirements and the pager are all there', () => {

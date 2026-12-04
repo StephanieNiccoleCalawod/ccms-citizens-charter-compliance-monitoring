@@ -1,4 +1,5 @@
 import { ROLES } from 'ccms-shared/roles';
+import { canRequestAccess, extraAccessKeys, hasExtraAccess } from './access.js';
 
 // Rules for recording a past transaction (CC026), as pure functions (no React, no network). The clock is passed in.
 //
@@ -155,4 +156,36 @@ export function roleAllowsPast(me, role) {
   if (role === ROLES.SUPER_ADMIN || role === ROLES.OFFICE_HEAD) return true;
   if (role !== ROLES.OFFICE_STAFF) return false;
   return (me?.what_i_can_do ?? []).some((item) => item.switch_key === 'STAFF_BACKDATE' && item.switch_on === true);
+}
+
+/**
+ * Decides what the Late entry block in StartTransactionForm shows before or after #start-past is clicked:
+ * - `!pastRequested`: status 'idle' (option shown, both past fields and warning hidden).
+ * - `!roleAllowed && me === null`: status 'loading' (permission still loading; wait before showing form or warning).
+ * - `pastAllowed`: status 'allowed' (past-transaction form opens).
+ * - otherwise: status 'denied' (LockedNotice + Request access shown for roles that may request access).
+ */
+export function resolvePastAccessState({ role, me, pastRequested }) {
+  const grantKeys = me === null ? null : extraAccessKeys(me);
+  const hasPastGrant = hasExtraAccess(grantKeys, 'RECORD_PAST_TRANSACTIONS');
+  const roleAllowed = roleAllowsPast(me, role);
+  const pastAllowed = roleAllowed || hasPastGrant;
+  const loading = !roleAllowed && me === null;
+  if (!pastRequested) {
+    return { loading, pastAllowed, status: 'idle', showForm: false, showWarning: false, showLoading: false };
+  }
+  if (loading) {
+    return { loading: true, pastAllowed: false, status: 'loading', showForm: false, showWarning: false, showLoading: true };
+  }
+  if (pastAllowed) {
+    return { loading: false, pastAllowed: true, status: 'allowed', showForm: true, showWarning: false, showLoading: false };
+  }
+  return {
+    loading: false,
+    pastAllowed: false,
+    status: 'denied',
+    showForm: false,
+    showWarning: canRequestAccess(role),
+    showLoading: false,
+  };
 }

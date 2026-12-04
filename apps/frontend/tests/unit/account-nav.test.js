@@ -99,7 +99,7 @@ describe('AccountShell renders per-page links and the connector for the grouped 
   });
   it('uses the same maroon sidebar palette as the main AppShell', () => {
     const app = read('src/components/layout/AppShell.js');
-    for (const token of ['bg-pup-maroon', 'bg-white/15', 'text-[#E5B53A]', 'border-white/10']) {
+    for (const token of ['bg-pup-maroon', 'bg-pup-maroon-active', 'hover:bg-pup-maroon-active/60', 'text-white/90', 'ring-gold-400', 'border-white/10']) {
       assert.ok(shell.includes(token) && app.includes(token), token);
     }
   });

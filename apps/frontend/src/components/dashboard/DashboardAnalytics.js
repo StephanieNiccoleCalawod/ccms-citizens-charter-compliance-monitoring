@@ -9,15 +9,16 @@ import {
   dashboardTrendPulse,
   fetchOfficeModels,
 } from '../../lib/api/analytics.js';
-import { OFFICES_API, SERVICES_API } from '../../lib/api/catalogue.js';
-import { fetchAllPages } from '../../lib/api/client.js';
+import { getCachedOffices, getCachedServices } from '../../lib/api/catalogue.js';
 import { getInsightsOverview } from '../../lib/api/insights.js';
 import { getRatingSummary } from '../../lib/api/ratings.js';
+import { formatDateRange } from '../../lib/ui/date-format.js';
 import { hasSatisfaction, lowRatingRows, withSatisfactionTab } from '../../lib/ui/case-flags.js';
-import { apiFetch } from '../../lib/auth/session.js';
 import { canViewInsights, insightsScope, updatedLabel } from '../../lib/ui/analytics.js';
-import { PERIODS, buildDashboardTabs, dashboardAuditCounts } from '../../lib/ui/insights.js';
+import { PERIODS, buildDashboardTabs, currentHalfYearRange, dashboardAuditCounts } from '../../lib/ui/insights.js';
+import { reconcileServiceSelection, serviceFilterOptions } from '../../lib/ui/service-performance.js';
 import TermPeriodOptions, { useTerms } from '../forms/TermPeriodOptions.js';
+import SearchableSelect from '../forms/SearchableSelect.js';
 import { termPeriodText } from '../../lib/ui/term-period.js';
 import { useAnalytics } from '../../lib/ui/useAnalytics.js';
 import StatusBanner from '../feedback/StatusBanner.js';
@@ -31,6 +32,7 @@ import KeyInsightsPanel from './KeyInsightsPanel.js';
 import LateRiskPanel from './LateRiskPanel.js';
 import RequestForecastSection from './RequestForecastSection.js';
 import ServiceCharterPanel from './ServiceCharterPanel.js';
+import ServicePerformancePanel from './ServicePerformancePanel.js';
 import CaseFlagsPanel from './CaseFlagsPanel.js';
 import ClientSatisfactionPanel from './ClientSatisfactionPanel.js';
 import UnusualCasesPanel from './UnusualCasesPanel.js';
@@ -66,7 +68,7 @@ function Loading() {
 
 /**
  * Main Dashboard analytics overview (live backend APIs only).
- * Order: DashboardHeader -> 4 KPI Summary Cards -> Period/Office filters -> Compliance Trend + Expected Request Volume ->
+ * Order: DashboardHeader -> Office scope -> Period/Service filters -> 4 KPI Summary Cards -> Compliance Trend + Expected Request Volume ->
  * Deadline Risk Monitoring + Key Insights -> Office Performance Overview -> About analytics.
  */
 export default function DashboardAnalytics({ user }) {
@@ -78,10 +80,13 @@ function LiveDashboardAnalytics({ user }) {
   const scope = useMemo(() => insightsScope({ role: user.role, officeId: user.officeId }), [user.role, user.officeId]);
   const isCampusRole = scope.kind === 'campus';
 
-  const [period, setPeriod] = useState('monthly');
+  const [period, setPeriod] = useState('half_year');
+  // Resolve the default before the first request. Other period choices keep their established server-side resolution.
+  const periodRange = useMemo(() => (period === 'half_year' ? currentHalfYearRange() : {}), [period]);
   const termState = useTerms();
   const termText = termPeriodText(period, termState.terms);
   const [selectedOfficeId, setSelectedOfficeId] = useState('');
+  const [selectedServiceId, setSelectedServiceId] = useState(''); // UAT-04: '' is "All services"
   const [activeTab, setActiveTab] = useState('overview');
   const [offices, setOffices] = useState([]);
   const [services, setServices] = useState([]);
@@ -96,6 +101,12 @@ function LiveDashboardAnalytics({ user }) {
   const modelReqSeqRef = useRef(0);
   const loadedModelOfficeRef = useRef('');
   const modelOffice = scope.kind === 'office' ? (scope.officeId ?? '') : selectedOfficeId;
+  // UAT-04: the Service dropdown lists the active services of that same office scope (every active service,
+  // campus-wide, before one is chosen). Derived at render time, not reset in an effect: if the office changes
+  // and the previous pick no longer belongs to it, this naturally falls back to "All services" on its own.
+  const serviceOptions = useMemo(() => serviceFilterOptions(services, modelOffice), [services, modelOffice]);
+  const dashboardServiceOptions = useMemo(() => [{ value: '', label: 'All services' }, ...serviceOptions], [serviceOptions]);
+  const activeServiceId = reconcileServiceSelection(selectedServiceId, serviceOptions);
   const modelOfficeRef = useRef(modelOffice);
   useEffect(() => {
     modelOfficeRef.current = modelOffice;
@@ -104,7 +115,7 @@ function LiveDashboardAnalytics({ user }) {
   useEffect(() => {
     if (!scope.ok) return undefined;
     let live = true;
-    Promise.allSettled([fetchAllPages(OFFICES_API, apiFetch), fetchAllPages(SERVICES_API, apiFetch)]).then(([o, s]) => {
+    Promise.allSettled([getCachedOffices(), getCachedServices()]).then(([o, s]) => {
       if (!live) return;
       if (o.status === 'fulfilled') setOffices((o.value ?? []).filter((item) => item.is_active !== false));
       if (s.status === 'fulfilled') setServices((s.value ?? []).filter((item) => item.is_active !== false));
@@ -150,13 +161,13 @@ function LiveDashboardAnalytics({ user }) {
 
   const [{ status, data: overview, lastUpdated, refreshing, refreshError, error }] = useAnalytics({
     enabled: scope.ok,
-    deps: [period, selectedOfficeId, scope.kind, scope.officeId],
+    deps: [period, periodRange.from, periodRange.to, selectedOfficeId, selectedServiceId, scope.kind, scope.officeId],
     load: async () => {
       const requestedOffice = isCampusRole ? selectedOfficeId : '';
       const activeTarget = isCampusRole ? selectedOfficeId : (scope.officeId ?? '');
       const background = Boolean(activeTarget) && loadedModelOfficeRef.current === activeTarget;
       // The risk and forecast cards show "Choose an office" when Whole campus is active instead of defaulting to one office.
-      const overviewRequest = getInsightsOverview({ period, officeId: requestedOffice });
+      const overviewRequest = getInsightsOverview({ period, ...periodRange, officeId: requestedOffice, serviceId: activeServiceId });
       loadModels(activeTarget, { background }).catch(() => {});
       return overviewRequest;
     },
@@ -259,6 +270,10 @@ function LiveDashboardAnalytics({ user }) {
   if (status === 'error' && !overview) return <StatusBanner variant="error" message={error} />;
 
   const forecastScopeNote = activeModelOfficeName;
+  // Half-year has concrete Manila bounds immediately, before the first analytics answer returns. Other selections
+  // use the answer's resolved range; a term has its own source-of-truth range from SMS.
+  const periodRangeText = termText
+    ?? (periodRange.from && periodRange.to ? formatDateRange(periodRange.from, periodRange.to) : formatDateRange(overview?.from, overview?.to));
 
   return (
     <div
@@ -277,17 +292,28 @@ function LiveDashboardAnalytics({ user }) {
         refreshing={refreshing}
       />
 
-      {refreshError ? (
-        <StatusBanner
-          variant="error"
-          message={`The latest refresh failed, so these figures are from ${lastUpdated ? updatedLabel(lastUpdated).replace(/^Updated /, '') : 'earlier'}. ${refreshError}`}
-        />
-      ) : null}
+      <div
+        role="group"
+        aria-label="Dashboard analytics filters"
+        className="flex flex-wrap items-start gap-3"
+        data-testid="dashboard-filter-area"
+      >
+        {isCampusRole ? (
+          <div className="w-[200px] max-w-full shrink-0">
+            <label htmlFor="dashboard-office" className="label">Office scope</label>
+            <SearchableSelect
+              id="dashboard-office"
+              options={[{ value: '', label: 'Whole campus' }, ...offices.map((o) => ({ value: o.office_id, label: o.office_name }))]}
+              value={selectedOfficeId}
+              onChange={setSelectedOfficeId}
+              placeholder="Whole campus"
+              clearable={false}
+              data-testid="dashboard-office"
+            />
+          </div>
+        ) : null}
 
-      <ComplianceKpiGrid kpis={kpis} />
-
-      <div role="group" aria-label="Dashboard analytics filters" className="flex flex-wrap items-end justify-end gap-4">
-        <div className="w-full sm:w-48">
+        <div className="w-[170px] max-w-full shrink-0">
           <label htmlFor="dashboard-period" className="label">Period</label>
           <select
             id="dashboard-period"
@@ -299,24 +325,31 @@ function LiveDashboardAnalytics({ user }) {
             {PERIODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             <TermPeriodOptions terms={termState.terms} />
           </select>
-          {termText ? <p className="mt-1 text-xs text-slate-500" data-testid="term-period-text">{termText}</p> : null}
+          {periodRangeText ? <p className="mt-1 text-xs text-slate-500" data-testid="dashboard-period-range">{periodRangeText}</p> : null}
         </div>
-        {isCampusRole ? (
-          <div className="w-full sm:w-72">
-            <label htmlFor="dashboard-office" className="label">Office</label>
-            <select
-              id="dashboard-office"
-              className="input select-chevron"
-              value={selectedOfficeId}
-              onChange={(e) => setSelectedOfficeId(e.target.value)}
-              data-testid="dashboard-office"
-            >
-              <option value="">Whole campus</option>
-              {offices.map((o) => <option key={o.office_id} value={o.office_id}>{o.office_name}</option>)}
-            </select>
-          </div>
-        ) : null}
+        <div className="w-[220px] max-w-full shrink-0">
+          <label htmlFor="dashboard-service" className="label">Service</label>
+          <SearchableSelect
+            id="dashboard-service"
+            options={dashboardServiceOptions}
+            value={activeServiceId}
+            onChange={setSelectedServiceId}
+            placeholder="All services"
+            noMatchText="No service matches what you typed."
+            clearable={false}
+            data-testid="dashboard-service"
+          />
+        </div>
       </div>
+
+      {refreshError ? (
+        <StatusBanner
+          variant="error"
+          message={`The latest refresh failed, so these figures are from ${lastUpdated ? updatedLabel(lastUpdated).replace(/^Updated /, '') : 'earlier'}. ${refreshError}`}
+        />
+      ) : null}
+
+      <ComplianceKpiGrid kpis={kpis} />
 
       <Tabs
         variant="analytics"
@@ -362,10 +395,12 @@ function LiveDashboardAnalytics({ user }) {
       </div>
 
       <div {...tabPanelProps('dashboard', 'charter')} hidden={activeTab !== 'charter'} className="space-y-4 focus:outline-none">
+        <ServicePerformancePanel overview={overview} names={names} />
         <ServiceCharterPanel
           key={`${period}:${selectedOfficeId}`}
           overview={overview}
           period={period}
+          periodRange={periodRange}
           offices={offices}
           services={services}
           servicesLoaded={catalogueLoaded}

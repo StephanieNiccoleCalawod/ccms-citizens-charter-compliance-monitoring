@@ -1,9 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import PageBack from '../../components/ui/PageBack.js';
 import { ROLES } from 'ccms-shared/roles';
 import AppShell from '../../components/layout/AppShell.js';
-import Button from '../../components/ui/Button.js';
 import RowActionMenu from '../../components/ui/RowActionMenu.js';
 import StatusBanner from '../../components/feedback/StatusBanner.js';
 import { getRegistrySummary, isRegistryDemo, listRegistryImports, registryFetcher } from '../../lib/api/registry.js';
@@ -28,7 +28,7 @@ function HistoryIcon() {
   );
 }
 
-function RegistryManager({ view, onBack }) {
+function RegistryManager({ view }) {
   const demo = isRegistryDemo();
   const [summary, setSummary] = useState({ loading: true, data: null, error: null });
   const [history, setHistory] = useState({ loading: true, items: [], error: null });
@@ -63,7 +63,6 @@ function RegistryManager({ view, onBack }) {
   if (view === 'history') {
     return (
       <div className="space-y-4">
-        <Button variant="secondary" onClick={onBack}>&larr; Back to Registry</Button>
         <ImportHistory history={history} />
       </div>
     );
@@ -87,6 +86,7 @@ export default function RegistryPage() {
   return (
     <AppShell
       title={heading.title}
+      eyebrow={view === 'history' ? <PageBack onClick={() => setView('main')}>Back to registry</PageBack> : null}
       subtitle={heading.subtitle}
       allowedRoles={[ROLES.SUPER_ADMIN]}
       headerRight={
@@ -100,7 +100,7 @@ export default function RegistryPage() {
         ) : null
       }
     >
-      <RegistryManager view={view} onBack={() => setView('main')} />
+      <RegistryManager view={view} />
     </AppShell>
   );
 }

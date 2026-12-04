@@ -178,9 +178,10 @@ describe('CC056 screens (source checks)', () => {
     assert.match(read('src/components/transactions/StartTransactionForm.js'), /roleAllowsPast\(me, user\.role\)/);
     assert.ok(read('src/components/account/PermissionSwitches.js').includes('view.switches.map'));
   });
-  it('the password form never shows a saved message before the server answers, and clears the passwords after', () => {
-    const form = read('src/components/account/ChangePasswordForm.js');
-    assert.ok(form.indexOf('await save(') < form.indexOf('notify.success('));
-    assert.match(form, /setValues\(\{ current: '', next: '', confirm: '' \}\)/);
+  it('the password modal never shows a saved message before the server answers, and clears the passwords after', () => {
+    const modal = read('src/components/account/ChangePasswordModal.js');
+    assert.ok(modal.indexOf('await save(') < modal.indexOf('notify.success('));
+    assert.match(modal, /const EMPTY_VALUES = \{ current: '', next: '', confirm: '' \};/);
+    assert.match(modal, /setValues\(EMPTY_VALUES\)/);
   });
 });

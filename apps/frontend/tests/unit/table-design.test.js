@@ -126,6 +126,8 @@ describe('pagination is the one shared Pager', () => {
     assert.match(pager, /aria-label="Next page"/);
     assert.match(pager, /className="page-current"/);
     assert.match(pager, /aria-current="page"/);
+    assert.match(pager, /\{first\}&ndash;\{last\} of \{total\}/);
+    assert.match(pager, /data-testid="pagination-range"/);
     assert.match(pager, /disabled=\{page <= 1 \|\| loading\}/);
     assert.match(pager, /disabled=\{page >= pages \|\| loading\}/);
     assert.match(pager, /table-pager/);

@@ -9,6 +9,14 @@ import { useState } from 'react';
 // sessionStorage for state that only needs to survive this tab's current session, not a reload.
 const store = new Map();
 
+// A destination page can update a remembered value before navigating back to the page that owns it. This is
+// deliberately separate from the hook: the Reports detail page, for example, saves or publishes a report and
+// then returns to a fresh Reports list component.
+export function setPersistentValue(key, value) {
+  store.set(key, value);
+  return value;
+}
+
 export function usePersistentState(key, initial) {
   const [value, setValue] = useState(() => (store.has(key) ? store.get(key) : initial));
   function set(next) {

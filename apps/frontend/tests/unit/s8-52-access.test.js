@@ -39,4 +39,11 @@ describe('S8-52 Request Access screens', () => {
     const src = read('components/access/AccessPage.js');
     for (const t of ['Grant', 'Deny', 'Active access', 'Ends soon', 'Remove', 'DateHint']) assert.ok(src.includes(t), t);
   });
+  it('Ask for access opens in a modal from a single button, and the shortcut still prefills it', () => {
+    const src = read('components/access/AccessPage.js');
+    assert.ok(src.includes('data-testid="access-open"'));
+    assert.ok(src.includes('<Modal open={open} title="Ask for access"'));
+    assert.ok(src.includes('id="access-request-form"'));
+    assert.ok(src.includes('useState(Boolean(prefill))'));
+  });
 });

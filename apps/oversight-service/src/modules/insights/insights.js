@@ -196,6 +196,7 @@ export function buildServicePerformance(groups, { from, to, now }) {
   const pct = (count, judged) => (judged > 0 ? oneDecimal((count / judged) * 100) : null);
   const services = groups.map((g) => {
     const judged = g.results.on_time + g.results.late_total;
+    const measured = g.calculations?.average_minutes?.data_used?.record_count ?? 0;
     return {
       service_id: g.service_id,
       completed: g.outcomes.completed,
@@ -203,10 +204,14 @@ export function buildServicePerformance(groups, { from, to, now }) {
       on_time: g.results.on_time, on_time_rate: g.results.on_time_rate,
       late: g.results.late_total, late_rate: pct(g.results.late_total, judged),
       early: g.early.count, early_rate: pct(g.early.count, judged), average_early_margin_minutes: g.early.average_margin_minutes,
-      average_minutes: g.time.average_minutes, median_minutes: g.time.median_minutes, p90_minutes: g.time.p90_minutes,
+      // The KPI module's measured completions use finite elapsed_working_minutes under the established working-time rules.
+      measured, average_minutes: g.time.average_minutes, median_minutes: g.time.median_minutes, p90_minutes: g.time.p90_minutes,
       too_few: judged < MIN_CELL_COMPLETED,
     };
-  }).sort((a, b) => String(a.service_id).localeCompare(String(b.service_id)));
+  // A service without a classified completion has no rate denominator. Omit it so the existing dashboard
+  // table uses its established empty state instead of presenting missing data as a 0% performance result.
+  }).filter((service) => service.judged > 0)
+    .sort((a, b) => String(a.service_id).localeCompare(String(b.service_id)));
   const note = (shows, steps, method, count) => calculation({ shows, steps, count, method, from, to, at: now,
     source: 'analytics_transactions', basis: 'Manila dates; completed results by end date, auto-closed by start date.',
     parameters: { minimum_judged: MIN_CELL_COMPLETED } });

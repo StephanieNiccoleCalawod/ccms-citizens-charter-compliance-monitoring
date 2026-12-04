@@ -141,14 +141,19 @@ export const Complaint = new EntitySchema({
 // Sprint 7 CC029/CC030/CC031: an office's accomplishment report for a period. figures is the KPI module's answer for the office
 // (total plus one entry per service, with service and office names kept as they were when generated); once PUBLISHED it is frozen.
 // The CHECK, the partial unique indexes and the grants are created in after-sync / migrations/1794700000000-Cc029Reports.js.
-// No foreign keys: every ID belongs to another service, or points at another version of the same report.
+// officeId/serviceId are nullable: null officeId is a Super Admin "Whole Office" (all offices) report; null serviceId (with a
+// named officeId) is an Office Head "Whole Service" report (every service in their office). Both added in
+// migrations/<ts>-ReportsOfficeServiceScope.js. No foreign keys: every ID belongs to another service, or points at another
+// version of the same report.
 export const Report = new EntitySchema({
   name: 'Report',
   tableName: 'reports',
   columns: {
     reportId: { name: 'report_id', type: 'uuid', primary: true, primaryKeyConstraintName: 'reports_pkey' },
-    officeId: { name: 'office_id', type: 'uuid' },
+    officeId: { name: 'office_id', type: 'uuid', nullable: true },
     officeName: { name: 'office_name', type: 'varchar', length: 200, nullable: true },
+    serviceId: { name: 'service_id', type: 'uuid', nullable: true },
+    serviceName: { name: 'service_name', type: 'varchar', length: 200, nullable: true },
     periodType: { name: 'period_type', type: 'varchar', length: 12 },
     periodFrom: { name: 'period_from', type: 'date' },
     periodTo: { name: 'period_to', type: 'date' },
@@ -165,10 +170,13 @@ export const Report = new EntitySchema({
   },
 });
 
-// A personal accomplishment report belongs to exactly one Office Staff member. It is a snapshot generated from
-// Operations, first kept as a DRAFT, then frozen by that same person through the Upload action. It deliberately
-// lives apart from the official office reports above: personal reports never replace, publish, or expose an office
-// report. Constraints, indexes and grants are in after-sync / migration 1796100000000.
+// A personal report belongs to exactly one person, generated from Operations, first kept as a DRAFT, then frozen by
+// that same person through Publish. It deliberately lives apart from the official office reports above: personal
+// reports never replace, publish, or expose an office report. `kind` tells apart the two features that share this one
+// table: 'person' (Report by Person, an Office Staff/Office Head snapshot of someone's own or their office's figures)
+// and 'transaction' (the Office Staff Transaction Report, generated from Operations' my-log) - without it, a Report by
+// Person draft and a Transaction Report draft for the same person and period would collide on the same unique index.
+// Constraints, indexes and grants are in after-sync / migrations 1796100000000 and <ts>-PersonalReportsKind.
 export const PersonalReport = new EntitySchema({
   name: 'PersonalReport',
   tableName: 'personal_reports',
@@ -177,12 +185,33 @@ export const PersonalReport = new EntitySchema({
     officeId: { name: 'office_id', type: 'uuid' },
     personId: { name: 'person_id', type: 'uuid' },
     personName: { name: 'person_name', type: 'varchar', length: 200, nullable: true },
+    kind: { type: 'varchar', length: 20, default: 'person' },
     periodFrom: { name: 'period_from', type: 'date' },
     periodTo: { name: 'period_to', type: 'date' },
     status: { type: 'varchar', length: 12 },
     figures: { type: 'jsonb' },
     generatedAt: { name: 'generated_at', type: 'timestamptz', default: () => 'now()' },
     publishedAt: { name: 'published_at', type: 'timestamptz', nullable: true },
+  },
+});
+
+// Opens-at/closes-at window during which an Office Staff member may publish their own Transaction Report (never a
+// Report by Person, which has no window). One row per office: Super Admin may set any office's window, an Office
+// Head only their own. No row means no window configured yet (and Publish stays disabled with a reason); the API
+// writes both boundaries together.
+// `version` guards against two people saving over each other, the same optimistic-locking idea `office_schedules`
+// already uses (CC048), without that table's separate `*_versions` companion since contention here is far lower - one
+// office at a time. The CHECK, and the grants, are created in after-sync / migrations/<ts>-SubmissionWindows.js.
+export const SubmissionWindow = new EntitySchema({
+  name: 'SubmissionWindow',
+  tableName: 'submission_windows',
+  columns: {
+    officeId: { name: 'office_id', type: 'uuid', primary: true, primaryKeyConstraintName: 'submission_windows_pkey' },
+    opensAt: { name: 'opens_at', type: 'timestamptz', nullable: true },
+    closesAt: { name: 'closes_at', type: 'timestamptz', nullable: true },
+    version: { type: 'int', default: 1 },
+    updatedBy: { name: 'updated_by', type: 'uuid', nullable: true },
+    updatedAt: { name: 'updated_at', type: 'timestamptz', default: () => 'now()' },
   },
 });
 
@@ -198,4 +227,4 @@ export const NotificationRead = new EntitySchema({
   },
 });
 
-export const entities = [AuditLog, AnalyticsTransaction, AnalyticsBackfillState, AnalyticsTombstone, Complaint, RateLimitHit, Report, PersonalReport, NotificationRead];
+export const entities = [AuditLog, AnalyticsTransaction, AnalyticsBackfillState, AnalyticsTombstone, Complaint, RateLimitHit, Report, PersonalReport, SubmissionWindow, NotificationRead];

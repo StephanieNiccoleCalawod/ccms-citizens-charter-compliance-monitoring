@@ -27,7 +27,7 @@ export function scopesFor(role) {
 export const canSeePeopleReport = (role) => scopesFor(role).length > 0;
 
 /** The query for the request, or { error } when something is missing. Dates are Manila calendar dates (YYYY-MM-DD).
- * A Super Admin's "Whole office" may leave the office out entirely (S8-6x): every office combined, not one. */
+ * A Super Admin's "Whole office" explicitly marks wholeOffice so every office combined is never implied by omission. */
 export function buildPeopleQuery({ role, scope, officeId, personId, from, to, user }) {
   const own = role === ROLES.OFFICE_STAFF;
   const allOffices = role === ROLES.SUPER_ADMIN && scope === 'office';
@@ -37,7 +37,14 @@ export function buildPeopleQuery({ role, scope, officeId, personId, from, to, us
   if (from > to) return { error: 'The first date must not be after the last date.' };
   const chosen = own ? 'person' : scope;
   if (chosen === 'person' && !own && !personId) return { error: 'Choose a person.' };
-  return { scope: chosen, officeId: allOffices ? undefined : office, personId: chosen === 'person' ? (own ? user.id : personId) : undefined, from, to };
+  return {
+    scope: chosen,
+    ...(allOffices ? { wholeOffice: true } : {}),
+    officeId: allOffices ? undefined : office,
+    personId: chosen === 'person' ? (own ? user.id : personId) : undefined,
+    from,
+    to,
+  };
 }
 
 export function peopleFailureMessage(failure) {

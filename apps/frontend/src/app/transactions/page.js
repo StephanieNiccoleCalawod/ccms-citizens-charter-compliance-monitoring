@@ -18,10 +18,9 @@ import StatusBadge from '../../components/ui/StatusBadge.js';
 import TableShell, { Table, Th } from '../../components/ui/TableShell.js';
 import TableState from '../../components/ui/TableState.js';
 import Pager from '../../components/navigation/Pager.js';
-import { OFFICES_API } from '../../lib/api/catalogue.js';
+import { getCachedOffices } from '../../lib/api/catalogue.js';
 import { listCounters } from '../../lib/api/operations.js';
 import { listSelectableServices, listTransactionPage } from '../../lib/api/transactions.js';
-import { apiFetch } from '../../lib/auth/session.js';
 import { COMPLIANCE_LABELS, NOT_RECORDED_LABEL, complianceState, outcomeLabel, transactionStatusBadge } from '../../lib/ui/complete-transaction.js';
 import { formatDateTime } from '../../lib/ui/date-format.js';
 import { splitDateTime } from '../../lib/ui/audit-log.js';
@@ -110,12 +109,12 @@ function TransactionList({ user }) {
     let cancelled = false;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- first load of the list the address bar describes
     run(start.filters, start.page, start.pageSize);
-    Promise.allSettled([listSelectableServices(), readOnly ? Promise.resolve(null) : listCounters(undefined), campusWide ? apiFetch(OFFICES_API) : Promise.resolve(null)]).then(([services, counters, offices]) => {
+    Promise.allSettled([listSelectableServices(), readOnly ? Promise.resolve(null) : listCounters(undefined), campusWide ? getCachedOffices() : Promise.resolve(null)]).then(([services, counters, offices]) => {
       if (cancelled) return;
       setOptions({
         services: services.status === 'fulfilled' ? services.value : [],
         counters: counters.status === 'fulfilled' ? counters.value?.items ?? [] : [],
-        offices: offices.status === 'fulfilled' ? offices.value?.items ?? [] : [],
+        offices: offices.status === 'fulfilled' ? offices.value ?? [] : [],
       });
     });
     return () => {

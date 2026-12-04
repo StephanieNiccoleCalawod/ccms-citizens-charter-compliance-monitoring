@@ -85,7 +85,7 @@ describe('CC039 Take a ticket', () => {
     const page = read('components/queue/TakeTicketForm.js');
     assert.ok(!/name="(name|email|phone)"|type="email"|autoComplete="name"/.test(page));
     assert.doesNotMatch(page, /Choose an office/);
-    assert.match(page, /href="\/"[\s\S]*?&larr;<\/span>\s*Back/);
+    assert.match(page, /<PageBack href="\/"[^>]*>Back to home<\/PageBack>/);
     assert.match(read('components/public/LandingHero.js'), /href="\/queue\/take"/);
     assert.doesNotMatch(read('components/layout/PublicHeader.js'), /href="\/queue\/take"/);
   });

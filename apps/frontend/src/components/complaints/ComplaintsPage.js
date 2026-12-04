@@ -25,7 +25,7 @@ const NO_FILTERS = { officeId: '', status: '', overdue: false };
 const Overdue = ({ show }) => (show ? <StatusBadge variant="overdue" className="ml-2" data-testid="complaint-overdue">Overdue</StatusBadge> : null);
 const Status = ({ status }) => <StatusBadge variant={status}>{STATUS_LABEL[status] ?? status}</StatusBadge>;
 
-function Detail({ complaint, role, onBack, onChanged }) {
+function Detail({ complaint, role, onChanged }) {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState(false);
@@ -53,7 +53,6 @@ function Detail({ complaint, role, onBack, onChanged }) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button variant="secondary" onClick={onBack}>Back to complaints</Button>
         <div className="flex flex-wrap gap-2">
           {actions.acknowledge ? <Button disabled={Boolean(busy)} loading={busy === 'ack'} loadingLabel="Acknowledging…" onClick={acknowledge} data-testid="complaint-acknowledge">Acknowledge</Button> : null}
           {actions.resolve ? <Button disabled={Boolean(busy)} onClick={() => { setProblem(''); setConfirm(true); }} data-testid="complaint-resolve">Resolve with a reply</Button> : null}
@@ -93,7 +92,7 @@ function Detail({ complaint, role, onBack, onChanged }) {
   );
 }
 
-export default function ComplaintsPage({ user }) {
+export default function ComplaintsPage({ user, setPageBack }) {
   const [offices, setOffices] = useState([]);
   const [filters, setFilters] = useState(NO_FILTERS);
   const [page, setPage] = useState(1);
@@ -119,6 +118,11 @@ export default function ComplaintsPage({ user }) {
   }, [filters, page, pageSize]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- read the list again when the filters or page change (load also serves "Back")
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    if (!setPageBack) return undefined;
+    setPageBack(complaint ? () => () => { setComplaint(null); load(); } : null);
+    return () => setPageBack(null);
+  }, [complaint, load, setPageBack]);
 
   async function open(target) {
     setOpening(true); setError('');
@@ -128,7 +132,7 @@ export default function ComplaintsPage({ user }) {
   useEffect(() => { if (openId && /^[0-9a-f-]{36}$/i.test(openId)) { router.replace('/complaints'); open({ complaint_id: openId }); } }, [openId]);
   const setFilter = (key) => (event) => { setPage(1); setFilters((f) => ({ ...f, [key]: event.target.value })); };
 
-  if (complaint) return <Detail key={complaint.complaint_id} complaint={complaint} role={user.role} onBack={() => { setComplaint(null); load(); }} onChanged={setComplaint} />;
+  if (complaint) return <Detail key={complaint.complaint_id} complaint={complaint} role={user.role} onChanged={setComplaint} />;
 
   const columns = [
     { key: 'reference', header: 'Reference', render: (c) => <span className="td-id">{c.reference}</span> },

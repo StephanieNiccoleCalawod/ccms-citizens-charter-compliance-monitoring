@@ -9,10 +9,12 @@ import { periodParams } from '../ui/term-period.js';
 export const INSIGHTS_API = '/api/logs/analytics/insights';
 export const OPERATIONS_ANALYTICS_API = '/api/operations/analytics';
 
-export const getInsightsOverview = ({ period, officeId } = {}, fetcher = apiFetch) =>
-  fetcher(`${INSIGHTS_API}/overview${toQuery({ ...periodParams(period), office_id: officeId })}`);
-export const getInsightsCell = ({ officeId, serviceId, period } = {}, fetcher = apiFetch) =>
-  fetcher(`${INSIGHTS_API}/cell${toQuery({ office_id: officeId, service_id: serviceId, period })}`);
+// UAT-04: an optional Service filter, scoped to the chosen office ("All services" sends none). The Dashboard's
+// initial half-year request also supplies its resolved Manila from/to range, so it stays stable across a boundary.
+export const getInsightsOverview = ({ period, date, from, to, officeId, serviceId } = {}, fetcher = apiFetch) =>
+  fetcher(`${INSIGHTS_API}/overview${toQuery({ ...periodParams(period), date, from, to, office_id: officeId, service_id: serviceId })}`);
+export const getInsightsCell = ({ officeId, serviceId, period, date, from, to } = {}, fetcher = apiFetch) =>
+  fetcher(`${INSIGHTS_API}/cell${toQuery({ office_id: officeId, service_id: serviceId, ...periodParams(period), date, from, to })}`);
 export const getOfficeLateRisk = (officeId, fetcher = apiFetch) => fetcher(`${OPERATIONS_ANALYTICS_API}/late-risk${toQuery({ officeId })}`);
 export const getOfficeForecast = (officeId, fetcher = apiFetch) => fetcher(`${OPERATIONS_ANALYTICS_API}/forecast${toQuery({ officeId })}`);
 export const retrainOfficeModels = (officeId, fetcher = apiFetch) =>

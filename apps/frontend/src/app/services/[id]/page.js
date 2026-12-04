@@ -5,9 +5,9 @@ import { notify } from '../../../lib/ui/notify.js';
 import { saveFailureMessage, savedMessage } from '../../../lib/ui/save-feedback.js';
 import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
-import Link from 'next/link';
 import { ROLES } from 'ccms-shared/roles';
 import AppShell from '../../../components/layout/AppShell.js';
+import PageBack from '../../../components/ui/PageBack.js';
 import ConfirmDialog from '../../../components/dialogs/ConfirmDialog.js';
 import DiscardChangesDialog from '../../../components/dialogs/DiscardChangesDialog.js';
 import ErrorBanner from '../../../components/feedback/ErrorBanner.js';
@@ -19,7 +19,7 @@ import DateHint from '../../../components/forms/DateHint.js';
 import ServiceForm, { formToBody, serviceToForm } from '../../../components/forms/ServiceForm.js';
 import { FieldError, FieldWarning, RequiredMark } from '../../../components/forms/Field.js';
 import { formatDate } from '../../../lib/ui/date-format.js';
-import { CATALOGUE_API, classificationLabel, scopeLabel, standardText, standardWarning, transactionTypesText } from '../../../lib/api/catalogue.js';
+import { CATALOGUE_API, classificationLabel, clearCatalogueCache, scopeLabel, standardText, standardWarning, transactionTypesText } from '../../../lib/api/catalogue.js';
 import { apiFetch } from '../../../lib/auth/session.js';
 import { useFormDirty } from '../../../lib/ui/useFormDirty.js';
 import { useDiscardGuard } from '../../../lib/ui/useDiscardGuard.js';
@@ -32,9 +32,9 @@ const EMPTY_STANDARD = { duration_days: '0', duration_hours: '0', duration_minut
 const EMPTY_DOC = { document_name: '', is_mandatory: true, notes: '' };
 
 const NOT_SET = 'Not set';
-const DETAIL_CARD = 'card p-6';
-const CARD_TITLE = 'font-sans text-xl font-bold text-maroon-900';
-const HEADER_CHIP = 'rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white';
+const DETAIL_CARD = 'card p-5 sm:p-6';
+const CARD_TITLE = 'font-sans text-lg font-bold text-maroon-900';
+const HEADER_CHIP = 'rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700';
 const GLANCE_LABEL = 'text-xs font-bold uppercase tracking-wider text-slate-500';
 const GLANCE_VALUE = 'mt-1 text-sm text-slate-900';
 const GLANCE_EMPTY = 'mt-1 text-sm text-slate-500';
@@ -106,6 +106,7 @@ function ServiceDetail({ user, id }) {
       setEditErrors({});
       try {
         await apiFetch(`${API}/services/${id}`, { method: 'PUT', body: formToBody(editForm, false) });
+        clearCatalogueCache();
         setEditForm(null);
         notify.success(savedMessage('Service', 'updated')); // only after the server confirmed
         await reload();
@@ -191,7 +192,10 @@ function ServiceDetail({ user, id }) {
     try {
       if (confirm.kind === 'document') await apiFetch(`${API}/services/${id}/documents/${confirm.item.document_id}`, { method: 'DELETE' });
       else if (confirm.kind === 'standard') await apiFetch(`${API}/services/${id}/standards/${confirm.item.standard_id}`, { method: 'DELETE' });
-      else await apiFetch(`${API}/services/${id}/${confirm.kind}`, { method: 'PATCH' });
+      else {
+        await apiFetch(`${API}/services/${id}/${confirm.kind}`, { method: 'PATCH' });
+        clearCatalogueCache();
+      }
       setConfirm(null);
       notify.success(
         confirm.kind === 'document' ? savedMessage('Document', 'deleted') : confirm.kind === 'standard' ? savedMessage('Standard version', 'deleted') : savedMessage('Service', confirm.kind === 'reactivate' ? 'reactivated' : 'deactivated'),
@@ -227,17 +231,17 @@ function ServiceDetail({ user, id }) {
   }[confirm?.kind ?? 'deactivate'];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <ErrorBanner message={state.error} onDismiss={() => setState((s) => ({ ...s, error: null }))} />
 
-      <header className="rounded-2xl bg-pup-maroon px-5 py-4 text-white sm:px-6">
+      <header className="rounded-xl border border-slate-300 bg-white px-5 py-4 shadow-sm sm:px-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1 basis-80">
-            <p className="text-xs font-bold uppercase tracking-wider text-gold-400">
+            <p className="text-xs font-bold uppercase tracking-wider text-maroon-800">
               {service.office_name} &middot; {service.office_code}
             </p>
-            <h2 className="mt-1 break-words font-sans text-xl font-bold leading-tight text-white sm:text-2xl">{service.service_name}</h2>
-            <p className="mt-1.5 break-all text-sm text-white/90">
+            <h2 className="mt-1 break-words font-sans text-xl font-bold leading-tight text-slate-900 sm:text-2xl">{service.service_name}</h2>
+            <p className="mt-1.5 break-all text-sm text-slate-600">
               Service code <span className="font-bold">{service.service_code}</span>
             </p>
           </div>
@@ -245,7 +249,7 @@ function ServiceDetail({ user, id }) {
             <div className="flex flex-col items-end gap-2">
               <StatusBadge variant={service.is_active ? 'active' : 'inactive'}>{service.is_active ? 'Active' : 'Inactive'}</StatusBadge>
               <div className="flex flex-wrap justify-end gap-2">
-                <StatusBadge variant={service.classification}>{classificationLabel(service.classification)}</StatusBadge>
+                <span className={HEADER_CHIP}>{classificationLabel(service.classification)}</span>
                 {service.fees ? <span className={HEADER_CHIP}>{service.fees}</span> : null}
                 {steps ? (
                   <span className={HEADER_CHIP}>
@@ -257,7 +261,6 @@ function ServiceDetail({ user, id }) {
             {isAdmin ? (
               <RowActionMenu
                 vertical
-                onDark
                 label={`Actions for ${service.service_name}`}
                 items={[
                   {
@@ -275,8 +278,8 @@ function ServiceDetail({ user, id }) {
         </div>
       </header>
 
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <div className="min-w-0 space-y-6">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-4">
           <section className={DETAIL_CARD} aria-labelledby="procedure-heading">
             <h2 id="procedure-heading" className={CARD_TITLE}>Procedure steps</h2>
             <p className="mt-1 text-sm text-slate-500">Follow the steps in order. Each step shows where to go and who handles it.</p>
@@ -424,7 +427,7 @@ function ServiceDetail({ user, id }) {
           </section>
         </div>
 
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0 space-y-4">
           <section className={DETAIL_CARD} aria-labelledby="glance-heading">
             <h2 id="glance-heading" className={CARD_TITLE}>At a glance</h2>
             <dl className="mt-4 space-y-4">
@@ -660,14 +663,7 @@ export default function ServiceDetailPage() {
   return (
     <AppShell
       title="Service Details"
-      eyebrow={
-        <Link href="/services" className="inline-flex items-center gap-1.5 rounded text-sm font-semibold text-maroon-800 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-maroon-700">
-      <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        <path d="m12 4-6 6 6 6" />
-      </svg>
-      Back to services
-    </Link>
-      }
+      eyebrow={<PageBack href="/services">Back to services</PageBack>}
       subtitle="Standard, required documents and procedure steps.">
       {(user) => <ServiceDetail user={user} id={id} />}
     </AppShell>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
+import PageBack from '../ui/PageBack.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
 import EmptyState from '../ui/EmptyState.js';
 import SearchInput from '../forms/SearchInput.js';
@@ -118,9 +118,7 @@ export default function PublicDirectory({ catalogue }) {
   return (
     <div className="min-h-screen" style={{ backgroundColor: CREAM, color: DARK }}>
       <main className="mx-auto min-w-0 max-w-6xl px-5 py-8 md:px-8 lg:px-12 lg:py-10">
-        <Link href="/" className="inline-flex items-center gap-2 rounded text-sm font-semibold text-pup-maroon hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon focus-visible:ring-offset-2">
-          <span aria-hidden="true">&larr;</span> Back
-        </Link>
+        <PageBack href="/">Back to home</PageBack>
 
         <form onSubmit={(e) => { setPage(1); onSubmit(e); }} role="search" className="mt-6">
           <div className="flex flex-wrap items-end gap-3">

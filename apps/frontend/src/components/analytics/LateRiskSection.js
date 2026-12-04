@@ -720,13 +720,13 @@ export default function LateRiskSection({
       {!embedded ? <ErrorBanner message={activeError} onDismiss={() => setError('')} /> : (activeError ? <p className="text-sm text-slate-600">{activeError}</p> : null)}
       {!embedded ? <StatusBanner variant="success" message={notice} onDismiss={() => setNotice('')} dismissAriaLabel="Dismiss message" /> : null}
 
-      {/* 1. Top Control Bar: search (flexible width), Office, Risk Level, Retrain (far right on one line) */}
+      {/* 1. Top Control Bar: compact on desktop; it expands and stacks only when the viewport is narrow. */}
       <div
         aria-label="Deadline risk controls"
         data-testid="late-risk-toolbar"
-        className="card flex flex-col flex-wrap gap-3 p-4 sm:p-5 lg:flex-row lg:items-center"
+        className="card flex w-full flex-col gap-3 p-4 sm:p-5 lg:inline-flex lg:w-fit lg:flex-row lg:items-center"
       >
-        <div className="min-w-0 flex-1 sm:min-w-[16rem]">
+        <div className="min-w-0 w-full lg:w-[21.25rem]">
           <label htmlFor="late-risk-search" className="sr-only">Search tracking number or service</label>
           <SearchInput
             id="late-risk-search"
@@ -739,7 +739,7 @@ export default function LateRiskSection({
         </div>
 
         {!embedded && campus ? (
-          <div className="w-full sm:w-56">
+          <div className="w-full lg:w-56">
             <label htmlFor="late-risk-office" className="sr-only">Office</label>
             <select
               id="late-risk-office"
@@ -760,12 +760,12 @@ export default function LateRiskSection({
           </div>
         ) : null}
 
-        <div className="w-full sm:w-56">
+        <div className="w-full lg:w-[11.25rem]">
           <RiskLevelDropdown value={riskFilter} onChange={setRiskFilter} options={riskOptions} />
         </div>
 
         {!embedded && isAdmin ? (
-          <Button onClick={retrain} loading={training} loadingLabel="Training…" className="w-full sm:w-auto lg:ml-auto">
+          <Button onClick={retrain} loading={training} loadingLabel="Training…" className="w-full lg:w-auto">
             Retrain
           </Button>
         ) : null}

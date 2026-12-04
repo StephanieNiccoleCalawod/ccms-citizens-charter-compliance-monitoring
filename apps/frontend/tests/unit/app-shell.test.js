@@ -63,8 +63,14 @@ describe('the shared app shell: header and sidebar (source checks, not a browser
   });
   it('the active item has the same size and padding as the others, with only the colour and gold bar added', () => {
     assert.ok(!shell.includes("active ? 'pl-1.5'"));
-    assert.ok(shell.includes("? 'bg-white/15 text-white shadow-sm font-semibold'"));
-    assert.ok(shell.includes('absolute left-1 top-1/2 -translate-y-1/2 h-4 w-[3px] rounded-full bg-[#E5B53A]'));
+    assert.ok(shell.includes("? 'bg-pup-maroon-active text-white shadow-sm font-semibold'"));
+    assert.ok(shell.includes('absolute left-1 top-1/2 -translate-y-1/2 h-4 w-[3px] rounded-full bg-gold-400'));
+  });
+  it('uses the avatar\'s PUP-maroon token with readable hover and keyboard-focus states on the shared Dashboard and Reports sidebar', () => {
+    assert.match(shell, /bg-pup-maroon text-white/);
+    assert.match(shell, /text-white\/90 hover:bg-pup-maroon-active\/60 hover:text-white/);
+    assert.match(shell, /focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:ring-offset-2 focus-visible:ring-offset-pup-maroon/);
+    for (const page of ['src/app/page.js', 'src/app/reports/page.js']) assert.ok(read(page).includes('<AppShell'), page);
   });
   it('shows the notification bell (CC055) only through the NotificationBell component and only for roles that have one; no count of its own', () => {
     assert.ok(shell.includes('hasBell(user.role) ? <NotificationBell />'));

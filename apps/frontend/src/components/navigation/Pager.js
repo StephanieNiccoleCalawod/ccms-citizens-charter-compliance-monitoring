@@ -56,10 +56,10 @@ export default function Pager({
           ))}
         </select>
       </label>
-      <p className="sr-only" aria-live="polite">
-        Showing {first} to {last} of {total}
+      <p className="ml-auto text-xs font-medium tabular-nums text-ink-muted" aria-live="polite" data-testid="pagination-range">
+        {first}&ndash;{last} of {total}
       </p>
-      <nav aria-label="Pagination" className="ml-auto inline-flex items-center gap-2">
+      <nav aria-label="Pagination" className="inline-flex items-center gap-2">
         <button type="button" aria-label="Previous page" onClick={() => onPage(page - 1)} disabled={page <= 1 || loading} className="page-arrow">
           <Chevron direction="previous" />
         </button>

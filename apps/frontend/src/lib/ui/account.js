@@ -71,6 +71,22 @@ export const SESSION_POLICY_OFF_NOTE = 'These limits are not being enforced yet.
 export const LAST_SIGN_IN_NONE = 'No sign-in recorded yet';
 export const lastSignIn = (iso) => (iso ? formatDateTime(iso) : LAST_SIGN_IN_NONE);
 
+export const OFFICE_FIELD_LOADING = 'Loading…';
+export const OFFICE_FIELD_UNASSIGNED = 'No office assigned';
+export const OFFICE_FIELD_ERROR = 'Office name unavailable';
+
+/**
+ * The My account "Office" row: distinguishes an account with no office assignment from one whose office name is
+ * still loading or failed to load, so neither is ever shown as the other. `officeId` is `account.office_id`;
+ * `officeName` and `officeError` come from the page's own GET /offices/:id lookup.
+ */
+export function officeField(officeId, officeName, officeError) {
+  if (!officeId) return OFFICE_FIELD_UNASSIGNED;
+  if (officeName) return officeName;
+  if (officeError) return OFFICE_FIELD_ERROR;
+  return OFFICE_FIELD_LOADING;
+}
+
 /** Up to two initials from a full name, for the small round avatar (the sidebar's account menu, My account). */
 export function initials(name) {
   return (name ?? '?')

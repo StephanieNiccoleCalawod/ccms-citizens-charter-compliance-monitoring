@@ -11,13 +11,9 @@ export default function PeopleReportSheet({ report, officeName, personName, gene
   const rows = peopleRows(report);
   return (
     <article className="report-print-area card space-y-3 p-6" data-testid="people-sheet">
-      <header className="flex items-start gap-3 border-b border-slate-200 pb-3">
-        <img src="/pup-logo.png" alt="" className="h-12 w-12 shrink-0" />
-        <div>
-          <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Polytechnic University of the Philippines, Quezon City</p>
-          <h3 className="title-section">Staff Accomplishment Report</h3>
-          <p className="text-sm font-semibold">{peopleScopeText(report, officeName, personName)}</p>
-        </div>
+      <header className="border-b border-slate-200 pb-3">
+        <h3 className="title-section">Staff Accomplishment Report</h3>
+        <p className="text-sm font-semibold">{peopleScopeText(report, officeName, personName)}</p>
       </header>
       <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
         <div><dt className="inline font-semibold">Period: </dt><dd className="inline">{formatDateRange(report.from, report.to)}</dd></div>

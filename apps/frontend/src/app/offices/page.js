@@ -23,7 +23,7 @@ import TableState from '../../components/ui/TableState.js';
 import InstitutionCodePanel from '../../components/offices/InstitutionCodePanel.js';
 import OfficeQr from '../../components/offices/OfficeQr.js';
 import BrandMark from '../../components/ui/BrandMark.js';
-import { CATALOGUE_SETTINGS_API, OFFICES_API } from '../../lib/api/catalogue.js';
+import { CATALOGUE_SETTINGS_API, OFFICES_API, clearCatalogueCache } from '../../lib/api/catalogue.js';
 import { apiFetch } from '../../lib/auth/session.js';
 import { INSTITUTION_UNAVAILABLE_MESSAGE, officeCodeProblem, officePart, officeRequestBody, officeSaveError } from '../../lib/ui/office-code.js';
 import { BRAND } from '../../lib/constants/brand.js';
@@ -116,6 +116,7 @@ export function OfficesManager() {
       const body = officeRequestBody(form.office_code, form.office_name); // { office_abbr, office_name }: Core builds the full code
       if (form.id) await apiFetch(`${OFFICES_API}/${form.id}`, { method: 'PUT', body });
       else await apiFetch(OFFICES_API, { method: 'POST', body });
+      clearCatalogueCache();
       setForm(null);
       notify.success(savedMessage('Office', form.id ? 'updated' : 'created')); // only after the server confirmed
       await reload();
@@ -137,6 +138,7 @@ export function OfficesManager() {
     setSaving(true);
     try {
       await apiFetch(`${OFFICES_API}/${office.office_id}/${active ? 'reactivate' : 'deactivate'}`, { method: 'PATCH' });
+      clearCatalogueCache();
       setConfirm(null);
       notify.success(savedMessage('Office', active ? 'reactivated' : 'deactivated'));
       await reload();
@@ -355,7 +357,11 @@ export function OfficesManager() {
     </div>
     {qrOffice ? (
       <>
-        <style>{`@page { margin: 0; }`}</style>
+        {/* Resets the shared landscape @page (globals.css) back to the browser default, and hides the shared
+            letterhead outright: this ticket sheet is counter signage, not an official document, and keeps its
+            own plain full-bleed layout. (The letterhead's own :has() rule in globals.css would otherwise show it
+            too, since this sheet's root also carries .ack-print-area.) */}
+        <style>{'@page { size: auto; margin: 0; } .print-header, .print-footer { display: none !important; }'}</style>
         <div
           className="ack-print-area hidden print:flex print:flex-col print:items-center print:justify-center print:p-12 print:text-center"
           data-testid="office-qr-print-sheet"

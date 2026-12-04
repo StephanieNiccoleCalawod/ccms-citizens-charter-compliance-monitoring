@@ -49,6 +49,15 @@ export function resolvePeriod(query, now = new Date()) {
     if (!from || !to || !isValidManilaDate(from) || !isValidManilaDate(to) || from > to) {
       throw Errors.validation('Choose a valid date range.', { from: 'Choose a valid date range.' });
     }
+    // A Dashboard can send the concrete range it resolved for a named period. Keep the named type in the
+    // response (and reject mismatched bounds) so labels such as "Completed this half-year" remain accurate.
+    if (requested && requested !== 'custom') {
+      const resolved = periodBounds(requested, from);
+      if (resolved.from !== from || resolved.to !== to) {
+        throw Errors.validation('The selected period does not match its date range.', { from: 'Choose the matching date range.' });
+      }
+      return resolved;
+    }
     return { type: 'custom', from, to };
   }
   return periodBounds(requested ?? DEFAULT_PERIOD_TYPE, get('date') ?? toManilaDate(now));

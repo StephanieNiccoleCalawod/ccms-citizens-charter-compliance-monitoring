@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { lowRatingRows, withSatisfactionTab } from '../../../lib/ui/case-flags.js';
 import { durationComparisonStatus, isCharterFlagged, isCharterLowSample, minutesText } from '../../../lib/ui/insights.js';
+import { useDashboardTablePagination } from '../../../lib/ui/use-dashboard-table-pagination.js';
 import { tabPanelProps } from '../../ui/Tabs.js';
 import DataTable from '../../ui/DataTable.js';
 import StatusBadge from '../../ui/StatusBadge.js';
@@ -10,7 +11,9 @@ import CaseFlagsPanel from '../CaseFlagsPanel.js';
 import ClientSatisfactionPanel from '../ClientSatisfactionPanel.js';
 import ComplianceHeatmap from '../ComplianceHeatmap.js';
 import ServiceCharterPanel from '../ServiceCharterPanel.js';
+import ServicePerformancePanel from '../ServicePerformancePanel.js';
 import UnusualCasesPanel from '../UnusualCasesPanel.js';
+import SearchableSelect from '../../forms/SearchableSelect.js';
 
 const BASE_TABS = [{ id: 'charter', label: 'Service Charter Compliance' }, { id: 'heatmap', label: 'Office Performance Overview' }];
 
@@ -69,6 +72,7 @@ export default function ComplianceServiceTab({
   onSubTabChange,
   overview,
   period,
+  periodRange,
   offices,
   services,
   servicesLoaded,
@@ -99,9 +103,14 @@ export default function ComplianceServiceTab({
     const raw = overview?.charter?.services ?? [];
     return scopedOffice ? raw.filter((r) => String(r.office_id ?? '').toLowerCase() === scopedOffice) : raw;
   }, [overview, scopedOffice]);
+  const servicesPager = useDashboardTablePagination(scopedServices, scopedServices);
 
   const [selectedKey, setSelectedKey] = useState('');
   const selected = scopedServices.find((r) => `${r.office_id}:${r.service_id}` === selectedKey) ?? scopedServices[0] ?? null;
+  const inspectServiceOptions = useMemo(() => scopedServices.map((row) => {
+    const serviceName = names.services?.[row.service_id] ?? row.service_code ?? 'Service';
+    return { value: `${row.office_id}:${row.service_id}`, label: `${serviceName} — ${minutesText(row.limit_minutes)}` };
+  }), [scopedServices, names.services]);
   const selectedName = selected ? (names.services?.[selected.service_id] ?? selected.service_code ?? 'Service') : '';
   const flagged = selected ? isCharterFlagged(selected, minReliable) : false;
   const cmp = selected ? durationComparisonStatus(selected) : null;
@@ -124,21 +133,14 @@ export default function ComplianceServiceTab({
               </div>
               <div className="w-full sm:w-80">
                 <label htmlFor="inspect-service" className="label">Service</label>
-                <select
+                <SearchableSelect
                   id="inspect-service"
-                  className="input select-chevron"
+                  options={inspectServiceOptions}
                   value={selectedKey || `${selected?.office_id}:${selected?.service_id}`}
-                  onChange={(e) => setSelectedKey(e.target.value)}
-                >
-                  {scopedServices.map((r) => {
-                    const svcName = names.services?.[r.service_id] ?? r.service_code ?? 'Service';
-                    return (
-                      <option key={`${r.office_id}:${r.service_id}`} value={`${r.office_id}:${r.service_id}`}>
-                        {svcName} &mdash; {minutesText(r.limit_minutes)}
-                      </option>
-                    );
-                  })}
-                </select>
+                  onChange={setSelectedKey}
+                  noMatchText="No service matches what you typed."
+                  clearable={false}
+                />
               </div>
             </div>
 
@@ -191,8 +193,9 @@ export default function ComplianceServiceTab({
                 },
                 { key: 'status', header: 'Result', render: (r) => finding(r, minReliable) },
               ]}
-              data={scopedServices}
+              data={servicesPager.rows}
               keyExtractor={(r) => `${r.office_id}:${r.service_id}`}
+              pagination={servicesPager.pagination}
               emptyIcon="chart"
               emptyTitle="No Records for This Period"
               emptyMessage="No completed transactions were recorded during the selected reporting period."
@@ -201,10 +204,12 @@ export default function ComplianceServiceTab({
           </section>
         ) : null}
 
+        <ServicePerformancePanel overview={overview} names={names} />
         <ServiceCharterPanel
           key={`${period}:${scope.officeId}`}
           overview={overview}
           period={period}
+          periodRange={periodRange}
           offices={offices}
           services={services}
           servicesLoaded={servicesLoaded}

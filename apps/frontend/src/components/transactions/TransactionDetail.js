@@ -47,7 +47,7 @@ export const isReadOnlyRole = isTransactionReadOnly;
  * modal (embedded). `onChanged` is called when a re-read shows the transaction differs from what was first shown, so a list behind
  * it can refresh; `onBusyChange(true)` tells a wrapper an action is running, so it can refuse to close.
  */
-export default function TransactionDetail({ id, role, backHref, embedded = false, onChanged, onBusyChange }) {
+export default function TransactionDetail({ id, role, embedded = false, onChanged, onBusyChange }) {
   const readOnly = isReadOnlyRole(role);
   const [tx, setTx] = useState(null);
   const [loadError, setLoadError] = useState(null);
@@ -343,7 +343,6 @@ export default function TransactionDetail({ id, role, backHref, embedded = false
           {loadError.kind === 'network' || loadError.kind === 'server' ? (
             <button type="button" className="btn-secondary" onClick={loadTransaction}>Try again</button>
           ) : null}
-          {embedded ? null : <Link href={backHref} className="btn-secondary">Back to transactions</Link>}
           {embedded || readOnly ? null : <Link href="/transactions/new" className="btn-secondary">Start a transaction</Link>}
         </div>
       </div>
@@ -360,7 +359,6 @@ export default function TransactionDetail({ id, role, backHref, embedded = false
   const noticeError = outcomeFieldErrors.disapproval_notice_given;
   return (
     <div className="space-y-4">
-      {embedded ? null : <Link href={backHref} className="inline-block text-sm font-semibold text-maroon-800 underline-offset-2 hover:underline">&larr; Back to transactions</Link>}
       {banner ? <StatusBanner variant={banner.variant} message={banner.message} onDismiss={() => setBanner(null)} /> : null}
       {loadError ? <StatusBanner variant="warning" message={`${loadError.message} The details below may be out of date.`} /> : null}
       <section className={embedded ? '' : 'card p-6'} aria-labelledby="tx-heading">

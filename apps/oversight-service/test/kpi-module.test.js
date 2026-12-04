@@ -145,6 +145,7 @@ describe('TT3 periods (AC4)', () => {
     assert.deepEqual(periodBounds('half_year', '2026-07-01'), { type: 'half_year', from: '2026-07-01', to: '2026-12-31' });
     assert.deepEqual(periodBounds('annual', '2026-07-01'), { type: 'annual', from: '2026-01-01', to: '2026-12-31' });
     assert.deepEqual(resolvePeriod(new URLSearchParams(), new Date('2026-11-09T00:00:00Z')), { type: 'half_year', from: '2026-07-01', to: '2026-12-31' });
+    assert.deepEqual(resolvePeriod(new URLSearchParams({ period: 'half_year', from: '2026-07-01', to: '2026-12-31' })), { type: 'half_year', from: '2026-07-01', to: '2026-12-31' });
   });
 
   it('the default day is the Manila day: 16:30 UTC on 12/31 is already January in Manila', () => {

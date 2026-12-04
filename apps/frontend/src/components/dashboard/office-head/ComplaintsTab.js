@@ -9,7 +9,7 @@ import DataTable from '../../ui/DataTable.js';
 import StatCard, { KpiValueSkeleton } from '../../ui/StatCard.js';
 import StatusBadge from '../../ui/StatusBadge.js';
 
-const LOG_PAGE_SIZE = 10;
+const LOG_PAGE_SIZE = 20;
 
 /** Hours since due_at, for an overdue complaint's status pill ("Overdue (78h)"). null when not computable. */
 function overdueHours(row) {
@@ -29,16 +29,25 @@ function StatusCell({ row }) {
 /** Tab 5: the same complaint counts Office Home has always shown (getComplaintSummary), plus a real recent-complaints log. */
 export default function ComplaintsTab({ complaintsState }) {
   const { loading, data, error } = complaintsState;
-  const [log, setLog] = useState({ loading: true, items: [], error: '' });
+  const [logPage, setLogPage] = useState(1);
+  const [logPageSize, setLogPageSize] = useState(LOG_PAGE_SIZE);
+  const [log, setLog] = useState({ loading: true, items: [], total: 0, error: '' });
 
   useEffect(() => {
     if (data?.restricted) return undefined;
     let active = true;
-    listComplaintsForStaff({ page: 1, pageSize: LOG_PAGE_SIZE })
-      .then((result) => { if (active) setLog({ loading: false, items: result?.items ?? [], error: '' }); })
-      .catch((failure) => { if (active) setLog({ loading: false, items: [], error: failure?.message || 'The complaints log could not be loaded.' }); });
+    listComplaintsForStaff({ page: logPage, pageSize: logPageSize })
+      .then((result) => {
+        if (active) setLog({
+          loading: false,
+          items: result?.items ?? [],
+          total: Number.isFinite(Number(result?.total)) ? Number(result.total) : 0,
+          error: '',
+        });
+      })
+      .catch((failure) => { if (active) setLog({ loading: false, items: [], total: 0, error: failure?.message || 'The complaints log could not be loaded.' }); });
     return () => { active = false; };
-  }, [data?.restricted]);
+  }, [data?.restricted, logPage, logPageSize]);
 
   if (error) return <p className="text-sm text-slate-600" data-testid="office-head-complaints">{error}</p>;
   if (data?.restricted) {
@@ -129,6 +138,13 @@ export default function ComplaintsTab({ complaintsState }) {
           emptyIcon="inbox"
           emptyTitle="No Complaints Yet"
           emptyMessage="No citizen complaints have been recorded for your office."
+          pagination={{
+            page: logPage,
+            pageSize: logPageSize,
+            total: log.total,
+            onPage: setLogPage,
+            onPageSizeChange: (size) => { setLogPageSize(size); setLogPage(1); },
+          }}
           minWidth="48rem"
         />
         <p className="border-t border-line pt-3 text-xs text-ink-muted">Due times follow ARTA&rsquo;s mandated response window.</p>

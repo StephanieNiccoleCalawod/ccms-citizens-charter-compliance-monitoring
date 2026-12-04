@@ -16,6 +16,7 @@ import {
   sortCharterRows,
 } from '../../lib/ui/insights.js';
 import { notify } from '../../lib/ui/notify.js';
+import { useDashboardTablePagination } from '../../lib/ui/use-dashboard-table-pagination.js';
 import Card from '../ui/Card.js';
 import DataTable from '../ui/DataTable.js';
 import StatusBadge from '../ui/StatusBadge.js';
@@ -64,6 +65,7 @@ function renderCharterFinding(row, minReliable) {
 export default function ServiceCharterPanel({
   overview,
   period = 'monthly',
+  periodRange = {},
   offices = [],
   services = [],
   servicesLoaded = true,
@@ -92,6 +94,8 @@ export default function ServiceCharterPanel({
     () => sortCharterRows(filterCharterRows(scopedServices, flagFilter, { minReliable }), sortKey, names),
     [scopedServices, flagFilter, minReliable, sortKey, names],
   );
+  // Filter and sort the complete analytics answer before this one table takes its page.
+  const charterPager = useDashboardTablePagination(servicesList, servicesList);
 
   async function openCharterCell(row) {
     if (!row || Number(row.completed) <= 0) return;
@@ -106,7 +110,7 @@ export default function ServiceCharterPanel({
     });
     setCharterCellData(null);
     try {
-      const detail = await getInsightsCell({ officeId: row.office_id, serviceId: row.service_id, period });
+      const detail = await getInsightsCell({ officeId: row.office_id, serviceId: row.service_id, period, ...periodRange });
       if (seq === cellSeqRef.current) setCharterCellData(detail);
     } catch (failure) {
       if (seq === cellSeqRef.current) {
@@ -236,6 +240,7 @@ export default function ServiceCharterPanel({
       <ServiceLateRateMatrix
         overview={overview}
         period={period}
+        periodRange={periodRange}
         offices={offices}
         services={services}
         servicesLoaded={servicesLoaded}
@@ -285,8 +290,9 @@ export default function ServiceCharterPanel({
         <DataTable
           label="Charter time limits by service"
           columns={charterCols}
-          data={servicesList}
+          data={charterPager.rows}
           keyExtractor={(r) => `${r.office_id}-${r.service_id}`}
+          pagination={charterPager.pagination}
           loading={loading}
           error={error}
           emptyTitle={

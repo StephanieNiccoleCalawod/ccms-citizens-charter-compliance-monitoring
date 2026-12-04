@@ -4,6 +4,7 @@ import './globals.css';
 import ClerkRegistrar from '../components/auth/ClerkRegistrar.js';
 import { BRAND } from '../lib/constants/brand.js';
 import { CLERK_SIGN_IN_PATH, PASSWORD_SIGN_IN_PATH, clerkEnabled, clerkPublishableKey } from '../lib/auth/provider.js';
+import PrintLetterhead from '../components/print/PrintLetterhead.js';
 
 // DM Serif Display is for each page's own title only (the <h1> in PageHeader, via the title-page utility).
 // Regular weight is the only one the font has.
@@ -33,7 +34,15 @@ export default function RootLayout({ children }) {
   );
   return (
     <html lang="en" className={`${dmSerifDisplay.variable} ${dmSans.variable}`}>
-      <body>{content}</body>
+      {/* Mounted once, as a direct sibling of the page content rather than inside any report/slip article: Chrome's
+          print engine only repeats a `position: fixed` element on every printed page when nothing between it and
+          the page root is itself positioned (relative/absolute/fixed/sticky) - nesting it inside each report's own
+          (position: absolute) print area stopped it from repeating past page 1. See globals.css for which pages
+          show it (CSS keyed off .report-print-area/.doc-print-area existing anywhere in the document). */}
+      <body>
+        {content}
+        <PrintLetterhead />
+      </body>
     </html>
   );
 }

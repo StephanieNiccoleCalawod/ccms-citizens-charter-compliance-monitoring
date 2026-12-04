@@ -50,12 +50,31 @@ function useList(load, cacheKey) {
 
 /** Office Head and Office Staff: ask for one of the four extra permissions, and follow their requests. */
 function AskForAccess({ initialKey }) {
-  const [permissionKey, setPermissionKey] = useState(GRANTABLE.some((g) => g.key === initialKey) ? initialKey : '');
+  const prefill = GRANTABLE.some((g) => g.key === initialKey) ? initialKey : '';
+  const [open, setOpen] = useState(Boolean(prefill));
+  const [permissionKey, setPermissionKey] = useState(prefill);
   const [reason, setReason] = useState('');
   const [errors, setErrors] = useState({});
+  const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const loadMine = useCallback(() => listAccessRequests(), []);
   const [mine, reloadMine] = useList(loadMine, 'mine');
+
+  function openModal() {
+    setPermissionKey('');
+    setReason('');
+    setErrors({});
+    setError('');
+    setOpen(true);
+  }
+  function closeModal() {
+    if (busy) return;
+    setOpen(false);
+    setPermissionKey('');
+    setReason('');
+    setErrors({});
+    setError('');
+  }
 
   async function send(event) {
     event.preventDefault();
@@ -64,13 +83,15 @@ function AskForAccess({ initialKey }) {
     setErrors(found);
     if (Object.keys(found).length) return;
     setBusy(true);
+    setError('');
     try {
       await createAccessRequest({ permissionKey, reason: reason.trim() });
       notify.result({ variant: 'success', ...REQUEST_SENT });
-      setReason(''); setPermissionKey('');
+      setOpen(false);
+      setPermissionKey(''); setReason(''); setErrors({});
       reloadMine();
     } catch (failure) {
-      notify.result({ variant: 'error', title: 'The request was not sent', message: accessFailureMessage(failure) });
+      setError(accessFailureMessage(failure));
     } finally { setBusy(false); }
   }
 
@@ -82,27 +103,13 @@ function AskForAccess({ initialKey }) {
   ];
   return (
     <div className="space-y-6">
-      <form onSubmit={send} className="card space-y-4 p-5" aria-label="Ask for access" data-testid="access-form" noValidate>
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="title-card">Ask for access</h2>
           <p className="mt-1 text-sm text-slate-600">Ask the Super Admin for one extra permission. It works only for a limited time, in your own office.</p>
         </div>
-        <div>
-          <label htmlFor="acc-key" className="label">What do you need?<RequiredMark /></label>
-          <select id="acc-key" className="input select-chevron" value={permissionKey} onChange={(e) => setPermissionKey(e.target.value)} aria-invalid={Boolean(errors.permissionKey)} aria-describedby={errors.permissionKey ? 'acc-key-error' : undefined}>
-            <option value="">Choose one</option>
-            {GRANTABLE.map((g) => <option key={g.key} value={g.key}>{g.label}</option>)}
-          </select>
-          {permissionKey ? <p className="mt-1 text-xs text-slate-500">{GRANTABLE.find((g) => g.key === permissionKey)?.description}</p> : null}
-          <FieldError id="acc-key-error">{errors.permissionKey}</FieldError>
-        </div>
-        <div>
-          <label htmlFor="acc-reason" className="label">Why do you need it?<RequiredMark /></label>
-          <textarea id="acc-reason" className="input" rows={3} maxLength={REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)} aria-invalid={Boolean(errors.reason)} aria-describedby={errors.reason ? 'acc-reason-error' : undefined} />
-          <FieldError id="acc-reason-error">{errors.reason}</FieldError>
-        </div>
-        <Button type="submit" loading={busy} loadingLabel="Sending…" data-testid="access-send">Send request</Button>
-      </form>
+        <Button onClick={openModal} data-testid="access-open">Send request</Button>
+      </div>
       <section aria-labelledby="my-requests">
         <h2 id="my-requests" className="title-card mb-2">My requests</h2>
         <DataTable
@@ -118,6 +125,29 @@ function AskForAccess({ initialKey }) {
           minWidth="36rem"
         />
       </section>
+      <Modal open={open} title="Ask for access" onClose={closeModal} showClose
+        footer={<>
+          <Button variant="secondary" onClick={closeModal} disabled={busy}>Cancel</Button>
+          <Button type="submit" form="access-request-form" loading={busy} loadingLabel="Sending…" data-testid="access-send">Send request</Button>
+        </>}>
+        <form id="access-request-form" onSubmit={send} className="space-y-4" aria-label="Ask for access" data-testid="access-form" noValidate>
+          <ErrorBanner message={error} onDismiss={() => setError('')} />
+          <div>
+            <label htmlFor="acc-key" className="label">What do you need?<RequiredMark /></label>
+            <select id="acc-key" className="input select-chevron" value={permissionKey} onChange={(e) => setPermissionKey(e.target.value)} aria-invalid={Boolean(errors.permissionKey)} aria-describedby={errors.permissionKey ? 'acc-key-error' : undefined}>
+              <option value="">Choose one</option>
+              {GRANTABLE.map((g) => <option key={g.key} value={g.key}>{g.label}</option>)}
+            </select>
+            {permissionKey ? <p className="mt-1 text-xs text-slate-500">{GRANTABLE.find((g) => g.key === permissionKey)?.description}</p> : null}
+            <FieldError id="acc-key-error">{errors.permissionKey}</FieldError>
+          </div>
+          <div>
+            <label htmlFor="acc-reason" className="label">Why do you need it?<RequiredMark /></label>
+            <textarea id="acc-reason" className="input" rows={3} maxLength={REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)} aria-invalid={Boolean(errors.reason)} aria-describedby={errors.reason ? 'acc-reason-error' : undefined} />
+            <FieldError id="acc-reason-error">{errors.reason}</FieldError>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

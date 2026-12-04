@@ -19,6 +19,7 @@ import Toaster from '../feedback/Toaster.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
 import BrandMark from '../ui/BrandMark.js';
 import PageHeader from './PageHeader.js';
+import PageBack from '../ui/PageBack.js';
 import IconButton from '../ui/IconButton.js';
 import RowActionMenu from '../ui/RowActionMenu.js';
 import SessionGuard from '../auth/SessionGuard.js';
@@ -166,12 +167,12 @@ export default function AccountShell({ title, subtitle, eyebrow, breadcrumb, hea
 
   function renderNavItem(item) {
     const active = item.href === activeHref;
-    const itemClassName = `group relative flex h-[38px] w-full items-center rounded-lg px-3.5 text-sm font-medium transition-all duration-150 focus:outline-none focus-visible:ring-1 focus-visible:ring-[#E5B53A] ${
-      active ? 'bg-white/15 font-semibold text-white shadow-sm' : 'text-white/80 hover:bg-white/10 hover:text-white'
+    const itemClassName = `group relative flex h-[38px] w-full items-center rounded-lg px-3.5 text-sm font-medium transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:ring-offset-2 focus-visible:ring-offset-pup-maroon ${
+      active ? 'bg-pup-maroon-active font-semibold text-white shadow-sm' : 'text-white/90 hover:bg-pup-maroon-active/60 hover:text-white'
     }`;
     return (
       <Link href={item.href} aria-current={active ? 'page' : undefined} onClick={() => setMenuOpen(false)} className={itemClassName}>
-        {active && <span className="absolute left-1 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-[#E5B53A]" aria-hidden="true" />}
+        {active && <span className="absolute left-1 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-gold-400" aria-hidden="true" />}
         <span className="truncate">{item.label}</span>
       </Link>
     );
@@ -209,7 +210,7 @@ export default function AccountShell({ title, subtitle, eyebrow, breadcrumb, hea
                     onClick={() => setSettingsOpen((v) => !v)}
                     aria-expanded={open}
                     aria-controls={`account-group-${group.id}`}
-                    className="mb-2 flex w-full items-center justify-between rounded-md px-3.5 py-1 text-[10px] font-bold uppercase leading-4 tracking-[0.12em] text-[#E5B53A] hover:text-white focus:outline-none focus-visible:ring-1 focus-visible:ring-[#E5B53A]"
+                    className="mb-2 flex w-full items-center justify-between rounded-md px-3.5 py-1 text-[10px] font-bold uppercase leading-4 tracking-[0.12em] text-[#E5B53A] hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:ring-offset-2 focus-visible:ring-offset-pup-maroon"
                   >
                     {group.title.toUpperCase()}
                     <svg aria-hidden="true" viewBox="0 0 20 20" className={`h-3.5 w-3.5 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -237,7 +238,7 @@ export default function AccountShell({ title, subtitle, eyebrow, breadcrumb, hea
                             onClick={() => setOpenSubgroups((prev) => ({ ...prev, [segment.groupKey]: !subOpen }))}
                             aria-expanded={subOpen}
                             aria-controls={panelId}
-                            className="flex h-[38px] w-full items-center justify-between rounded-lg px-3.5 text-left text-sm font-medium text-white/80 transition-all duration-150 hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-1 focus-visible:ring-[#E5B53A]"
+                            className="flex h-[38px] w-full items-center justify-between rounded-lg px-3.5 text-left text-sm font-medium text-white/90 transition-all duration-150 hover:bg-pup-maroon-active/60 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:ring-offset-2 focus-visible:ring-offset-pup-maroon"
                           >
                             <span className="truncate">{segment.label}</span>
                             <svg aria-hidden="true" viewBox="0 0 20 20" className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 motion-reduce:transition-none ${subOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -270,7 +271,7 @@ export default function AccountShell({ title, subtitle, eyebrow, breadcrumb, hea
                     signOutControl.request();
                   }}
                   disabled={signOutControl.busy}
-                  className="flex h-[38px] w-full items-center rounded-lg px-3.5 text-left text-sm font-medium text-white/80 transition-all duration-150 hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-1 focus-visible:ring-[#E5B53A] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="flex h-[38px] w-full items-center rounded-lg px-3.5 text-left text-sm font-medium text-white/90 transition-all duration-150 hover:bg-pup-maroon-active/60 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:ring-offset-2 focus-visible:ring-offset-pup-maroon disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {signOutControl.busy ? 'Signing out…' : 'Sign out'}
                 </button>
@@ -288,10 +289,6 @@ export default function AccountShell({ title, subtitle, eyebrow, breadcrumb, hea
                 <path d="M4 7h16M4 12h16M4 17h16" />
               </svg>
             </IconButton>
-            <Link href="/" className="hidden items-center gap-1.5 rounded-md px-1 py-1 text-sm text-ink-muted hover:text-maroon-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-maroon-700 sm:flex">
-              <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m12.5 15.5-5-5 5-5" /></svg>
-              Back to dashboard
-            </Link>
             {breadcrumb ? <Breadcrumb items={breadcrumb} className="min-w-0 text-base text-slate-800" /> : <span className="truncate text-base font-bold text-slate-800">{title}</span>}
           </div>
           <div className="flex items-center gap-2">
@@ -326,7 +323,7 @@ export default function AccountShell({ title, subtitle, eyebrow, breadcrumb, hea
           <PageHeader
             title={title}
             description={subtitle}
-            eyebrow={eyebrow}
+            eyebrow={<><PageBack href="/">Back to dashboard</PageBack>{eyebrow}</>}
             titleClassName={titleClassName}
             descriptionClassName={subtitleClassName}
             actions={allowed && headerRight ? (typeof headerRight === 'function' ? headerRight(user) : headerRight) : null}

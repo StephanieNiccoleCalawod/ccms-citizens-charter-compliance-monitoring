@@ -37,9 +37,9 @@ describe('UAT-04 buildServicePerformance (pure)', () => {
     assert.equal(services.find((s) => s.service_id === SVC).too_few, true);
     assert.equal(services.find((s) => s.service_id === SVC2).too_few, false);
   });
-  it('nothing judged: rates are null, not 0', () => {
+  it('nothing eligible: no service row lets the Dashboard use its existing empty state', () => {
     const { services } = buildServicePerformance([group({ outcomes: { completed: 0 }, results: { on_time: 0, late_total: 0, on_time_rate: null }, early: { count: 0, average_margin_minutes: null } })], { from: null, to: null, now: Date.now() });
-    assert.deepEqual([services[0].late_rate, services[0].early_rate, services[0].too_few], [null, null, true]);
+    assert.deepEqual(services, []);
   });
   it('every service gets a note for late and early rates', () => {
     const { notes } = buildServicePerformance([group()], { from: '2026-10-01', to: '2026-10-31', now: Date.now() });
@@ -85,9 +85,20 @@ describe('UAT-04 insights overview with a service', () => {
     assert.deepEqual([s.on_time_rate, s.late_rate, s.early_rate], [70, 30, 60]);
     assert.equal(s.average_early_margin_minutes, 20);
     assert.equal(s.too_few, false);
+    assert.equal(s.measured, 10);
     assert.equal(typeof s.average_minutes, 'number');
-    assert.equal(body.service_performance.find((x) => x.service_id === SVC2).too_few, true);
+    const lowSample = body.service_performance.find((x) => x.service_id === SVC2);
+    assert.deepEqual([lowSample.completed, lowSample.judged, lowSample.on_time, lowSample.late, lowSample.early, lowSample.measured, lowSample.too_few], [4, 4, 4, 0, 4, 4, true]);
     assert.equal(body.min_judged_for_service, 5);
+  });
+
+  it('keeps one eligible completion observable', async () => {
+    await seed([
+      row({ service_id: SVC2, service_code: 'SVC-2', elapsed_working_minutes: 45, is_compliant: false, variance_minutes: 5 }),
+    ]);
+    const { body } = await get(tokens.officeHeadA, OCT);
+    const one = body.service_performance.find((x) => x.service_id === SVC2);
+    assert.deepEqual([one.completed, one.judged, one.on_time, one.late, one.early, one.measured, one.average_minutes, one.too_few], [1, 1, 0, 1, 0, 1, 45, true]);
   });
 
   it('the figures equal the indicator API for the same service and period', async () => {

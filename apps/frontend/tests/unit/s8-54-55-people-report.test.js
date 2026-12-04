@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ROLES } from 'ccms-shared/roles';
 import { buildPeopleQuery, peopleCsv, peopleRows, peopleScopeText, reportCsvName, scopesFor } from '../../src/lib/ui/people-report.js';
+import { getPeopleReport } from '../../src/lib/api/reports.js';
 
 const report = {
   scope: 'all_staff', from: '2026-11-01', to: '2026-11-30',
@@ -23,13 +24,18 @@ describe('S8-54 reports by person', () => {
     assert.deepEqual(buildPeopleQuery({ role: ROLES.OFFICE_STAFF, scope: 'office', from: '2026-11-01', to: '2026-11-30', user }),
       { scope: 'person', officeId: 'o1', personId: 'u1', from: '2026-11-01', to: '2026-11-30' });
   });
-  it('S8-6x a Super Admin\'s Whole office needs no office at all - every office combined - unlike every other scope/role', () => {
+  it('S8-6x a Super Admin\'s Whole office explicitly sets wholeOffice with no office_id - unlike every other scope/role', async () => {
     const user = { id: 'u1', officeId: null };
-    assert.deepEqual(buildPeopleQuery({ role: ROLES.SUPER_ADMIN, scope: 'office', from: '2026-11-01', to: '2026-11-30', user }),
-      { scope: 'office', officeId: undefined, personId: undefined, from: '2026-11-01', to: '2026-11-30' });
+    const wholeQuery = buildPeopleQuery({ role: ROLES.SUPER_ADMIN, scope: 'office', from: '2026-11-01', to: '2026-11-30', user });
+    assert.deepEqual(wholeQuery, { scope: 'office', wholeOffice: true, officeId: undefined, personId: undefined, from: '2026-11-01', to: '2026-11-30' });
     // An office picked under a different scope is dropped once "Whole office" is chosen (never silently all-offices-or-one).
     assert.deepEqual(buildPeopleQuery({ role: ROLES.SUPER_ADMIN, scope: 'office', officeId: 'o1', from: '2026-11-01', to: '2026-11-30', user }),
-      { scope: 'office', officeId: undefined, personId: undefined, from: '2026-11-01', to: '2026-11-30' });
+      { scope: 'office', wholeOffice: true, officeId: undefined, personId: undefined, from: '2026-11-01', to: '2026-11-30' });
+    const urls = [];
+    await getPeopleReport(wholeQuery, (url) => { urls.push(url); return {}; });
+    await getPeopleReport(buildPeopleQuery({ role: ROLES.SUPER_ADMIN, scope: 'person', officeId: 'o1', personId: 'p1', from: '2026-11-01', to: '2026-11-30', user }), (url) => { urls.push(url); return {}; });
+    assert.equal(urls[0], '/api/operations/reports/people?scope=office&whole_office=true&from=2026-11-01&to=2026-11-30');
+    assert.equal(urls[1], '/api/operations/reports/people?scope=person&office_id=o1&person_id=p1&from=2026-11-01&to=2026-11-30');
   });
   it('S8-6x says "All offices" only for a Whole office report with no office_id, never a named office', () => {
     assert.equal(peopleScopeText({ scope: 'office', office_id: null }, '', ''), 'All offices');

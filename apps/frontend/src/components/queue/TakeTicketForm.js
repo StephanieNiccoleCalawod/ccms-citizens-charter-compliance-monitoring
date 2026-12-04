@@ -1,11 +1,11 @@
 'use client';
 
-import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ConfirmDialog from '../dialogs/ConfirmDialog.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
 import PublicHeader from '../layout/PublicHeader.js';
+import PageBack from '../ui/PageBack.js';
 import StatusBadge from '../ui/StatusBadge.js';
 import { fetchPublicServicesPage } from '../../lib/api/public-services.js';
 import { cancelPublicTicket, getActivePublicTickets, takeTicket, updatePublicTickets } from '../../lib/api/queue.js';
@@ -446,13 +446,7 @@ export default function TakeTicketForm() {
       <PublicHeader />
       <main className="mx-auto max-w-2xl px-4 py-8">
         <div className="mb-4">
-          <Link
-            href="/"
-            data-testid="queue-take-back-link"
-            className="inline-flex items-center gap-2 rounded text-sm font-semibold text-pup-maroon hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon focus-visible:ring-offset-2"
-          >
-            <span aria-hidden="true">&larr;</span> Back
-          </Link>
+          <PageBack href="/" data-testid="queue-take-back-link">Back to home</PageBack>
         </div>
 
         {loadingActive ? (

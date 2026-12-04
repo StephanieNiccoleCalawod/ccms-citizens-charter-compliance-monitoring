@@ -598,7 +598,8 @@ async function setupContext(browser, role, { forecastState, staleLateRisk = fals
       });
       ok('/ (super_admin): Home returns to Executive Overview with preserved charts and zero duplicate forecast fetch', backOverviewOk && calls.forecasts.length === forecastsBeforeTabs);
 
-      await page.selectOption('#dashboard-office', OFFICE_B);
+      await page.locator('#dashboard-office').click();
+      await page.getByRole('option', { name: 'Guidance Office', exact: true }).click();
       await page.waitForFunction(() => document.querySelector('#risk')?.innerText.includes('Guidance Office'), null, { timeout: 15000 });
       const zeroBadgesOk = (await page.getByTestId('dashboard-tab-badge-charter').innerText()) === '0 flagged'
         && (await page.getByTestId('dashboard-tab-badge-unusual').innerText()) === '0';
@@ -624,7 +625,8 @@ async function setupContext(browser, role, { forecastState, staleLateRisk = fals
 
       state.stale = true;
       state.asOfDate = '2026-11-17';
-      await page.selectOption('#dashboard-office', OFFICE_A);
+      await page.locator('#dashboard-office').click();
+      await page.getByRole('option', { name: 'Registrar Office', exact: true }).click();
       await page.getByText('Showing an earlier forecast from 2026-11-17').waitFor({ timeout: 15000 });
       await page.getByTestId('dashboard-charter-link').click();
       await page.getByTestId('no-activity-empty').waitFor({ timeout: 15000 });

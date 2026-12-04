@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import StatusBanner from '../feedback/StatusBanner.js';
 import { getTransaction } from '../../lib/api/transactions.js';
 import { getTransactionRatingCode } from '../../lib/api/ratings.js';
@@ -61,17 +60,11 @@ export default function AcknowledgementSlip({ id }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3 print:hidden">
         <button type="button" className="btn-primary" onClick={() => window.print()}>Print</button>
-        <Link href={`/transactions/${id}`} className="btn-secondary">Back to the transaction</Link>
       </div>
       {mailNotice ? <div className="print:hidden" data-testid="ack-email-notice"><StatusBanner variant={mailNotice.tone} message={mailNotice.text} /></div> : null}
-      <article className="ack-print-area card mx-auto max-w-xl p-8" aria-labelledby="ack-title" data-testid="acknowledgement-slip">
-        <header className="flex items-center gap-4 border-b border-slate-300 pb-4">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/pup-logo.png" alt="Polytechnic University of the Philippines seal" width={72} height={72} className="h-[72px] w-[72px] rounded-full" />
-          <div>
-            <p className="text-sm font-semibold text-slate-900">Polytechnic University of the Philippines</p>
-            <h1 id="ack-title" className="text-lg">Acknowledgement slip</h1>
-          </div>
+      <article className="ack-print-area doc-print-area card mx-auto max-w-xl p-8" aria-labelledby="ack-title" data-testid="acknowledgement-slip">
+        <header className="border-b border-slate-300 pb-4">
+          <h1 id="ack-title" className="text-lg">Acknowledgement slip</h1>
         </header>
         <dl className="mt-4">
           <Row label="Tracking number" testId="ack-tracking"><span className="font-mono text-base font-semibold">{slip.trackingNo}</span></Row>

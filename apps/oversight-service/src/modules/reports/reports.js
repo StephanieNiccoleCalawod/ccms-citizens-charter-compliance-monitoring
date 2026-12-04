@@ -5,6 +5,7 @@ import { resolvePeriod } from '../analytics/period.js';
 import { resolveTermQuery } from '../analytics/term-period.js';
 import { loadNames } from './names.js';
 import { withCurrentPublisherNames } from './current-names.js';
+import { listPersonalReports } from './personal-reports.js';
 
 // CC029 / CC030 / CC031: an office's accomplishment report for a period.
 //   DRAFT       generated from the KPI module (the same figures as the dashboards); generating again refreshes it.
@@ -15,7 +16,8 @@ import { withCurrentPublisherNames } from './current-names.js';
 // of staff and no staff ids; a report holds no per-staff figures at all.
 export const PERIOD_TYPES = Object.freeze(['weekly', 'monthly', 'half_year', 'annual', 'custom']);
 export const ACTION_PUBLISHED = 'REPORT_PUBLISHED';
-const SELECT = `report_id, office_id, office_name, period_type, to_char(period_from, 'YYYY-MM-DD') AS period_from,
+export const ACTION_DRAFT_DELETED = 'REPORT_DRAFT_DELETED';
+const SELECT = `report_id, office_id, office_name, service_id, service_name, period_type, to_char(period_from, 'YYYY-MM-DD') AS period_from,
   to_char(period_to, 'YYYY-MM-DD') AS period_to, version, status, figures, generated_by, generated_at, published_by,
   published_by_name, published_at, supersede_reason, supersedes_report_id,
   (SELECT n.report_id FROM reports n WHERE n.supersedes_report_id = r.report_id ORDER BY n.version DESC LIMIT 1) AS replaced_by_report_id,
@@ -29,7 +31,8 @@ const lower = (value) => (value ? String(value).toLowerCase() : value);
 export function reportDto(row, viewer, { withFigures = true } = {}) {
   const executive = viewer.role === ROLES.EXECUTIVE || viewer.role === ROLES.OFFICE_STAFF; // neither sees who published (no names of people)
   const dto = {
-    report_id: row.report_id, office_id: row.office_id, office_name: row.office_name, period_type: row.period_type,
+    report_id: row.report_id, office_id: row.office_id, office_name: row.office_name,
+    service_id: row.service_id, service_name: row.service_name, period_type: row.period_type,
     from: row.period_from, to: row.period_to, version: row.version, status: row.status,
     generated_at: iso(row.generated_at), published_at: iso(row.published_at),
     supersede_reason: row.supersede_reason, supersedes_report_id: row.supersedes_report_id,
@@ -43,36 +46,60 @@ export function reportDto(row, viewer, { withFigures = true } = {}) {
   return dto;
 }
 
-function assertMayManage(actor, officeId) {
-  if (actor.role !== ROLES.OFFICE_HEAD) throw Errors.forbidden(); // only the Office Head of the office writes reports
+// generate (Office Report, Whole Office/named office, Super Admin or Office Head) and publish (Office Head only,
+// unchanged) are separate permissions - see the Reports-module plan, decision 6. `allowSuperAdmin` is true only
+// from generateReport; publishReport always calls this with it false, so Super Admin generating a report never
+// implies they can also publish it.
+function assertMayManage(actor, officeId, { allowSuperAdmin = false } = {}) {
+  if (allowSuperAdmin && actor.role === ROLES.SUPER_ADMIN) return; // any office, or Whole Office (officeId null)
+  if (actor.role !== ROLES.OFFICE_HEAD) throw Errors.forbidden();
   assertOfficeAccess(actor, lower(officeId));
 }
 
-async function buildFigures(db, { officeId, period, now, authorization }) {
+// serviceId narrows an Office Head's report to one named service in their office ("Whole Service" is serviceId
+// null); never offered to Super Admin, whose own scoping is the office itself (Whole Office / a named office).
+async function buildFigures(db, { officeId, serviceId = null, period, now, authorization }) {
   const [total, byService, names] = await Promise.all([
-    loadKpis(db, { officeId, groupBy: 'total', period, now }),
-    loadKpis(db, { officeId, groupBy: 'service', period, now }),
+    loadKpis(db, { officeId, serviceId, groupBy: 'total', period, now }),
+    loadKpis(db, { officeId, serviceId, groupBy: 'service', period, now }),
     loadNames({ officeId, authorization }),
   ]);
+  // A named service must actually belong to the office the report is scoped to - never trusted from the client as-is.
+  if (serviceId && officeId && ![...names.services.keys()].some((id) => String(id).toLowerCase() === serviceId)) {
+    throw Errors.validation('Choose a service in your office.', { serviceId: 'Choose a service in your office.' });
+  }
   return {
     office_name: names.officeName,
+    service_name: serviceId ? (names.services.get(serviceId) ?? null) : null,
     figures: {
       basis: 'Received counts by start date; results by end date. Auto-closed transactions count as late.',
       generated_for: { from: period.from, to: period.to },
       total: total.totals,
       services: byService.groups
-        .map(({ service_id: serviceId, ...rest }) => ({ service_id: serviceId, service_name: names.services.get(serviceId) ?? null, ...rest }))
+        .map(({ service_id: id, ...rest }) => ({ service_id: id, service_name: names.services.get(id) ?? null, ...rest }))
         .sort((a, b) => String(a.service_name ?? '~').localeCompare(String(b.service_name ?? '~')) || a.service_id.localeCompare(b.service_id)),
     },
   };
 }
 
+// Whole Office is an explicit flag on the wire (wholeOffice: true), never inferred from a missing officeId - the two
+// are validated together so a request can never land on one or the other by accident (Reports-module plan, decision 7).
 function parseGenerate(body) {
   const officeId = body?.officeId ?? body?.office_id;
-  if (!isUuid(officeId)) throw Errors.validation('Choose an office.', { officeId: 'Choose an office.' });
+  const wholeOffice = body?.wholeOffice === true || body?.whole_office === true;
+  if (wholeOffice && officeId) throw Errors.validation('Choose either Whole Office or one office, not both.', { officeId: 'Choose either Whole Office or one office, not both.' });
+  if (!wholeOffice && !isUuid(officeId)) throw Errors.validation('Choose an office.', { officeId: 'Choose an office.' });
+  const serviceId = body?.serviceId ?? body?.service_id ?? null;
+  if (serviceId !== null && serviceId !== undefined && serviceId !== '' && !isUuid(serviceId)) {
+    throw Errors.validation('Choose a valid service.', { serviceId: 'Choose a valid service.' });
+  }
   const requested = body?.periodType ?? body?.period_type ?? 'half_year';
   if (!PERIOD_TYPES.includes(requested)) throw Errors.validation('Choose weekly, monthly, half-year, annual or custom.', { periodType: 'Choose weekly, monthly, half-year, annual or custom.' });
-  return { officeId: officeId.toLowerCase(), query: { period: requested, from: body?.from, to: body?.to, date: body?.date } };
+  return {
+    officeId: wholeOffice ? null : officeId.toLowerCase(),
+    serviceId: serviceId ? String(serviceId).toLowerCase() : null,
+    query: { period: requested, from: body?.from, to: body?.to, date: body?.date },
+  };
 }
 
 /** POST /reports: creates the draft for the office and period, or refreshes the one that exists. */
@@ -83,34 +110,56 @@ export async function generateReport(db, actor, body, { authorization, now = new
   if (termChoice) {
     const resolved = await resolveTermQuery({ term: body.term ?? body.term_code, school_year: body.schoolYear ?? body.school_year }, { authorization, env, fetchImpl });
     periodLabel = resolved.label;
-    body = { officeId: body.officeId ?? body.office_id, periodType: 'custom', from: resolved.query.from, to: resolved.query.to };
+    // Keep the selected Office/Service scope while resolving the term to fixed inclusive Manila dates. In
+    // particular, `wholeOffice: true` must remain explicit; dropping it would turn a valid Whole Office term
+    // report into a missing-office validation failure.
+    body = {
+      officeId: body.officeId ?? body.office_id,
+      wholeOffice: body.wholeOffice ?? body.whole_office,
+      serviceId: body.serviceId ?? body.service_id,
+      periodType: 'custom',
+      from: resolved.query.from,
+      to: resolved.query.to,
+    };
   }
-  const { officeId, query } = parseGenerate(body);
-  assertMayManage(actor, officeId);
+  const { officeId, serviceId, query } = parseGenerate(body);
+  assertMayManage(actor, officeId, { allowSuperAdmin: true });
+  if (serviceId && actor.role === ROLES.SUPER_ADMIN) throw Errors.validation('Only an Office Head narrows a report to one service.', { serviceId: 'Only an Office Head narrows a report to one service.' });
   const period = resolvePeriod(query, now);
-  const generated = await buildFigures(db, { officeId, period, now, authorization });
+  const generated = await buildFigures(db, { officeId, serviceId, period, now, authorization });
   if (periodLabel) generated.figures = { ...generated.figures, period_label: periodLabel };
   return db.transaction(async (manager) => {
-    const key = [officeId, period.type, period.from, period.to];
-    const [draft] = rowsOf(await manager.query(`SELECT report_id FROM reports WHERE office_id = $1 AND period_type = $2 AND period_from = $3 AND period_to = $4 AND status = 'DRAFT' FOR UPDATE`, key));
+    // office_id/service_id are null-safe here (IS NOT DISTINCT FROM, not =) so a Whole Office/Whole Service report
+    // matches its own null key instead of matching nothing - see the Reports-module plan, decision 4.
+    const key = [officeId, serviceId, period.type, period.from, period.to];
+    const [draft] = rowsOf(await manager.query(
+      `SELECT report_id FROM reports WHERE office_id IS NOT DISTINCT FROM $1 AND service_id IS NOT DISTINCT FROM $2 AND period_type = $3 AND period_from = $4 AND period_to = $5 AND status = 'DRAFT' FOR UPDATE`,
+      key,
+    ));
     let id;
     if (draft) {
       id = draft.report_id;
       await manager.query(
-        `UPDATE reports SET figures = $2::jsonb, office_name = $3, generated_by = $4, generated_at = $5 WHERE report_id = $1 AND status = 'DRAFT'`,
-        [id, JSON.stringify(generated.figures), generated.office_name, actor.id, now],
+        `UPDATE reports SET figures = $2::jsonb, office_name = $3, service_name = $4, generated_by = $5, generated_at = $6 WHERE report_id = $1 AND status = 'DRAFT'`,
+        [id, JSON.stringify(generated.figures), generated.office_name, generated.service_name, actor.id, now],
       );
     } else {
-      const [published] = rowsOf(await manager.query(`SELECT report_id, version FROM reports WHERE office_id = $1 AND period_type = $2 AND period_from = $3 AND period_to = $4 AND status = 'PUBLISHED'`, key));
+      const [published] = rowsOf(await manager.query(
+        `SELECT report_id, version FROM reports WHERE office_id IS NOT DISTINCT FROM $1 AND service_id IS NOT DISTINCT FROM $2 AND period_type = $3 AND period_from = $4 AND period_to = $5 AND status = 'PUBLISHED'`,
+        key,
+      ));
       if (published) {
         throw Errors.conflict('This office and period already has a published report. Use "Correct with a new version" to change it.', 'REPORT_ALREADY_PUBLISHED', { report_id: published.report_id, version: published.version });
       }
-      const [{ next }] = rowsOf(await manager.query(`SELECT COALESCE(MAX(version), 0) + 1 AS next FROM reports WHERE office_id = $1 AND period_type = $2 AND period_from = $3 AND period_to = $4`, key));
+      const [{ next }] = rowsOf(await manager.query(
+        `SELECT COALESCE(MAX(version), 0) + 1 AS next FROM reports WHERE office_id IS NOT DISTINCT FROM $1 AND service_id IS NOT DISTINCT FROM $2 AND period_type = $3 AND period_from = $4 AND period_to = $5`,
+        key,
+      ));
       id = randomUUID();
       await manager.query(
-        `INSERT INTO reports (report_id, office_id, office_name, period_type, period_from, period_to, version, status, figures, generated_by, generated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, 'DRAFT', $8::jsonb, $9, $10)`,
-        [id, officeId, generated.office_name, period.type, period.from, period.to, next, JSON.stringify(generated.figures), actor.id, now],
+        `INSERT INTO reports (report_id, office_id, office_name, service_id, service_name, period_type, period_from, period_to, version, status, figures, generated_by, generated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'DRAFT', $10::jsonb, $11, $12)`,
+        [id, officeId, generated.office_name, serviceId, generated.service_name, period.type, period.from, period.to, next, JSON.stringify(generated.figures), actor.id, now],
       );
     }
     return fetchReport(manager, actor, id);
@@ -126,7 +175,9 @@ async function loadRow(db, id, { forUpdate = false } = {}) {
 
 /** Who may read this row. A report the person may not read is a 404, never a hint that it exists. */
 export function canRead(actor, row) {
-  if (actor.role === ROLES.SUPER_ADMIN) return row.status !== 'DRAFT'; // the Super Admin reads published reports of every office, never a draft
+  // Super Admin reads every published report, plus a still-draft one they generated themselves (so they can reopen
+  // it) - never another office's or another admin's draft. See the Reports-module plan, decision 6.
+  if (actor.role === ROLES.SUPER_ADMIN) return row.status !== 'DRAFT' || lower(row.generated_by) === lower(actor.id);
   if (actor.role === ROLES.EXECUTIVE) return row.status !== 'DRAFT';
   if (actor.role === ROLES.OFFICE_HEAD) return lower(row.office_id) === lower(actor.officeId);
   if (actor.role === ROLES.OFFICE_STAFF) return row.status !== 'DRAFT' && lower(row.office_id) === lower(actor.officeId); // the route has already checked the switch
@@ -140,7 +191,31 @@ export async function fetchReport(db, actor, id) {
   return report;
 }
 
-/** GET /reports?office_id=&period_type=&status=&page=&page_size= : newest period first, without the figures. */
+/** Deletes an unpublished office-report draft only. Published and superseded reports remain immutable. */
+export async function deleteReportDraft(db, actor, id) {
+  return db.transaction(async (manager) => {
+    const row = await loadRow(manager, id, { forUpdate: true });
+    if (!canRead(actor, row)) throw Errors.notFound('Report not found', 'REPORT_NOT_FOUND');
+    if (actor.role !== ROLES.SUPER_ADMIN && actor.role !== ROLES.OFFICE_HEAD) throw Errors.forbidden();
+    if (row.status !== 'DRAFT') {
+      throw Errors.conflict('Only a draft report can be deleted.', 'REPORT_NOT_A_DRAFT', { status: row.status });
+    }
+    const [removed] = rowsOf(await manager.query('SELECT delete_draft_report($1) AS deleted', [row.report_id]));
+    if (!removed?.deleted) {
+      throw Errors.conflict('This report is no longer a draft and was not deleted.', 'REPORT_NOT_A_DRAFT');
+    }
+    await manager.query(
+      `INSERT INTO audit_log (audit_id, actor_user_id, actor_role, action, entity_type, entity_id, office_id, before_value, after_value, occurred_at)
+       VALUES ($1, $2, $3, $4, 'report', $5, $6, $7::jsonb, $8::jsonb, now())`,
+      [randomUUID(), actor.id, actor.role, ACTION_DRAFT_DELETED, row.report_id, row.office_id,
+        JSON.stringify({ status: 'DRAFT', version: row.version, period_type: row.period_type, from: row.period_from, to: row.period_to }),
+        JSON.stringify({ deleted: true })],
+    );
+    return { report_id: row.report_id, deleted: true };
+  });
+}
+
+/** GET /reports?office_id=&period_type=&status=&page=&page_size= : newest saved generation first, without figures. */
 export async function listReports(db, actor, params) {
   const where = [];
   const values = [];
@@ -148,7 +223,7 @@ export async function listReports(db, actor, params) {
   if (actor.role === ROLES.EXECUTIVE) where.push(`status <> 'DRAFT'`);
   else if (actor.role === ROLES.OFFICE_HEAD) add('office_id = ?::uuid', actor.officeId);
   else if (actor.role === ROLES.OFFICE_STAFF) { where.push(`status <> 'DRAFT'`); add('office_id = ?::uuid', actor.officeId); }
-  else if (actor.role === ROLES.SUPER_ADMIN) where.push(`status <> 'DRAFT'`);
+  else if (actor.role === ROLES.SUPER_ADMIN) add(`(status <> 'DRAFT' OR generated_by = ?::uuid)`, actor.id); // + their own still-draft reports
   else throw Errors.forbidden();
   const officeId = params.get('office_id');
   const periodType = params.get('period_type');
@@ -174,9 +249,40 @@ export async function listReports(db, actor, params) {
   if (periodType) add('period_type = ?', periodType);
   if (status) add('status = ?', status);
   const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
+  if ((actor.role === ROLES.OFFICE_HEAD || actor.role === ROLES.SUPER_ADMIN) && !officeId && !periodType) {
+    const personalParams = new URLSearchParams({ page: '1', page_size: '1' });
+    if (status && status !== 'PUBLISHED') personalParams.set('status', 'DRAFT');
+    const personalCount = await listPersonalReports(db, actor, personalParams);
+    const [{ total: officeCount }] = rowsOf(await db.query(`SELECT count(*)::int AS total FROM reports ${clause}`, values));
+    const personalWhere = actor.role === ROLES.OFFICE_HEAD
+      ? "kind = 'transaction' AND status = 'PUBLISHED' AND office_id = $" + (values.length + 1) + '::uuid'
+      : "kind = 'transaction' AND status = 'PUBLISHED'";
+    const personalValues = actor.role === ROLES.OFFICE_HEAD ? [...values, actor.officeId ?? null] : values;
+    const includePersonal = !status || status === 'PUBLISHED';
+    const selection = await db.query(
+      `SELECT report_id, source FROM (
+          SELECT report_id, generated_at, 'office' AS source FROM reports ${clause}
+          ${includePersonal ? `UNION ALL SELECT report_id, generated_at, 'transaction' AS source FROM personal_reports WHERE ${personalWhere}` : ''}
+        ) combined ORDER BY generated_at DESC NULLS LAST, report_id DESC LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
+      includePersonal ? personalValues : values,
+    );
+    const entries = rowsOf(selection);
+    const officeIds = entries.filter((row) => row.source === 'office').map((row) => row.report_id);
+    const personalIds = entries.filter((row) => row.source === 'transaction').map((row) => row.report_id);
+    const officeRows = officeIds.length ? rowsOf(await db.query(`SELECT ${SELECT} FROM reports r WHERE report_id = ANY($1::uuid[])`, [officeIds])) : [];
+    const personalRows = personalIds.length ? rowsOf(await db.query(
+      `SELECT report_id, office_id, person_name, status, to_char(period_from, 'YYYY-MM-DD') AS period_from,
+        to_char(period_to, 'YYYY-MM-DD') AS period_to, generated_at, published_at FROM personal_reports WHERE report_id = ANY($1::uuid[])`, [personalIds])) : [];
+    const officeDtos = await withCurrentPublisherNames(officeRows.map((row) => reportDto(row, actor, { withFigures: false })));
+    const byId = new Map(officeDtos.map((row) => [row.report_id, row]));
+    for (const row of personalRows) byId.set(row.report_id, { report_id: row.report_id, office_id: row.office_id,
+      person_name: row.person_name, kind: 'transaction', status: row.status, from: row.period_from, to: row.period_to,
+      generated_at: iso(row.generated_at), published_at: iso(row.published_at) });
+    return { items: entries.map((row) => byId.get(row.report_id)).filter(Boolean), total: officeCount + (includePersonal ? personalCount.total : 0), page, page_size: pageSize };
+  }
   const [{ total }] = rowsOf(await db.query(`SELECT count(*)::int AS total FROM reports ${clause}`, values));
   const rows = rowsOf(await db.query(
-    `SELECT ${SELECT} FROM reports r ${clause} ORDER BY period_from DESC, period_to DESC, office_name NULLS LAST, version DESC LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
+    `SELECT ${SELECT} FROM reports r ${clause} ORDER BY generated_at DESC NULLS LAST, report_id DESC LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
     values,
   ));
   const items = await withCurrentPublisherNames(rows.map((row) => reportDto(row, actor, { withFigures: false })));
@@ -198,18 +304,18 @@ export async function publishReport(db, actor, id, body, { now = new Date() } = 
   if (body?.confirm !== true) throw Errors.validation('Confirm that you want to publish this report.', { confirm: 'Confirm that you want to publish this report.' });
   return db.transaction(async (manager) => {
     const row = await loadRow(manager, id, { forUpdate: true });
-    assertMayManage(actor, row.office_id);
+    assertMayManage(actor, row.office_id); // unchanged: Office Head only, never Super Admin, even though they may have generated it
     if (row.status !== 'DRAFT') {
       throw Errors.conflict('This report is already published. Use "Correct with a new version" to change it.', 'REPORT_NOT_A_DRAFT', { status: row.status });
     }
-    const key = [row.office_id, row.period_type, row.period_from, row.period_to];
+    const key = [row.office_id, row.service_id, row.period_type, row.period_from, row.period_to];
     if (row.supersedes_report_id) {
       // Version n+1: the version it replaces becomes SUPERSEDED first (only one report per period may be PUBLISHED).
       const [old] = rowsOf(await manager.query(`SELECT report_id, status FROM reports WHERE report_id = $1 FOR UPDATE`, [row.supersedes_report_id]));
       if (!old || old.status !== 'PUBLISHED') throw Errors.conflict('The report this version replaces is no longer published.', 'REPORT_BASE_CHANGED');
       await manager.query(`UPDATE reports SET status = 'SUPERSEDED' WHERE report_id = $1 AND status = 'PUBLISHED'`, [old.report_id]);
     } else {
-      const [published] = rowsOf(await manager.query(`SELECT report_id FROM reports WHERE office_id = $1 AND period_type = $2 AND period_from = $3 AND period_to = $4 AND status = 'PUBLISHED'`, key));
+      const [published] = rowsOf(await manager.query(`SELECT report_id FROM reports WHERE office_id IS NOT DISTINCT FROM $1 AND service_id IS NOT DISTINCT FROM $2 AND period_type = $3 AND period_from = $4 AND period_to = $5 AND status = 'PUBLISHED'`, key));
       if (published) throw Errors.conflict('This office and period already has a published report.', 'REPORT_ALREADY_PUBLISHED', { report_id: published.report_id });
     }
     await manager.query(
@@ -231,20 +337,20 @@ export async function startNewVersion(db, actor, id, body, { authorization, now 
   assertMayManage(actor, base.office_id);
   if (base.status !== 'PUBLISHED') throw Errors.conflict('Only the current published report can be corrected.', 'REPORT_NOT_PUBLISHED', { status: base.status });
   const period = { type: base.period_type, from: base.period_from, to: base.period_to };
-  const generated = await buildFigures(db, { officeId: lower(base.office_id), period, now, authorization });
+  const generated = await buildFigures(db, { officeId: lower(base.office_id), serviceId: lower(base.service_id), period, now, authorization });
   return db.transaction(async (manager) => {
     const current = await loadRow(manager, id, { forUpdate: true });
     if (current.status !== 'PUBLISHED') throw Errors.conflict('Only the current published report can be corrected.', 'REPORT_NOT_PUBLISHED', { status: current.status });
-    const key = [current.office_id, current.period_type, current.period_from, current.period_to];
-    const [draft] = rowsOf(await manager.query(`SELECT report_id FROM reports WHERE office_id = $1 AND period_type = $2 AND period_from = $3 AND period_to = $4 AND status = 'DRAFT'`, key));
+    const key = [current.office_id, current.service_id, current.period_type, current.period_from, current.period_to];
+    const [draft] = rowsOf(await manager.query(`SELECT report_id FROM reports WHERE office_id IS NOT DISTINCT FROM $1 AND service_id IS NOT DISTINCT FROM $2 AND period_type = $3 AND period_from = $4 AND period_to = $5 AND status = 'DRAFT'`, key));
     if (draft) throw new AppError(409, 'REPORT_DRAFT_EXISTS', 'A new version is already being prepared for this period.', { report_id: draft.report_id });
-    const [{ next }] = rowsOf(await manager.query(`SELECT MAX(version) + 1 AS next FROM reports WHERE office_id = $1 AND period_type = $2 AND period_from = $3 AND period_to = $4`, key));
+    const [{ next }] = rowsOf(await manager.query(`SELECT COALESCE(MAX(version), 0) + 1 AS next FROM reports WHERE office_id IS NOT DISTINCT FROM $1 AND service_id IS NOT DISTINCT FROM $2 AND period_type = $3 AND period_from = $4 AND period_to = $5`, key));
     const newId = randomUUID();
     await manager.query(
-      `INSERT INTO reports (report_id, office_id, office_name, period_type, period_from, period_to, version, status, figures, generated_by, generated_at, supersede_reason, supersedes_report_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, 'DRAFT', $8::jsonb, $9, $10, $11, $12)`,
-      [newId, current.office_id, generated.office_name ?? current.office_name, current.period_type, current.period_from, current.period_to, next,
-        JSON.stringify(generated.figures), actor.id, now, reason, current.report_id],
+      `INSERT INTO reports (report_id, office_id, office_name, service_id, service_name, period_type, period_from, period_to, version, status, figures, generated_by, generated_at, supersede_reason, supersedes_report_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'DRAFT', $10::jsonb, $11, $12, $13, $14)`,
+      [newId, current.office_id, generated.office_name ?? current.office_name, current.service_id, generated.service_name ?? current.service_name,
+        current.period_type, current.period_from, current.period_to, next, JSON.stringify(generated.figures), actor.id, now, reason, current.report_id],
     );
     return fetchReport(manager, actor, newId);
   });

@@ -13,7 +13,12 @@ describe('Academic terms tab while SMS owns the terms', () => {
     assert.equal(smsTermsNotice({ enabled: true, state: 'OK' }), null);
   });
 
-  it('has fixed text for a refused key, a missing setup and an unreachable SMS', () => {
+  it('has fixed text for a refused key, a missing setup and an unreachable ACMS', () => {
+    for (const state of ['KEY_REJECTED', 'NOT_CONFIGURED', 'UNAVAILABLE']) {
+      const msg = smsTermsNotice({ enabled: true, state });
+      assert.match(msg, /Academic Compliance and Monitoring System \(ACMS\)/);
+      assert.doesNotMatch(msg, /Syllabus Management System/);
+    }
     assert.match(smsTermsNotice({ enabled: true, state: 'KEY_REJECTED' }), /refused the key/);
     assert.match(smsTermsNotice({ enabled: true, state: 'NOT_CONFIGURED' }), /not set up yet/);
     assert.match(smsTermsNotice({ enabled: true, state: 'UNAVAILABLE', message: 'secret detail' }), /could not be read/);

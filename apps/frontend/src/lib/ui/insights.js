@@ -44,6 +44,20 @@ export function manilaToday(now = new Date()) {
   return `${manila.getUTCFullYear()}-${pad(manila.getUTCMonth() + 1)}-${pad(manila.getUTCDate())}`;
 }
 
+/**
+ * The current calendar half-year in Asia/Manila.  The Dashboard sends these
+ * concrete bounds with its initial half-year request so the selected control
+ * and the figures cannot disagree at a June/July or December/January boundary.
+ */
+export function currentHalfYearRange(now = new Date()) {
+  const today = manilaToday(now);
+  const year = today.slice(0, 4);
+  const month = Number(today.slice(5, 7));
+  return month <= 6
+    ? { from: `${year}-01-01`, to: `${year}-06-30` }
+    : { from: `${year}-07-01`, to: `${year}-12-31` };
+}
+
 /** Template 1: the forecast weekly total against the last 5 working days. Only when the forecast is ready and the rise is 20% or more. */
 export function forecastSentence(forecast, officeId) {
   if (!officeId || forecast?.status !== 'SUCCESS') return null;

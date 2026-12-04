@@ -10,13 +10,20 @@ import { Cc032RateLimitKeyName1794900100000 } from './1794900100000-Cc032RateLim
 import { Cc055NotificationReads1795000000000 } from './1795000000000-Cc055NotificationReads.js';
 import { ComplaintsDedupe1796000000000 } from './1796000000000-ComplaintsDedupe.js';
 import { PersonalReports1796100000000 } from './1796100000000-PersonalReports.js';
+import { SubmissionWindows1796200000000 } from './1796200000000-SubmissionWindows.js';
+import { ReportsOfficeServiceScope1796300000000 } from './1796300000000-ReportsOfficeServiceScope.js';
+import { PersonalReportsKind1796400000000 } from './1796400000000-PersonalReportsKind.js';
+import { SubmissionWindowBoundaries1796500000000 } from './1796500000000-SubmissionWindowBoundaries.js';
+import { DeleteDraftReports1796600000000 } from './1796600000000-DeleteDraftReports.js';
 
 // Ordered migrations. Naming: <13-digit epoch ms>-<Name>.js exporting class <Name><timestamp>. Append only: never edit
 // or reorder a migration that may have run on the hosted database; add a new one instead.
 // A later migration that creates a table must also GRANT the exact runtime access it needs (default privileges are
 // revoked for the runtime roles).
 export const migrations = [OversightBaseline1793491200000, Tt2AnalyticsTransactions1794355300000, Tt1AnalyticsTombstones1794528400000, Cc032Complaints1794600000000, Cc029Reports1794700000000, Cc034ComplaintHandling1794800000000,
-  Cc040QueueWait1794900000000, Cc032RateLimitKeyName1794900100000, Cc055NotificationReads1795000000000, ComplaintsDedupe1796000000000, PersonalReports1796100000000];
+  Cc040QueueWait1794900000000, Cc032RateLimitKeyName1794900100000, Cc055NotificationReads1795000000000, ComplaintsDedupe1796000000000, PersonalReports1796100000000,
+  SubmissionWindows1796200000000, ReportsOfficeServiceScope1796300000000, PersonalReportsKind1796400000000, SubmissionWindowBoundaries1796500000000,
+  DeleteDraftReports1796600000000];
 
 export const baseline = {
   name: 'OversightBaseline1793491200000',

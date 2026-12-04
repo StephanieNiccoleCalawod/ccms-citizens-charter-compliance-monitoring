@@ -1,12 +1,15 @@
 'use client';
 
+import { useMemo } from 'react';
 import { NOT_ENOUGH_RATINGS, SATISFACTION_NOTE, rateText, satisfactionRows, starsText } from '../../lib/ui/case-flags.js';
+import { useDashboardTablePagination } from '../../lib/ui/use-dashboard-table-pagination.js';
 import Card from '../ui/Card.js';
 import DataTable from '../ui/DataTable.js';
 
 /** Client Satisfaction: stars and number of ratings per service and office, and how many clients answered. Never mixed with timeliness. */
 export default function ClientSatisfactionPanel({ ratings = [], loading = false, names = {}, scope = { kind: 'campus', officeId: null }, periodLabel = '' }) {
-  const rows = satisfactionRows(ratings, scope);
+  const rows = useMemo(() => satisfactionRows(ratings, scope), [ratings, scope]);
+  const ratingsPager = useDashboardTablePagination(rows, rows);
   const cols = [
     { key: 'service', header: 'Service', render: (r) => <span className="td-primary">{r.service_name}</span> },
     { key: 'office', header: 'Office', render: (r) => names.offices?.[r.office_id] ?? '-' },
@@ -45,9 +48,10 @@ export default function ClientSatisfactionPanel({ ratings = [], loading = false,
       <DataTable
         label="Client satisfaction by service"
         columns={cols}
-        data={rows}
+        data={ratingsPager.rows}
         keyExtractor={(r) => r.service_id}
         loading={loading}
+        pagination={ratingsPager.pagination}
         loadingMessage="Loading ratings…"
         emptyIcon="chart"
         emptyTitle="No Ratings for This Period"

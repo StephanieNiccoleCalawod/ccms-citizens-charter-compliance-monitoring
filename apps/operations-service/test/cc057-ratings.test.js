@@ -64,6 +64,7 @@ describe('rating', () => {
     const code = formatCode(await codeOf(t.transaction_id));
     const first = await rate({ code, stars: 4 });
     assert.equal(first.status, 201);
+    assert.equal(first.body.tracking_no, t.tracking_no, 'a successful rating can hand the same transaction into the complaint check');
     const second = await rate({ code, stars: 5 });
     assert.equal(second.status, 409);
     const wrong = await rate({ code: 'ABCD-EFGH-JKMN', stars: 5 });

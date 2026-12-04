@@ -8,8 +8,9 @@ export const dynamic = 'force-dynamic';
 // Office Staff may read while the Super Admin's switch STAFF_VIEW_REPORTS is on (CC056) OR they hold an active
 // report-access grant (S8-52); they never generate or publish.
 const canRead = requirePermission([ROLES.SUPER_ADMIN, ROLES.EXECUTIVE, ROLES.OFFICE_HEAD, ROLES.OFFICE_STAFF]);
-// Only the Office Head of the office writes a report (CC029). The Super Admin reads published reports of every office; never writes one.
-const canGenerate = requirePermission([ROLES.OFFICE_HEAD]);
+// Generate: the Office Head of the office, or a Super Admin (Whole Office or a named office - generateReport itself
+// decides which via assertMayManage). Publish is a separate, unchanged permission - see [id]/publish/route.js.
+const canGenerate = requirePermission([ROLES.SUPER_ADMIN, ROLES.OFFICE_HEAD]);
 
 export const GET = route(async (request) => {
   const user = await canRead(request);

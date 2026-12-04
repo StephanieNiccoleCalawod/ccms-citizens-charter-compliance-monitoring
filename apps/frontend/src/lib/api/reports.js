@@ -2,42 +2,114 @@
 //   POST /api/logs/reports                       { officeId, periodType, from?, to?, date? } -> the draft (created or refreshed)
 //   GET  /api/logs/reports?office_id=&period_type=&status=&page=&page_size=   the list, without figures
 //   GET  /api/logs/reports/:id                   one report with its figures
+//   DELETE /api/logs/reports/:id                 discard an Office Report while it is still a draft
 //   POST /api/logs/reports/:id/publish           { confirm: true } -> published (409 REPORT_NOT_A_DRAFT when it already is)
 //   POST /api/logs/reports/:id/new-version       { reason } -> draft n+1 (201)
 //   GET  /api/logs/reports/:id/export.csv        UTF-8 with BOM, MM/DD/YYYY
+//   POST /api/logs/reports/personal              { from, to, kind?, reportId? } -> Office Staff's own draft (created or resaved)
+//   GET  /api/logs/reports/personal               ?kind=&status=&page=&page_size= -> the caller's own saved reports
+//   DELETE /api/logs/reports/personal/:id         discard the caller's own draft
+//   POST /api/logs/reports/personal/:id/publish   { confirm: true } -> published (409 SUBMISSION_WINDOW_CLOSED for a Transaction Report outside the window)
+//   GET  /api/logs/reports/submission-window      ?office_id= -> { office_id, opens_at, closes_at, version }
+//   PUT  /api/logs/reports/submission-window      { officeId, opensAt, closesAt, version } -> the saved window
 // Who may do what is decided by the server; the screen only follows it.
 import { apiFetch, getAccessToken } from '../auth/session.js';
+import { WHOLE_OFFICE } from '../ui/reports.js';
+import { serviceDetailPeriodParams } from '../ui/service-detail-report.js';
 import { toQuery } from './client.js';
 
 export const REPORTS_API = '/api/logs/reports';
 const one = (id) => `${REPORTS_API}/${encodeURIComponent(id)}`;
 const PERSONAL_REPORTS_API = `${REPORTS_API}/personal`;
+// UAT-05: GET /api/logs/reports/service-detail?office_id=&service_id=&months=1|3|6 (or period/term/school_year)[&format=csv].
+export const SERVICE_DETAIL_API = `${REPORTS_API}/service-detail`;
 
 export const generateReport = (body, fetcher = apiFetch) => fetcher(REPORTS_API, { method: 'POST', body });
 export const listReports = ({ officeId, periodType, status, page, pageSize } = {}, fetcher = apiFetch) =>
   fetcher(`${REPORTS_API}${toQuery({ office_id: officeId, period_type: periodType, status, page, page_size: pageSize })}`);
 export const getReport = (id, fetcher = apiFetch) => fetcher(one(id));
+export const deleteReport = (id, fetcher = apiFetch) => fetcher(one(id), { method: 'DELETE' });
 export const publishReport = (id, fetcher = apiFetch) => fetcher(`${one(id)}/publish`, { method: 'POST', body: { confirm: true } });
 export const startNewVersion = (id, reason, fetcher = apiFetch) => fetcher(`${one(id)}/new-version`, { method: 'POST', body: { reason } });
 
-/** The CSV as a Blob plus the server's file name; sent with the bearer token (a plain link could not carry it). */
-export async function downloadReportCsv(id, { fetchImpl = fetch, token } = {}) {
+const EXPORT_FORMAT_LABEL = Object.freeze({ csv: 'CSV', xlsx: 'Excel file', docx: 'Word document' });
+
+/** Downloads a report as CSV, Excel (.xlsx) or Word (.docx) with the bearer token and the server's filename. */
+export async function downloadReportFile(id, format = 'csv', { fetchImpl = fetch, token } = {}) {
+  if (!Object.hasOwn(EXPORT_FORMAT_LABEL, format)) throw new Error(`Unsupported report export format: ${format}`);
   const bearer = token ?? (await getAccessToken());
-  const response = await fetchImpl(`${one(id)}/export.csv`, { credentials: 'same-origin', headers: { authorization: `Bearer ${bearer}` } });
-  if (!response.ok) throw new Error('The CSV could not be downloaded right now. Please try again.');
-  const disposition = response.headers.get('content-disposition') ?? '';
-  const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? 'report.csv';
+  const response = await fetchImpl(`${one(id)}/export.${format}`, {
+    credentials: 'same-origin',
+    headers: { authorization: `Bearer ${bearer}` },
+  });
+  if (!response.ok) {
+    const label = EXPORT_FORMAT_LABEL[format];
+    const error = new Error(
+      response.status === 403
+        ? 'You do not have permission to download this report.'
+        : `The ${label} could not be downloaded right now. Please try again.`,
+    );
+    if (response.status !== undefined) error.status = response.status;
+    throw error;
+  }
+  const disposition = response.headers?.get?.('content-disposition') ?? '';
+  const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? `report.${format}`;
   return { blob: await response.blob(), filename };
 }
 
-/** S8-54: GET /api/operations/reports/people?scope=&office_id=&person_id=&from=&to= (the figures per office, person or every staff member). */
-export const getPeopleReport = ({ scope, officeId, personId, from, to }, fetcher = apiFetch) =>
-  fetcher(`/api/operations/reports/people${toQuery({ scope, office_id: officeId, person_id: personId, from, to })}`);
+export const downloadReportCsv = (id, options) => downloadReportFile(id, 'csv', options);
+export const downloadReportXlsx = (id, options) => downloadReportFile(id, 'xlsx', options);
+export const downloadReportDocx = (id, options) => downloadReportFile(id, 'docx', options);
 
-// Office Staff personal reports: a generated snapshot first saves as DRAFT, and Upload publishes that exact
-// snapshot. These requests never accept an office or person id; the server uses the signed-in user instead.
-export const createPersonalReport = ({ from, to }, fetcher = apiFetch) => fetcher(PERSONAL_REPORTS_API, { method: 'POST', body: { from, to } });
-export const listPersonalReports = ({ status, page, pageSize } = {}, fetcher = apiFetch) =>
-  fetcher(`${PERSONAL_REPORTS_API}${toQuery({ status, page, page_size: pageSize })}`);
+/** UAT-05: one service, one office, one period - the transaction table, the monthly table and the overall line. */
+export const getServiceDetail = ({ officeId, serviceId, period }, fetcher = apiFetch) =>
+  fetcher(`${SERVICE_DETAIL_API}${toQuery({ office_id: officeId, service_id: serviceId, ...serviceDetailPeriodParams(period) })}`);
+
+/** The same report as CSV, with the server's own file name; sent with the bearer token (a plain link could not carry it). */
+export async function downloadServiceDetailCsv({ officeId, serviceId, period }, { fetchImpl = fetch, token } = {}) {
+  const bearer = token ?? (await getAccessToken());
+  const query = toQuery({ office_id: officeId, service_id: serviceId, ...serviceDetailPeriodParams(period), format: 'csv' });
+  const response = await fetchImpl(`${SERVICE_DETAIL_API}${query}`, { credentials: 'same-origin', headers: { authorization: `Bearer ${bearer}` } });
+  if (!response.ok) throw new Error('The CSV could not be downloaded right now. Please try again.');
+  const disposition = response.headers.get('content-disposition') ?? '';
+  const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? 'service-detail.csv';
+  return { blob: await response.blob(), filename };
+}
+
+// UAT-06: GET /api/operations/reports/my-log?from=&to= - always the caller's own log; no office, person or
+// service is ever sent (the server refuses them, see Operations my-log.js).
+export const MY_LOG_API = '/api/operations/reports/my-log';
+export const getMyLog = ({ from, to }, fetcher = apiFetch) => fetcher(`${MY_LOG_API}${toQuery({ from, to })}`);
+
+/** S8-54: GET /api/operations/reports/people?scope=&whole_office=&office_id=&person_id=&from=&to= (the figures per office, person or every staff member). */
+export const getPeopleReport = ({ scope, wholeOffice, officeId, personId, from, to }, fetcher = apiFetch) =>
+  fetcher(`/api/operations/reports/people${toQuery({ scope, whole_office: wholeOffice ? 'true' : undefined, office_id: officeId, person_id: personId, from, to })}`);
+
+// Office Staff personal reports (personal_reports): a generated snapshot first saves as DRAFT, and Publish freezes
+// that exact snapshot. These requests never accept an office or person id; the server uses the signed-in user
+// instead. `kind` tells Report by Person ('person', the default) apart from the Transaction Report ('transaction'
+// - window-gated at Publish, see getSubmissionWindow/setSubmissionWindow below); an existing `reportId` resaves
+// that exact draft (retry-safe - see the backend's savePersonalDraft) instead of creating a new one.
+export const createPersonalReport = ({ from, to, kind, reportId } = {}, fetcher = apiFetch) =>
+  fetcher(PERSONAL_REPORTS_API, {
+    method: 'POST',
+    body: { from, to, ...(kind ? { kind } : {}), ...(reportId ? { reportId } : {}) },
+  });
+export const listPersonalReports = ({ kind, status, from, to, page, pageSize } = {}, fetcher = apiFetch) =>
+  fetcher(`${PERSONAL_REPORTS_API}${toQuery({ kind, status, from, to, page, page_size: pageSize })}`);
 export const getPersonalReport = (id, fetcher = apiFetch) => fetcher(`${PERSONAL_REPORTS_API}/${encodeURIComponent(id)}`);
-export const uploadPersonalReport = (id, fetcher = apiFetch) => fetcher(`${PERSONAL_REPORTS_API}/${encodeURIComponent(id)}/upload`, { method: 'POST', body: { confirm: true } });
+export const deletePersonalReport = (id, fetcher = apiFetch) => fetcher(`${PERSONAL_REPORTS_API}/${encodeURIComponent(id)}`, { method: 'DELETE' });
+export const publishPersonalReport = (id, fetcher = apiFetch) => fetcher(`${PERSONAL_REPORTS_API}/${encodeURIComponent(id)}/publish`, { method: 'POST', body: { confirm: true } });
+
+// The staff submission window (Opens at / Closes at, per office): Super Admin (any office, or Whole Office) or
+// Office Head (their own office) manage it; Office Staff only reads it, to know when Publish on their own Transaction Report is open.
+export const SUBMISSION_WINDOW_API = `${REPORTS_API}/submission-window`;
+export const getSubmissionWindow = (officeId, fetcher = apiFetch) =>
+  fetcher(`${SUBMISSION_WINDOW_API}${toQuery(officeId === WHOLE_OFFICE ? { whole_office: 'true' } : { office_id: officeId })}`);
+export const setSubmissionWindow = ({ officeId, wholeOffice = false, opensAt, closesAt, version }, fetcher = apiFetch) =>
+  fetcher(SUBMISSION_WINDOW_API, {
+    method: 'PUT',
+    body: wholeOffice || officeId === WHOLE_OFFICE
+      ? { wholeOffice: true, opensAt, closesAt }
+      : { officeId, opensAt, closesAt, version },
+  });

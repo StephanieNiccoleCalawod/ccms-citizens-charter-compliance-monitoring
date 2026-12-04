@@ -21,7 +21,7 @@ import RowActionMenu from '../../components/ui/RowActionMenu.js';
 import StatusBadge from '../../components/ui/StatusBadge.js';
 import ServiceForm, { EMPTY_SERVICE_FORM, formToBody, serviceToForm } from '../../components/forms/ServiceForm.js';
 import { toQuery } from '../../lib/api/client.js';
-import { CATALOGUE_API, CLASSIFICATIONS, classificationLabel } from '../../lib/api/catalogue.js';
+import { CATALOGUE_API, CLASSIFICATIONS, classificationLabel, clearCatalogueCache } from '../../lib/api/catalogue.js';
 import { apiFetch } from '../../lib/auth/session.js';
 import { useFormDirty } from '../../lib/ui/useFormDirty.js';
 import { useDiscardGuard } from '../../lib/ui/useDiscardGuard.js';
@@ -131,11 +131,13 @@ function ServicesManager({ user }) {
       try {
         if (form.id) {
           await apiFetch(`${API}/services/${form.id}`, { method: 'PUT', body: formToBody(form, false) });
+          clearCatalogueCache();
           setForm(null);
           notify.success(savedMessage('Service', 'updated')); // only after the server confirmed
         } else {
           // The code in the message is the one Core assigned and returned, not the preview.
           const data = await apiFetch(`${API}/services`, { method: 'POST', body: formToBody(form, true) });
+          clearCatalogueCache();
           setForm(null);
           notify.success(data?.service?.service_code ? `${savedMessage('Service', 'created')} Its code is ${data.service.service_code}.` : savedMessage('Service', 'created'));
         }
@@ -155,6 +157,7 @@ function ServicesManager({ user }) {
     setSaving(true);
     try {
       await apiFetch(`${API}/services/${service.service_id}/${active ? 'reactivate' : 'deactivate'}`, { method: 'PATCH' });
+      clearCatalogueCache();
       setConfirm(null);
       notify.success(savedMessage('Service', active ? 'reactivated' : 'deactivated'));
       await reload();

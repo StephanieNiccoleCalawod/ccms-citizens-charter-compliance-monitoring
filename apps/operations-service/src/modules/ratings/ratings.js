@@ -40,10 +40,16 @@ export async function rateWithCode(db, body, { now = new Date() } = {}) {
   if (!Number.isInteger(stars) || stars < 1 || stars > 5) details.stars = 'Choose 1 to 5 stars.';
   if (Object.keys(details).length) throw Errors.validation('Please correct the highlighted fields', details);
   const rows = rowsOf(await db.query(
-    'UPDATE service_ratings SET stars = $2, rated_at = $3 WHERE rating_code = $1 AND stars IS NULL RETURNING service_name',
+    `UPDATE service_ratings AS rating SET stars = $2, rated_at = $3
+       FROM transactions AS tx
+      WHERE rating.transaction_id = tx.transaction_id
+        AND rating.rating_code = $1 AND rating.stars IS NULL
+      RETURNING rating.service_name, tx.tracking_no`,
     [code, stars, now]));
   if (!rows[0]) throw new AppError(409, 'RATING_CODE_INVALID', RATING_REFUSED);
-  return { rated: true, service_name: rows[0].service_name };
+  // The citizen already holds the one-time code for this transaction. Return only its tracking number after a
+  // successful rating so a low-rating follow-up can prefill the existing, independently validated complaint flow.
+  return { rated: true, service_name: rows[0].service_name, tracking_no: rows[0].tracking_no };
 }
 
 export const MIN_RATINGS = 10;

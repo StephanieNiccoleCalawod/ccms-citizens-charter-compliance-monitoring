@@ -137,10 +137,34 @@ describe('Phase 3 global SearchInput and FilterBar adoption', () => {
     }
   });
 
-  it('the Dashboard keeps its Period/Office filters as plain, right-aligned controls with no card background (not the shared FilterBar card)', () => {
+  it('puts Office scope, Period and Service in one responsive row above the KPI cards (not in a FilterBar card)', () => {
     const file = read('src/components/dashboard/DashboardAnalytics.js');
     assert.ok(!file.includes('<FilterBar'), 'no shared FilterBar card on the Dashboard');
-    assert.ok(file.includes('justify-end'), 'filters are right-aligned');
-    assert.ok(file.includes('dashboard-period') && file.includes('dashboard-office'), 'Period and Office controls are still there');
+    const header = file.indexOf('<DashboardHeader');
+    const filters = file.indexOf('data-testid="dashboard-filter-area"');
+    const kpis = file.indexOf('<ComplianceKpiGrid');
+    assert.ok(header >= 0 && filters > header && kpis > filters, 'scope, filters, then KPI cards');
+    assert.match(file, /flex flex-wrap items-start gap-3/);
+    assert.match(file, /w-\[200px\]/);
+    assert.match(file, /w-\[170px\]/);
+    assert.match(file, /w-\[220px\]/);
+    assert.ok(file.includes('dashboard-period') && file.includes('dashboard-service') && file.includes('dashboard-office'), 'Period, Service, and Office scope controls are still there');
+    assert.match(file, /data-testid="dashboard-period-range"/);
+  });
+});
+
+describe('the chance-of-finishing-late toolbar', () => {
+  it('is compact on desktop and stacks full-width controls on narrow screens', () => {
+    const lateRisk = read('src/components/analytics/LateRiskSection.js');
+    const toolbar = lateRisk.slice(lateRisk.indexOf('data-testid="late-risk-toolbar"'), lateRisk.indexOf('{!activeOfficeId ?'));
+    assert.ok(toolbar.includes('lg:inline-flex lg:w-fit'), 'the white toolbar fits its controls on desktop');
+    assert.ok(toolbar.includes('w-full lg:w-[21.25rem]'), 'the search field is about 340 px on desktop');
+    assert.ok(toolbar.includes('w-full lg:w-[11.25rem]'), 'the risk selector is about 180 px on desktop');
+    assert.ok(!toolbar.includes('flex-1'), 'the search field does not grow across the page');
+    assert.ok(toolbar.includes('flex-col gap-3') && toolbar.includes('lg:flex-row'), 'controls stack on narrow screens with a 12 px desktop gap');
+
+    const riskSelect = read('src/components/analytics/RiskLevelDropdown.js');
+    assert.ok(riskSelect.includes('flex w-full items-center'), 'the selector fills its responsive toolbar slot');
+    assert.ok(!riskSelect.includes('sm:w-56'), 'the selector does not override the 180 px desktop slot');
   });
 });

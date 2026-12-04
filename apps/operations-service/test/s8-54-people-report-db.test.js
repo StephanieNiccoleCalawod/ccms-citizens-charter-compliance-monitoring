@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { randomUUID } from 'node:crypto';
+import http from 'node:http';
 import { after, before, test } from 'node:test';
 import { ROLES, setGrantGate } from 'ccms-shared';
 import { readPeopleReport } from '../src/modules/reports/people.js';
@@ -59,10 +60,32 @@ test('S8-54 SQL excludes reserved/provenance seeds, reconciles totals and hides 
     assert.equal(own.items[0].person_id, USERS.staffA);
     assert.equal(own.excluded_seed_count, 2);
     assert.equal((await env.ds.query('SELECT count(*)::int AS n FROM transactions'))[0].n, 7);
-    // The Super Admin reads published office reports instead: no per-person and no all-offices report, and no database read.
-    const superAdmin = { id: USERS.superAdmin ?? randomUUID(), officeId: null, role: ROLES.SUPER_ADMIN };
-    await assert.rejects(readPeopleReport({ query: () => assert.fail('No database read for a Super Admin') }, superAdmin,
-      new URLSearchParams({ scope: 'office', from: '2026-10-01', to: '2026-10-31' })), (e) => e.status === 403);
+    // Super Admin (no assigned office): explicit Whole office aggregates all offices in the date range, while named office / person stay strictly scoped.
+    const superAdmin = { id: USERS.adminId, officeId: null, role: ROLES.SUPER_ADMIN };
+    const whole = await readPeopleReport(db, superAdmin,
+      new URLSearchParams({ scope: 'office', whole_office: 'true', from: '2026-10-01', to: '2026-10-31' }));
+    assert.equal(whole.office_id, null);
+    assert.equal(whole.totals.handled, 4);
+    assert.equal(whole.excluded_seed_count, 2);
+    assert.deepEqual(whole.items, []);
+
+    const adminOfficeB = await readPeopleReport(db, superAdmin,
+      new URLSearchParams({ scope: 'office', office_id: OFFICE_B, from: '2026-10-01', to: '2026-10-31' }));
+    assert.equal(adminOfficeB.office_id, OFFICE_B);
+    assert.equal(adminOfficeB.totals.handled, 1);
+
+    const adminPersonA = await readPeopleReport(db, superAdmin,
+      new URLSearchParams({ scope: 'person', office_id: OFFICE_A, person_id: USERS.staffA, from: '2026-10-01', to: '2026-10-31' }), { roster });
+    assert.equal(adminPersonA.office_id, OFFICE_A);
+    assert.equal(adminPersonA.person_id, USERS.staffA);
+    assert.equal(adminPersonA.totals.handled, 1);
+    assert.equal(adminPersonA.items.length, 1);
+    assert.equal(adminPersonA.items[0].person_id, USERS.staffA);
+
+    const adminWrongOffice = await readPeopleReport(db, superAdmin,
+      new URLSearchParams({ scope: 'person', office_id: OFFICE_A, person_id: USERS.staffB, from: '2026-10-01', to: '2026-10-31' }), { roster });
+    assert.equal(adminWrongOffice.totals.handled, 0);
+    assert.equal(adminWrongOffice.items[0].handled, 0);
   } finally { await runner.rollbackTransaction(); await runner.release(); }
 });
 
@@ -79,15 +102,62 @@ test('S8-54 HTTP auth and staff switch enforce own-report access', async () => {
   assert.ok(own.body.items.every((p) => p.person_id === USERS.staffA));
 });
 
-test('the Super Admin and the Executive get 403 on the HTTP route; the Office Head is still authorized for the own office', async () => {
-  const path = `/reports/people?${query('all_staff')}`;
-  assert.equal((await call(GET, req('GET', path, { token: tokens.superAdmin }))).status, 403);
-  assert.equal((await call(GET, req('GET', `/reports/people?from=2026-10-01&to=2026-10-31&scope=office`, { token: tokens.superAdmin }))).status, 403, 'no all-offices report');
-  assert.equal((await call(GET, req('GET', path, { token: tokens.executive }))).status, 403);
-  const own = `/reports/people?${query('office')}`;
-  // Authorized (not 403): with no Identity or Oversight in this test the figures themselves are unavailable (503), which is not the point here.
-  assert.notEqual((await call(GET, req('GET', own, { token: tokens.officeHeadA }))).status, 403);
-  assert.equal((await call(GET, req('GET', own, { token: tokens.officeHeadB }))).status, 403, 'another office');
+test('Super Admin can generate Whole office and One person over HTTP; Executive and cross-office Office Head get 403', async () => {
+  const rosters = new Map([
+    [OFFICE_A, [
+      { account_id: USERS.headA, role: ROLES.OFFICE_HEAD, full_name: 'Head A' },
+      { account_id: USERS.staffA, role: ROLES.OFFICE_STAFF, full_name: 'Staff A' },
+      { account_id: USERS.staffA2, role: ROLES.OFFICE_STAFF, full_name: 'Staff A2' },
+    ]],
+    [OFFICE_B, [{ account_id: USERS.staffB, role: ROLES.OFFICE_STAFF, full_name: 'Staff B' }]],
+  ]);
+  const identityServer = http.createServer((request, response) => {
+    const u = new URL(request.url, 'http://127.0.0.1');
+    response.setHeader('content-type', 'application/json');
+    if (u.pathname === '/api/internal/office-accounts') {
+      response.end(JSON.stringify({ items: rosters.get(u.searchParams.get('office_id')) ?? [] }));
+      return;
+    }
+    const id = u.pathname.split('/').pop();
+    const match = [...rosters.values()].flat().find((p) => p.account_id === id);
+    response.statusCode = match ? 200 : 404;
+    response.end(JSON.stringify(match ?? {}));
+  });
+  await new Promise((resolve) => identityServer.listen(0, '127.0.0.1', resolve));
+  const oldIdentityUrl = process.env.IDENTITY_URL;
+  process.env.IDENTITY_URL = `http://127.0.0.1:${identityServer.address().port}`;
+  try {
+    const whole = await call(GET, req('GET', '/reports/people?scope=office&whole_office=true&from=2026-10-01&to=2026-10-31', { token: tokens.superAdmin }));
+    assert.equal(whole.status, 200);
+    assert.equal(whole.body.office_id, null);
+    assert.equal(whole.body.totals.handled, 5);
+    assert.deepEqual(whole.body.items, []);
+
+    const staffList = await call(GET, req('GET', `/reports/people?${query('all_staff')}`, { token: tokens.superAdmin }));
+    assert.equal(staffList.status, 200);
+    assert.ok(staffList.body.items.some((p) => p.person_id === USERS.staffA && p.person_name === 'Staff A'));
+
+    const onePerson = await call(GET, req('GET', `/reports/people?${query('person', USERS.staffA)}`, { token: tokens.superAdmin }));
+    assert.equal(onePerson.status, 200);
+    assert.equal(onePerson.body.office_id, OFFICE_A);
+    assert.equal(onePerson.body.person_id, USERS.staffA);
+    assert.equal(onePerson.body.items.length, 1);
+    assert.equal(onePerson.body.items[0].person_id, USERS.staffA);
+    assert.equal(onePerson.body.items[0].handled, 2);
+
+    assert.equal((await call(GET, req('GET', '/reports/people?scope=office&from=2026-10-01&to=2026-10-31', { token: tokens.superAdmin }))).status, 400);
+    assert.equal((await call(GET, req('GET', `/reports/people?scope=office&whole_office=true&office_id=${OFFICE_A}&from=2026-10-01&to=2026-10-31`, { token: tokens.superAdmin }))).status, 400);
+    assert.equal((await call(GET, req('GET', `/reports/people?scope=person&office_id=${OFFICE_A}&from=2026-10-01&to=2026-10-31`, { token: tokens.superAdmin }))).status, 400);
+    assert.equal((await call(GET, req('GET', `/reports/people?${query('all_staff')}`, { token: tokens.executive }))).status, 403);
+    assert.equal((await call(GET, req('GET', '/reports/people?scope=office&whole_office=true&from=2026-10-01&to=2026-10-31', { token: tokens.executive }))).status, 403);
+
+    assert.equal((await call(GET, req('GET', `/reports/people?${query('office')}`, { token: tokens.officeHeadA }))).status, 200);
+    assert.equal((await call(GET, req('GET', `/reports/people?${query('office')}`, { token: tokens.officeHeadB }))).status, 403, 'another office');
+    assert.equal((await call(GET, req('GET', '/reports/people?scope=office&whole_office=true&from=2026-10-01&to=2026-10-31', { token: tokens.officeHeadA }))).status, 403);
+  } finally {
+    if (oldIdentityUrl === undefined) delete process.env.IDENTITY_URL; else process.env.IDENTITY_URL = oldIdentityUrl;
+    await new Promise((resolve) => identityServer.close(resolve));
+  }
 });
 
 test('a granted "Reports per person" Office Staff member sees only their own report, never the office or other people', async () => {

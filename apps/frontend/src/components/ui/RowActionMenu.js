@@ -5,9 +5,10 @@ import Link from 'next/link';
 
 const MENU_WIDTH = 192;
 const ITEM_HEIGHT = 40;
+const MENU_GUTTER = 8;
 const ITEM_SELECTOR = '[role="menuitem"]:not([disabled])';
 const ITEM_CLASS =
-  'flex h-10 w-full items-center px-4 text-left text-sm hover:bg-slate-50 focus:bg-slate-50 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50';
+  'flex min-h-10 w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-slate-50 focus:bg-maroon-50 focus:text-maroon-900 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50';
 
 /**
  * Horizontal three-dot (⋯) menu for table rows, shared by every CCMS table (and, with `vertical`, the kebab
@@ -41,10 +42,16 @@ export default function RowActionMenu({ items, label = 'Row actions', vertical =
     if (open) return close();
     const rect = buttonRef.current.getBoundingClientRect();
     const height = items.length * ITEM_HEIGHT + 16;
-    const fitsBelow = rect.bottom + height + 8 <= window.innerHeight;
+    const below = Math.max(0, window.innerHeight - rect.bottom - MENU_GUTTER - 4);
+    const above = Math.max(0, rect.top - MENU_GUTTER - 4);
+    const openUp = below < Math.min(height, 160) && above > below;
+    const maxHeight = Math.min(height, openUp ? above : below);
+    const width = Math.min(MENU_WIDTH, Math.max(0, window.innerWidth - (MENU_GUTTER * 2)));
     setPos({
-      top: fitsBelow ? rect.bottom + 4 : Math.max(8, rect.top - height - 4),
-      left: Math.max(8, Math.min(rect.right - MENU_WIDTH, window.innerWidth - MENU_WIDTH - 8)),
+      top: openUp ? Math.max(MENU_GUTTER, rect.top - maxHeight - 4) : rect.bottom + 4,
+      left: Math.max(MENU_GUTTER, Math.min(rect.right - width, window.innerWidth - width - MENU_GUTTER)),
+      width,
+      maxHeight,
     });
   }
 
@@ -136,15 +143,15 @@ export default function RowActionMenu({ items, label = 'Row actions', vertical =
           role="menu"
           aria-label={label}
           onKeyDown={onMenuKeyDown}
-          style={{ position: 'fixed', top: pos.top, left: pos.left, width: MENU_WIDTH }}
-          className="z-50 rounded-lg border border-slate-200 bg-white py-1 text-left shadow-lg"
+          style={{ position: 'fixed', top: pos.top, left: pos.left, width: pos.width, maxHeight: pos.maxHeight }}
+          className="z-[60] overflow-y-auto overscroll-contain rounded-lg border border-slate-200 bg-white py-1 text-left shadow-lg"
         >
           {items.map((item) => {
             const tone = item.danger ? 'text-red-700' : item.active ? 'text-maroon-700 font-semibold bg-maroon-50' : 'text-slate-700';
             const content = (
               <>
-                {item.icon ? <span aria-hidden="true" className={`mr-2.5 inline-flex h-4 w-4 shrink-0 items-center justify-center ${item.active ? 'text-maroon-700' : 'text-slate-500'}`}>{item.icon}</span> : null}
-                {item.label}
+                {item.icon ? <span aria-hidden="true" className={`inline-flex h-4 w-4 shrink-0 items-center justify-center ${item.active ? 'text-maroon-700' : 'text-slate-500'}`}>{item.icon}</span> : null}
+                <span className="min-w-0 break-words">{item.label}</span>
               </>
             );
             if (item.href) {

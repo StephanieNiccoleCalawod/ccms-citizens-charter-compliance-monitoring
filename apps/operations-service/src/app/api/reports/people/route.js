@@ -4,9 +4,9 @@ import { readPeopleReport } from '../../../../modules/reports/people.js';
 import { requireStaffSwitch } from '../../../../modules/transaction/switches.js';
 
 export const dynamic = 'force-dynamic';
-// Per-person reports are for the Office Head (own office) and Office Staff (only their own, read-only). The Super Admin reads published
-// office reports instead and does not make per-person or all-offices reports; the Executive never sees a person (R-03).
-const canRead = requirePermission([ROLES.OFFICE_HEAD, ROLES.OFFICE_STAFF]);
+// Per-person reports are for the Super Admin (built-in role, no assigned office required), the Office Head (own office)
+// and Office Staff (only their own, read-only, gated by grant/switch). The Executive never sees a person (R-03).
+const canRead = requirePermission([ROLES.SUPER_ADMIN, ROLES.OFFICE_HEAD, ROLES.OFFICE_STAFF]);
 export const GET = route(async (request) => {
   const user = await canRead(request);
   // S8-52: an Office Staff member with the granted permission "Reports per person" opens the report of their own person, read-only.

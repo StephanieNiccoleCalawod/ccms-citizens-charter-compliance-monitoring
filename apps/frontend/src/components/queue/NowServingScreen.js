@@ -38,27 +38,14 @@ function servingNumberClass(count) {
   return 'text-[clamp(1.35rem,2.1vw,2rem)]';
 }
 
-function ClassificationChip({ classification, darkSurface = false }) {
+function ClassificationChip({ classification }) {
   const isPriority = classification === 'PRIORITY';
-  if (darkSurface) {
-    return (
-      <span
-        className={`inline-flex min-h-[22px] items-center rounded-full border px-2.5 py-0.5 text-xs font-bold leading-tight ${
-          isPriority
-            ? 'border-[#FDE68A] bg-[#FEF3C7] text-[#92400E]'
-            : 'border-[#CBD5E1] bg-[#E2E8F0] text-[#334155]'
-        }`}
-      >
-        {isPriority ? 'Priority' : 'Regular'}
-      </span>
-    );
-  }
   return (
     <span
       className={`inline-flex min-h-[22px] shrink-0 items-center rounded-full border px-2.5 py-0.5 text-[11px] xl:text-xs font-bold leading-tight ${
         isPriority
           ? 'border-[#FDE68A] bg-[#FEF3C7] text-[#92400E]'
-          : 'border-[#CBD5E1] bg-[#F1F5F9] text-[#475569]'
+          : 'border-neutral-300 bg-neutral-100 text-neutral-600'
       }`}
     >
       {isPriority ? 'Priority' : 'Regular'}
@@ -114,9 +101,9 @@ function ConnectionBadge({ status, lastUpdatedShort }) {
   return (
     <span
       data-testid="now-serving-connection"
-      className="inline-flex items-center gap-1.5 rounded-full border border-[#CBD5E1] bg-[#F1F5F9] px-3 py-1 text-xs font-semibold text-[#475569]"
+      className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 bg-neutral-100 px-3 py-1 text-xs font-semibold text-neutral-600"
     >
-      <span aria-hidden="true" className="h-2 w-2 rounded-full bg-[#64748B]" />
+      <span aria-hidden="true" className="h-2 w-2 rounded-full bg-neutral-500" />
       <span>Connecting</span>
     </span>
   );
@@ -231,7 +218,7 @@ export default function NowServingScreen() {
   if (office.state === 'missing') {
     return (
       <main
-        className="flex min-h-dvh items-center justify-center border-t-8 border-pup-maroon bg-[#F4F5F8] p-6 font-sans text-[#202938]"
+        className="flex min-h-dvh items-center justify-center border-t-8 border-pup-maroon bg-neutral-100 p-6 font-sans text-[#242424]"
         data-testid="now-serving-screen"
       >
         <EmptyState
@@ -249,7 +236,7 @@ export default function NowServingScreen() {
   if (office.state === 'error') {
     return (
       <main
-        className="flex min-h-dvh items-center justify-center border-t-8 border-pup-maroon bg-[#F4F5F8] p-6 font-sans text-[#202938]"
+        className="flex min-h-dvh items-center justify-center border-t-8 border-pup-maroon bg-neutral-100 p-6 font-sans text-[#242424]"
         data-testid="now-serving-screen"
       >
         <div className="w-full max-w-lg rounded-2xl border border-[#FECACA] bg-white p-8 text-center shadow-sm" role="status">
@@ -257,8 +244,8 @@ export default function NowServingScreen() {
             <BrandMark size={48} />
           </div>
           <ConnectionBadge status="unavailable" />
-          <h1 className="mt-4 font-serif text-2xl text-[#202938]">Unable to load queue display</h1>
-          <p className="mt-2 text-sm text-[#55637A]">
+          <h1 className="mt-4 font-serif text-2xl text-[#242424]">Unable to load queue display</h1>
+          <p className="mt-2 text-sm text-neutral-600">
             Queue synchronization is temporarily unavailable. Reconnecting automatically…
           </p>
         </div>
@@ -269,12 +256,12 @@ export default function NowServingScreen() {
   if (office.state === 'loading') {
     return (
       <main
-        className="flex min-h-dvh items-center justify-center border-t-8 border-pup-maroon bg-[#F4F5F8] p-6 font-sans text-[#202938]"
+        className="flex min-h-dvh items-center justify-center border-t-8 border-pup-maroon bg-neutral-100 p-6 font-sans text-[#242424]"
         data-testid="now-serving-screen"
       >
-        <div className="flex flex-col items-center gap-3 rounded-2xl border border-[#E2E8F0] bg-white px-10 py-8 text-center shadow-sm" role="status">
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-neutral-200 bg-white px-10 py-8 text-center shadow-sm" role="status">
           <BrandMark size={48} />
-          <p className="text-lg font-semibold text-[#202938]">Loading queue display…</p>
+          <p className="text-lg font-semibold text-[#242424]">Loading queue display…</p>
         </div>
       </main>
     );
@@ -291,7 +278,7 @@ export default function NowServingScreen() {
 
   return (
     <main
-      className="queue-tv-layout bg-[#F4F5F8] font-sans text-[#202938]"
+      className="queue-tv-layout bg-neutral-100 font-sans text-[#242424]"
       data-testid="now-serving-screen"
     >
       {/* LEFT COLUMN (~80% on landscape): Header + Upper Now Serving + Lower Waiting Queue */}
@@ -299,13 +286,13 @@ export default function NowServingScreen() {
         {/* Compact Institutional Office Identification Header */}
         <header
           data-testid="now-serving-header"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E2E8F0] bg-white px-4 py-3 shadow-2xs xl:px-5 xl:py-3.5"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-neutral-200 bg-white px-4 py-3 shadow-2xs xl:px-5 xl:py-3.5"
         >
           <div className="flex min-w-0 items-center gap-3">
             <BrandMark size={40} />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[10px] xl:text-[11px] font-bold uppercase tracking-wider text-[#55637A]">
+                <span className="text-[10px] xl:text-[11px] font-bold uppercase tracking-wider text-neutral-600">
                   PUP Quezon City · Public Queue Display
                 </span>
                 <span className="inline-flex items-center rounded-md border border-[#F3C5C5] bg-[#FDF2F2] px-2 py-0.5 text-[10px] font-bold tracking-wide text-pup-maroon">
@@ -320,10 +307,10 @@ export default function NowServingScreen() {
 
           <div className="flex flex-wrap items-center gap-3 sm:gap-4">
             <div className="text-right" data-testid="now-serving-clock">
-              <p className="text-base xl:text-lg font-extrabold tabular-nums leading-tight text-[#202938]">
+              <p className="text-base xl:text-lg font-extrabold tabular-nums leading-tight text-[#242424]">
                 {manilaNow.time}
               </p>
-              <p className="text-[11px] font-medium text-[#55637A]">
+              <p className="text-[11px] font-medium text-neutral-600">
                 {manilaNow.date ? `Philippine Time · ${manilaNow.date}` : 'Philippine Time (PHT)'}
               </p>
             </div>
@@ -357,9 +344,9 @@ export default function NowServingScreen() {
               className="flex flex-col justify-center lg:col-span-full lg:row-span-2"
             />
           ) : data.status === 'loading' && !data.view ? (
-            <div className="flex flex-col items-center justify-center rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center shadow-2xs lg:row-span-2" role="status">
-              <p className="text-lg font-bold text-[#202938]">Loading live queue…</p>
-              <p className="mt-1 text-sm text-[#55637A]">Retrieving currently called and waiting ticket numbers.</p>
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-neutral-200 bg-white p-8 text-center shadow-2xs lg:row-span-2" role="status">
+              <p className="text-lg font-bold text-[#242424]">Loading live queue…</p>
+              <p className="mt-1 text-sm text-neutral-600">Retrieving currently called and waiting ticket numbers.</p>
             </div>
           ) : (
             <>
@@ -368,9 +355,9 @@ export default function NowServingScreen() {
                 aria-live="polite"
                 aria-labelledby="tv-now-serving-heading"
                 data-testid="now-serving-current"
-                className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-[#2A364F] bg-[#161E2E] text-white shadow-sm"
+                className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white text-[#242424] shadow-sm"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#101726] px-4 py-2.5 xl:px-5 xl:py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 bg-white px-4 py-2.5 xl:px-5 xl:py-3">
                   <div className="flex items-center gap-2.5">
                     <span
                       id="tv-now-serving-heading"
@@ -382,7 +369,7 @@ export default function NowServingScreen() {
                       />
                       <span>NOW SERVING</span>
                     </span>
-                    <span className="text-xs xl:text-sm font-semibold text-slate-300">
+                    <span className="text-xs xl:text-sm font-semibold text-neutral-600">
                       {calledList.length > 0
                         ? `${calledList.length} counter${calledList.length === 1 ? '' : 's'} active`
                         : 'Counter idle'}
@@ -390,7 +377,7 @@ export default function NowServingScreen() {
                   </div>
 
                   {counts.served > 0 ? (
-                    <span className="rounded-full border border-white/15 bg-white/5 px-3 py-0.5 text-xs font-semibold tabular-nums text-slate-200">
+                    <span className="rounded-full border border-neutral-200 bg-neutral-50 px-3 py-0.5 text-xs font-semibold tabular-nums text-[#242424]">
                       Served today: {counts.served}
                     </span>
                   ) : null}
@@ -400,12 +387,12 @@ export default function NowServingScreen() {
                   {calledList.length === 0 ? (
                     <div
                       data-testid="now-serving-empty"
-                      className="my-auto flex flex-col items-center justify-center rounded-xl border border-dashed border-white/15 bg-white/[0.03] px-6 py-6 text-center"
+                      className="my-auto flex flex-col items-center justify-center rounded-xl border border-neutral-300 bg-white px-6 py-6 text-center"
                     >
-                      <p className="text-xl sm:text-2xl xl:text-3xl font-bold tracking-tight text-white">
+                      <p className="text-xl sm:text-2xl xl:text-3xl font-bold tracking-tight text-[#242424]">
                         {EMPTY_SERVING_TEXT}
                       </p>
-                      <p className="mt-1.5 text-xs xl:text-sm text-slate-300">
+                      <p className="mt-1.5 text-xs xl:text-sm text-neutral-600">
                         Please keep your queue number ready. Called tickets will appear here.
                       </p>
                     </div>
@@ -420,17 +407,17 @@ export default function NowServingScreen() {
                         <article
                           key={`${ticket.ticket_no}-${ticket.window_label}`}
                           data-testid="tv-called-card"
-                          className="flex flex-col justify-between rounded-xl border border-white/15 border-l-4 border-l-pup-maroon bg-[#1F293D] px-4 py-3 xl:px-5 xl:py-4 shadow-sm"
+                          className="flex flex-col justify-between rounded-xl border border-neutral-200 bg-white px-4 py-3 xl:px-5 xl:py-4 shadow-sm"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-[11px] xl:text-xs font-bold uppercase tracking-widest text-[#FDE68A]">
+                            <span className="text-[11px] xl:text-xs font-bold uppercase tracking-widest text-neutral-600">
                               NOW SERVING
                             </span>
-                            <ClassificationChip classification={ticket.lane} darkSurface />
+                            <ClassificationChip classification={ticket.lane} />
                           </div>
 
                           <p
-                            className={`my-1.5 font-extrabold tabular-nums leading-none tracking-tight text-white ${servingNumberClass(calledList.length)}`}
+                            className={`my-1.5 break-words font-extrabold tabular-nums leading-none tracking-tight text-[#242424] ${servingNumberClass(calledList.length)}`}
                           >
                             {ticket.ticket_no}
                           </p>
@@ -451,13 +438,13 @@ export default function NowServingScreen() {
               <section
                 aria-labelledby="tv-waiting-heading"
                 data-testid="now-serving-next"
-                className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white text-[#202938] shadow-2xs"
+                className="flex min-h-0 flex-col overflow-hidden rounded-2xl border border-neutral-200 bg-white text-[#242424] shadow-2xs"
               >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 xl:px-5 xl:py-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 bg-neutral-50 px-4 py-2.5 xl:px-5 xl:py-3">
                   <div className="flex flex-wrap items-center gap-2.5">
                     <h2
                       id="tv-waiting-heading"
-                      className="text-sm xl:text-base font-extrabold uppercase tracking-wider text-[#202938]"
+                      className="text-sm xl:text-base font-extrabold uppercase tracking-wider text-[#242424]"
                     >
                       WAITING &ndash; {counts.waiting} IN QUEUE
                     </h2>
@@ -466,7 +453,7 @@ export default function NowServingScreen() {
                         {counts.waiting_priority} Priority
                       </span>
                     ) : null}
-                    <span className="text-xs font-medium text-[#55637A]">
+                    <span className="text-xs font-medium text-neutral-600">
                       Priority called first
                     </span>
                   </div>
@@ -474,12 +461,12 @@ export default function NowServingScreen() {
                   {pagination.totalPages > 1 ? (
                     <div
                       data-testid="waiting-pagination-info"
-                      className="flex items-center gap-2.5 text-xs font-semibold text-[#55637A]"
+                      className="flex items-center gap-2.5 text-xs font-semibold text-neutral-600"
                     >
                       <span className="tabular-nums">
                         Showing {pagination.startPosition}&ndash;{pagination.endPosition} of {pagination.totalItems}
                       </span>
-                      <span className="rounded-full border border-[#E2E8F0] bg-white px-2.5 py-0.5 tabular-nums text-[#202938]">
+                      <span className="rounded-full border border-neutral-200 bg-white px-2.5 py-0.5 tabular-nums text-[#242424]">
                         Page {pagination.page + 1} of {pagination.totalPages}
                       </span>
                       <span className="inline-flex items-center gap-1" aria-hidden="true">
@@ -487,7 +474,7 @@ export default function NowServingScreen() {
                           <span
                             key={idx}
                             className={`h-1.5 w-1.5 rounded-full transition-colors ${
-                              idx === pagination.page ? 'bg-pup-maroon' : 'bg-[#CBD5E1]'
+                              idx === pagination.page ? 'bg-pup-maroon' : 'bg-neutral-300'
                             }`}
                           />
                         ))}
@@ -519,20 +506,20 @@ export default function NowServingScreen() {
                         <li
                           key={item.ticket_no}
                           data-testid="tv-waiting-item"
-                          className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 xl:px-4 xl:py-3"
+                          className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1.5 rounded-xl border border-neutral-200 bg-neutral-50 px-3.5 py-2.5 xl:px-4 xl:py-3"
                         >
                           <div className="flex items-center gap-2.5">
-                            <span className="inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-lg border border-[#CBD5E1] bg-white px-2 text-xs xl:text-sm font-bold tabular-nums text-[#475569]">
+                            <span className="inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-lg border border-neutral-300 bg-white px-2 text-xs xl:text-sm font-bold tabular-nums text-neutral-600">
                               {item.position}.
                             </span>
-                            <span className="whitespace-nowrap text-base font-extrabold tabular-nums tracking-tight text-[#202938] sm:text-lg lg:text-xl xl:text-2xl">
+                            <span className="whitespace-nowrap text-base font-extrabold tabular-nums tracking-tight text-[#242424] sm:text-lg lg:text-xl xl:text-2xl">
                               {item.ticket_no}
                             </span>
                           </div>
 
                           <div className="flex shrink-0 items-center gap-1.5">
                             {item.requeued ? (
-                              <span className="inline-flex min-h-[22px] items-center rounded-full border border-[#BFDBFE] bg-[#DBEAFE] px-2 py-0.5 text-[10px] font-bold text-[#1D4ED8]">
+                              <span className="inline-flex min-h-[22px] items-center rounded-full border border-neutral-300 bg-neutral-100 px-2 py-0.5 text-[10px] font-bold text-neutral-700">
                                 Re-queued
                               </span>
                             ) : null}
@@ -564,7 +551,7 @@ export default function NowServingScreen() {
           </p>
         </div>
 
-        <div className="mx-auto flex w-full max-w-[230px] flex-col items-center rounded-2xl bg-white p-3 text-[#202938] shadow-md">
+        <div className="mx-auto flex w-full max-w-[230px] flex-col items-center rounded-2xl bg-white p-3 text-[#242424] shadow-md">
           <OfficeQr
             officeCode={currentCode}
             size={320}

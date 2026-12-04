@@ -1,8 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { HOME_MESSAGES, sortStaffRows } from '../../../lib/ui/kpi-home.js';
+import { useDashboardTablePagination } from '../../../lib/ui/use-dashboard-table-pagination.js';
+import Pager from '../../navigation/Pager.js';
 import TableShell, { Table, Th } from '../../ui/TableShell.js';
 import TableState from '../../ui/TableState.js';
 
@@ -36,7 +38,8 @@ function RateBar({ rate }) {
 /** Tab 3: the same per-staff figures Office Home has always shown (staffRows in lib/ui/kpi-home.js), with sorting added. */
 export default function StaffPerformanceTab({ rows, positions = new Map(), loading }) {
   const [sort, setSort] = useState(SORT_OPTIONS[0]);
-  const sorted = sortStaffRows(rows, sort);
+  const sorted = useMemo(() => sortStaffRows(rows, sort), [rows, sort]);
+  const staffPager = useDashboardTablePagination(sorted, sorted);
 
   return (
     <section className="card space-y-4 p-5 sm:p-6" aria-labelledby="office-head-staff-heading" data-testid="office-head-staff">
@@ -58,7 +61,7 @@ export default function StaffPerformanceTab({ rows, positions = new Map(), loadi
         </div>
       </div>
 
-      <TableShell>
+      <TableShell footer={<Pager {...staffPager.pagination} loading={loading} />}>
         <Table
           busy={loading}
           minWidth="48rem"
@@ -81,7 +84,7 @@ export default function StaffPerformanceTab({ rows, positions = new Map(), loadi
               {HOME_MESSAGES.empty}
             </TableState>
           ) : null}
-          {sorted.map((row) => {
+          {staffPager.rows.map((row) => {
             const position = positions.get(row.id);
             return (
               <tr key={row.id} className="tr-row">

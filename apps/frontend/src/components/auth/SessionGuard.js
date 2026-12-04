@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Modal from '../modals/Modal.js';
 import Button from '../ui/Button.js';
-import { getMe } from '../../lib/api/account.js';
+import { getCachedMe } from '../../lib/api/account.js';
 import { clearToken, lastRenewedAt, refreshSession, revokeServerSession, setSessionLimitsOn } from '../../lib/auth/session.js';
 import {
   ACTIVITY_EVENTS, ACTIVITY_KEY, ACTIVITY_WRITE_EVERY_MS, IDLE_NOTICE_URL, SESSION_END_KEY, WARNING_COPY,
@@ -24,7 +24,8 @@ export default function SessionGuard() {
 
   useEffect(() => {
     let cancelled = false;
-    getMe()
+    // UAT-01/UAT-09: shared with AppShell and ReportsPage, so a signed-in page asks /me once, not up to four times.
+    getCachedMe()
       .then((me) => {
         if (cancelled) return;
         const p = me?.session_policy;

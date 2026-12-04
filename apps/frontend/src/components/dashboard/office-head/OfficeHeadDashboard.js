@@ -10,19 +10,22 @@ import {
 } from '../../../lib/api/analytics.js';
 import { getInsightsOverview } from '../../../lib/api/insights.js';
 import { getComplaintSummary, getKpis, getOfficePendingTransactions } from '../../../lib/api/kpis.js';
-import { OFFICES_API, SERVICES_API } from '../../../lib/api/catalogue.js';
+import { getCachedOffices, getCachedServices } from '../../../lib/api/catalogue.js';
 import { ACCOUNTS_API } from '../../../lib/api/identity.js';
 import { fetchAllPages } from '../../../lib/api/client.js';
 import { apiFetch } from '../../../lib/auth/session.js';
 import { positionLabel } from '../../../lib/ui/account-position.js';
 import { getRatingSummary } from '../../../lib/api/ratings.js';
+import { formatDateRange } from '../../../lib/ui/date-format.js';
 import { insightsScope } from '../../../lib/ui/analytics.js';
 import { hasSatisfaction } from '../../../lib/ui/case-flags.js';
 import { failureMessage, staffRows } from '../../../lib/ui/kpi-home.js';
-import { dashboardAuditCounts, PERIODS } from '../../../lib/ui/insights.js';
+import { currentHalfYearRange, dashboardAuditCounts, PERIODS } from '../../../lib/ui/insights.js';
+import { reconcileServiceSelection, serviceFilterOptions } from '../../../lib/ui/service-performance.js';
 import { termPeriodText } from '../../../lib/ui/term-period.js';
 import { useAnalytics } from '../../../lib/ui/useAnalytics.js';
 import TermPeriodOptions, { useTerms } from '../../forms/TermPeriodOptions.js';
+import SearchableSelect from '../../forms/SearchableSelect.js';
 import StatusBanner from '../../feedback/StatusBanner.js';
 import Tabs, { tabPanelProps } from '../../ui/Tabs.js';
 import AboutAnalyticsPanel from '../AboutAnalyticsPanel.js';
@@ -76,9 +79,12 @@ function Loading() {
 export default function OfficeHeadDashboard({ user }) {
   const scope = useMemo(() => insightsScope({ role: user.role, officeId: user.officeId }), [user.role, user.officeId]);
 
-  const [period, setPeriod] = useState('monthly');
+  const [period, setPeriod] = useState('half_year');
+  // Send the concrete Manila half-year bounds with the first overview and KPI requests.
+  const periodRange = useMemo(() => (period === 'half_year' ? currentHalfYearRange() : {}), [period]);
   const termState = useTerms();
   const termText = termPeriodText(period, termState.terms);
+  const [selectedServiceId, setSelectedServiceId] = useState(''); // UAT-04: '' is "All services"
 
   const [activeTab, setActiveTab] = useState('overview');
   const [complianceSubTab, setComplianceSubTab] = useState('charter');
@@ -87,15 +93,19 @@ export default function OfficeHeadDashboard({ user }) {
   const [services, setServices] = useState([]);
   const [catalogueLoaded, setCatalogueLoaded] = useState(false);
 
+  const serviceOptions = useMemo(() => serviceFilterOptions(services, user.officeId), [services, user.officeId]);
+  const officeHeadServiceOptions = useMemo(() => [{ value: '', label: 'All services' }, ...serviceOptions], [serviceOptions]);
+  const activeServiceId = reconcileServiceSelection(selectedServiceId, serviceOptions);
+
   const [models, setModels] = useState({
     loading: true,
     lateRisk: { state: 'idle', value: null, message: '' },
     forecast: { state: 'idle', value: null, message: '' },
   });
 
-  // Operational KPI totals and the per-staff breakdown (the two calls Office Home has always made).
+  // Operational KPI totals (above the fold) and the per-staff breakdown (deferred until overview resolves).
+  const [totalsState, setTotalsState] = useState({ loading: true, data: null, error: '' });
   const [kpiState, setKpiState] = useState({ status: 'loading', answer: null, error: '' });
-  const [totals, setTotals] = useState(null);
   const [accountNames, setAccountNames] = useState(new Map());
   const [accountPositions, setAccountPositions] = useState(new Map());
 
@@ -108,7 +118,7 @@ export default function OfficeHeadDashboard({ user }) {
   useEffect(() => {
     if (!scope.ok) return undefined;
     let live = true;
-    Promise.allSettled([fetchAllPages(OFFICES_API, apiFetch), fetchAllPages(SERVICES_API, apiFetch)]).then(([o, s]) => {
+    Promise.allSettled([getCachedOffices(), getCachedServices()]).then(([o, s]) => {
       if (!live) return;
       if (o.status === 'fulfilled') setOffices((o.value ?? []).filter((item) => item.is_active !== false));
       if (s.status === 'fulfilled') setServices((s.value ?? []).filter((item) => item.is_active !== false));
@@ -128,23 +138,36 @@ export default function OfficeHeadDashboard({ user }) {
 
   const [{ status, data: overview, lastUpdated, refreshing, refreshError, error }] = useAnalytics({
     enabled: scope.ok,
-    deps: [period, scope.officeId],
-    load: () => getInsightsOverview({ period, officeId: '' }),
+    deps: [period, periodRange.from, periodRange.to, activeServiceId, scope.officeId],
+    load: () => getInsightsOverview({ period, ...periodRange, officeId: '', serviceId: activeServiceId }),
   });
+
+  // UAT-09: keep above-the-fold figures immediate (overview, persistent totals KPIs, risk/forecast models, catalogue)
+  // and defer hidden-tab queries (staff KPIs, accounts, pending transactions, complaints) until overview resolves.
+  const readyForSecondary = Boolean(overview);
 
   useEffect(() => {
     if (!scope.ok) return undefined;
     let active = true;
-    Promise.resolve().then(() => { if (active) setKpiState((s) => ({ ...s, status: 'loading', error: '' })); });
-    const common = { period, officeId: user.officeId };
-    Promise.all([getKpis({ ...common, groupBy: 'staff' }), getKpis({ ...common, groupBy: 'total' })])
-      .then(([grouped, total]) => { if (active) { setKpiState({ status: 'ready', answer: grouped, error: '' }); setTotals(total); } })
-      .catch((failure) => { if (active) setKpiState((s) => ({ ...s, status: 'error', error: failureMessage(failure) })); });
+    Promise.resolve().then(() => { if (active) setTotalsState((s) => ({ ...s, loading: true, error: '' })); });
+    getKpis({ period, ...periodRange, officeId: user.officeId, serviceId: activeServiceId || undefined, groupBy: 'total' })
+      .then((total) => { if (active) setTotalsState({ loading: false, data: total, error: '' }); })
+      .catch((failure) => { if (active) setTotalsState((s) => ({ ...s, loading: false, error: failureMessage(failure) })); });
     return () => { active = false; };
-  }, [scope.ok, period, user.officeId]);
+  }, [scope.ok, period, periodRange.from, periodRange.to, activeServiceId, user.officeId]);
 
   useEffect(() => {
-    if (!scope.ok) return undefined;
+    if (!scope.ok || !readyForSecondary) return undefined;
+    let active = true;
+    Promise.resolve().then(() => { if (active) setKpiState((s) => ({ ...s, status: 'loading', error: '' })); });
+    getKpis({ period, ...periodRange, officeId: user.officeId, serviceId: activeServiceId || undefined, groupBy: 'staff' })
+      .then((grouped) => { if (active) setKpiState({ status: 'ready', answer: grouped, error: '' }); })
+      .catch((failure) => { if (active) setKpiState((s) => ({ ...s, status: 'error', error: failureMessage(failure) })); });
+    return () => { active = false; };
+  }, [scope.ok, readyForSecondary, period, periodRange.from, periodRange.to, activeServiceId, user.officeId]);
+
+  useEffect(() => {
+    if (!scope.ok || !readyForSecondary) return undefined;
     let active = true;
     fetchAllPages(ACCOUNTS_API, apiFetch).then((items) => {
       if (!active) return;
@@ -152,10 +175,10 @@ export default function OfficeHeadDashboard({ user }) {
       setAccountPositions(new Map(items.map((a) => [a.account_id, positionLabel(a.position)])));
     }).catch(() => {});
     return () => { active = false; };
-  }, [scope.ok]);
+  }, [scope.ok, readyForSecondary]);
 
   useEffect(() => {
-    if (!scope.ok) return undefined;
+    if (!scope.ok || !readyForSecondary) return undefined;
     let active = true;
     Promise.resolve().then(() => { if (active) setPendingState((s) => ({ ...s, loading: true, error: '' })); });
     getOfficePendingTransactions({ page: pendingPage, pageSize: pendingPageSize })
@@ -170,17 +193,17 @@ export default function OfficeHeadDashboard({ user }) {
       })
       .catch((failure) => { if (active) setPendingState((s) => ({ ...s, loading: false, items: [], error: failure?.message || 'Pending transactions could not be loaded.' })); });
     return () => { active = false; };
-  }, [scope.ok, user.officeId, pendingPage, pendingPageSize]);
+  }, [scope.ok, readyForSecondary, user.officeId, pendingPage, pendingPageSize]);
 
   useEffect(() => {
-    if (!scope.ok) return undefined;
+    if (!scope.ok || !readyForSecondary) return undefined;
     let active = true;
     Promise.resolve().then(() => { if (active) setComplaintsState((s) => ({ ...s, loading: true, error: '' })); });
     getComplaintSummary({ officeId: user.officeId })
       .then((data) => { if (active) setComplaintsState({ loading: false, data, error: '' }); })
       .catch((failure) => { if (active) setComplaintsState({ loading: false, data: null, error: failure?.message || 'Complaints summary could not be loaded.' }); });
     return () => { active = false; };
-  }, [scope.ok, user.officeId]);
+  }, [scope.ok, readyForSecondary, user.officeId]);
 
   const catalogueNames = useMemo(() => ({
     offices: Object.fromEntries(offices.map((o) => [o.office_id, o.office_name])),
@@ -248,7 +271,10 @@ export default function OfficeHeadDashboard({ user }) {
   if (status === 'loading' && !overview) return <Loading />;
   if (status === 'error' && !overview) return <StatusBanner variant="error" message={error} />;
 
-  const label = termText ?? '';
+  // Exactly match the default half-year request (computed in Manila before data loads), then use the server's
+  // resolved dates for the other period choices. That same label appears below the filter and in the KPI cards.
+  const label = termText
+    ?? (periodRange.from && periodRange.to ? formatDateRange(periodRange.from, periodRange.to) : formatDateRange(overview?.from, overview?.to));
   const openComplaints = complaintsState.data?.restricted ? 0 : (complaintsState.data?.open ?? 0);
 
   const complianceAlerts = tabCounts.flaggedCount + tabCounts.unusualCount;
@@ -280,26 +306,8 @@ export default function OfficeHeadDashboard({ user }) {
         refreshing={refreshing}
       />
 
-      {refreshError ? (
-        <StatusBanner
-          variant="error"
-          message={`The latest refresh failed, so these figures are from ${lastUpdated ? 'the previous update' : 'earlier'}. ${refreshError}`}
-        />
-      ) : null}
-
-      {kpiState.status === 'error' && kpiState.error ? (
-        <StatusBanner variant="error" message={kpiState.error} />
-      ) : null}
-
-      <PersistentKpiRow
-        totals={totals}
-        loading={kpiState.status === 'loading'}
-        periodLabel={label}
-        onJumpToPending={() => navigateAnchor('office-head-pending')}
-      />
-
-      <div role="group" aria-label="Reporting period" className="flex flex-wrap items-end justify-end gap-4">
-        <div className="w-full sm:w-48">
+      <div role="group" aria-label="Dashboard analytics filters" className="flex flex-wrap items-start gap-3" data-testid="office-head-filter-area">
+        <div className="w-[170px] max-w-full shrink-0">
           <label htmlFor="office-head-period" className="label">Period</label>
           <select id="office-head-period" className="input select-chevron" value={period} onChange={(e) => setPeriod(e.target.value)} data-testid="office-head-period">
             {PERIODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -307,7 +315,42 @@ export default function OfficeHeadDashboard({ user }) {
           </select>
           {label ? <p className="mt-1 text-xs text-ink-muted" data-testid="office-head-period-range">{label}</p> : null}
         </div>
+        <div className="w-[220px] max-w-full shrink-0">
+          <label htmlFor="office-head-service" className="label">Service</label>
+          <SearchableSelect
+            id="office-head-service"
+            options={officeHeadServiceOptions}
+            value={activeServiceId}
+            onChange={setSelectedServiceId}
+            placeholder="All services"
+            noMatchText="No service matches what you typed."
+            clearable={false}
+            data-testid="office-head-service"
+          />
+        </div>
       </div>
+
+      {refreshError ? (
+        <StatusBanner
+          variant="error"
+          message={`The latest refresh failed, so these figures are from ${lastUpdated ? 'the previous update' : 'earlier'}. ${refreshError}`}
+        />
+      ) : null}
+
+      {totalsState.error ? (
+        <StatusBanner variant="error" message={totalsState.error} />
+      ) : null}
+
+      {kpiState.status === 'error' && kpiState.error ? (
+        <StatusBanner variant="error" message={kpiState.error} />
+      ) : null}
+
+      <PersistentKpiRow
+        totals={totalsState.data}
+        loading={totalsState.loading}
+        periodLabel={label}
+        onJumpToPending={() => navigateAnchor('office-head-pending')}
+      />
 
       <Tabs variant="analytics" label="Dashboard sections" idPrefix="office-head" tabs={tabs} value={activeTab} onChange={setActiveTab} supportingText="Scoped to your office" />
 
@@ -345,8 +388,8 @@ export default function OfficeHeadDashboard({ user }) {
           onPendingPageChange={setPendingPage}
           onPendingPageSizeChange={(size) => { setPendingPageSize(size); setPendingPage(1); }}
           lateRiskState={models.lateRisk}
-          totals={totals}
-          loading={kpiState.status === 'loading'}
+          totals={totalsState.data}
+          loading={totalsState.loading}
         />
       </div>
 
@@ -360,6 +403,7 @@ export default function OfficeHeadDashboard({ user }) {
           onSubTabChange={setComplianceSubTab}
           overview={overview}
           period={period}
+          periodRange={periodRange}
           offices={offices}
           services={services}
           servicesLoaded={catalogueLoaded}

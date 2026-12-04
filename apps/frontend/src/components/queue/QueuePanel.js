@@ -32,9 +32,19 @@ import {
   laneLabel,
   validateStaffQueueCancel,
 } from '../../lib/ui/queue.js';
+import { downloadQueueQrPng } from '../../lib/ui/queue-qr.js';
 
 const REFRESH_MS = 15_000;
 const PRIORITY_GROUPS_ONLY = PRIORITY_OPTIONS.filter((o) => Boolean(o.value));
+
+function DownloadIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M10 3.5v9.5m0 0-3.5-3.5M10 13l3.5-3.5" />
+      <path d="M4 14.5v1a1.5 1.5 0 0 0 1.5 1.5h9a1.5 1.5 0 0 0 1.5-1.5v-1" />
+    </svg>
+  );
+}
 
 /**
  * CC039 Queue Management module:
@@ -77,6 +87,7 @@ export default function QueuePanel({ user }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyByOffice, setHistoryByOffice] = useState({}); // { [officeId]: Array }
   const [emptyNote, setEmptyNote] = useState(false);
+  const [downloadingQr, setDownloadingQr] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -110,17 +121,38 @@ export default function QueuePanel({ user }) {
     return idx >= 0 ? idx : 0;
   }, [offices, officeId]);
 
+  const resolvedOffice = useMemo(
+    () => (officeId ? offices.find((o) => String(o.office_id) === String(officeId)) ?? null : null),
+    [offices, officeId],
+  );
+
   const activeOffice = useMemo(() => {
     if (!officeId) return offices[0] ?? null;
     return (
-      offices.find((o) => o.office_id === officeId) ?? {
+      resolvedOffice ?? {
         office_id: officeId,
         office_code: 'DESK',
         office_name: 'Assigned Office',
         is_active: true,
       }
     );
-  }, [offices, officeId]);
+  }, [offices, officeId, resolvedOffice]);
+
+  async function downloadOfficeQr() {
+    if (!resolvedOffice?.office_code || downloadingQr) return;
+    setDownloadingQr(true);
+    try {
+      await downloadQueueQrPng({
+        officeCode: resolvedOffice.office_code,
+        officeName: resolvedOffice.office_name,
+        origin: window.location.origin,
+      });
+    } catch {
+      notify.error('Could not download the Queue QR code right now. Please try again.');
+    } finally {
+      setDownloadingQr(false);
+    }
+  }
 
   const activeMeta = useMemo(
     () => deriveOfficeCounterMeta(activeOffice, activeOfficeIndex, counters),
@@ -198,13 +230,14 @@ export default function QueuePanel({ user }) {
     setEmptyNote(false);
     try {
       const text = success(await action());
-      if (text) notify.success(text);
+      if (text && kind === 'issue') notify.result({ variant: 'success', title: 'Ticket issued', message: text });
+      else if (text) notify.success(text);
     } catch (err) {
-      notify.error(
-        err?.code === 'SKIP_TOO_EARLY'
+      const message = err?.code === 'SKIP_TOO_EARLY'
           ? 'Skip is available 3 minutes after the call.'
-          : err?.message || 'That did not work. Please try again.',
-      );
+          : err?.message || 'That did not work. Please try again.';
+      if (kind === 'issue') notify.result({ variant: 'error', title: 'Couldn’t issue ticket', message });
+      else notify.error(message);
     } finally {
       busyRef.current = null;
       setBusy(null);
@@ -474,6 +507,18 @@ export default function QueuePanel({ user }) {
               <span>Open TV display</span>
             </Link>
           </div>
+          <Button
+            variant="outline"
+            leadingIcon={<DownloadIcon />}
+            onClick={downloadOfficeQr}
+            loading={downloadingQr}
+            loadingLabel="Preparing QR…"
+            disabled={!resolvedOffice?.office_code}
+            className="w-full sm:w-auto"
+            data-testid="queue-download-qr"
+          >
+            Download Queue QR Code
+          </Button>
           <p className="w-full basis-full font-sans text-[11px] text-[#55637A]">
             Open this on the waiting-area TV. It updates by itself.
           </p>
@@ -902,6 +947,7 @@ export default function QueuePanel({ user }) {
 
                     <Button
                       data-testid="queue-issue-btn"
+                      variant="success"
                       onClick={issue}
                       disabled={busy === 'issue'}
                       loading={busy === 'issue'}

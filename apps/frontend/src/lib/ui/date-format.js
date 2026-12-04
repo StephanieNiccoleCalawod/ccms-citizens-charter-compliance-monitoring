@@ -51,6 +51,19 @@ export function formatDateTime(value) {
   return `${date} ${clock(manila.getUTCHours(), manila.getUTCMinutes())}`;
 }
 
+/**
+ * UAT-06: 'YYYY-MM-DD HH:MM', already a Manila wall-clock value with no offset to convert (Operations
+ * reports/my-log.js sends its own stamps this way, unlike the ISO date-times elsewhere) -> '11/10/2026 2:05 PM'.
+ * '' when it is not exactly that shape.
+ */
+export function formatManilaStamp(value) {
+  const match = typeof value === 'string' ? /^(\d{4}-\d{2}-\d{2}) ([01]\d|2[0-3]):([0-5]\d)$/.exec(value) : null;
+  if (!match) return '';
+  const date = formatDate(match[1]);
+  const time = formatTime(`${match[2]}:${match[3]}`);
+  return date && time ? `${date} ${time}` : '';
+}
+
 /** '08:00' and '17:00' -> '8:00 AM to 5:00 PM'. '' when either time is unreadable. */
 export function formatTimeRange(from, to) {
   const start = formatTime(from);

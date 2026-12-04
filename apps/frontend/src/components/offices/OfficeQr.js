@@ -2,6 +2,7 @@
 
 import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
+import { publicQueueTakeUrl } from '../../lib/ui/queue-qr.js';
 
 /**
  * Service-First Ticketing: a QR code for this office's public ticket-taking page (/queue/take?office=<code>),
@@ -18,7 +19,7 @@ export default function OfficeQr({
   const [result, setResult] = useState({ forValue: '', status: 'idle', src: '' });
   const cleanCode = typeof officeCode === 'string' ? officeCode.trim() : '';
   const value = (cleanCode && typeof window !== 'undefined')
-    ? `${window.location.origin}/queue/take?office=${encodeURIComponent(cleanCode)}`
+    ? publicQueueTakeUrl(cleanCode, window.location.origin)
     : '';
 
   useEffect(() => {

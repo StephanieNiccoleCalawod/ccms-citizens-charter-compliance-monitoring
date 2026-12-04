@@ -6,6 +6,7 @@ import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { PASSWORD_RESET_CONFIRM_API } from '../../lib/api/identity.js';
 import ErrorBanner from '../../components/feedback/ErrorBanner.js';
+import PageBack from '../../components/ui/PageBack.js';
 import { BRAND } from '../../lib/constants/brand.js';
 
 const MIN_LENGTH = 8;
@@ -47,7 +48,6 @@ function ResetForm() {
     return (
       <div className="space-y-4">
         <ErrorBanner message="This reset link is invalid or has expired" />
-        <Link className="btn-secondary w-full" href="/login">Back to sign in</Link>
       </div>
     );
   }
@@ -80,6 +80,7 @@ export default function ResetPasswordPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-page px-4 py-10">
       <div className="card w-full max-w-md space-y-5 p-8">
+        <PageBack href="/login">Back to sign in</PageBack>
         <div>
           <p className="text-xs font-bold uppercase tracking-widest text-maroon-800">{BRAND.system} · {BRAND.campus}</p>
           <h1 className="mt-1 text-2xl">Reset your password</h1>

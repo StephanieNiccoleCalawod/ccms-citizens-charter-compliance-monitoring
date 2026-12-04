@@ -6,23 +6,62 @@ const lower = (v) => typeof v === 'string' ? v.toLowerCase() : v;
 const validDate = (v) => /^\d{4}-\d{2}-\d{2}$/.test(v) && Number(v.slice(0, 4)) >= 1 && Number.isFinite(Date.parse(`${v}T00:00:00Z`)) &&
   new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) === v;
 
-export function parsePeopleReport(params, user, now = new Date()) {
-  if (![ROLES.OFFICE_HEAD, ROLES.OFFICE_STAFF].includes(user.role)) throw Errors.forbidden();
+const VALID_SCOPES = ['office', 'person', 'all_staff'];
+const ALLOWED_PARAMS = ['scope', 'office_id', 'person_id', 'from', 'to', 'whole_office'];
+const invalidRequest = () => Errors.validation('Select a valid scope, office, person and date range');
+
+function parseAdminPeopleReport(params, from, to) {
+  const scope = params.get('scope');
+  if (!VALID_SCOPES.includes(scope)) throw invalidRequest();
+  const hasWholeOffice = params.has('whole_office');
+  const wholeOfficeValues = params.getAll('whole_office');
+  const wholeOffice = wholeOfficeValues.length === 1 && wholeOfficeValues[0] === 'true';
+  if (hasWholeOffice && !wholeOffice) throw invalidRequest();
+
+  const hasOfficeId = params.has('office_id');
+  const officeId = lower(params.get('office_id'));
+  const personId = lower(params.get('person_id'));
+
+  // Super Admin must pass an explicit target so a missing selection never silently broadens access.
+  if (scope === 'office') {
+    if (params.has('person_id')) throw invalidRequest();
+    if (wholeOffice && !hasOfficeId) return { scope, officeId: null, personId: null, from, to };
+    if (!hasWholeOffice && isUuid(officeId)) return { scope, officeId, personId: null, from, to };
+    throw invalidRequest();
+  }
+  if (hasWholeOffice || !isUuid(officeId)) throw invalidRequest();
+  if (scope === 'all_staff') {
+    if (params.has('person_id')) throw invalidRequest();
+    return { scope, officeId, personId: null, from, to };
+  }
+  if (!isUuid(personId)) throw invalidRequest();
+  return { scope, officeId, personId, from, to };
+}
+
+function parseOfficePeopleReport(params, user, from, to) {
   const scope = params.get('scope') ?? (user.role === ROLES.OFFICE_STAFF ? 'person' : 'office');
-  const rawOfficeId = params.get('office_id');
-  // An Office Head or Office Staff is always scoped to their own office (user.officeId, never absent). There is no all-offices report.
-  const officeId = lower(rawOfficeId ?? user.officeId);
-  const personId = lower(params.get('person_id') ?? (scope === 'person' ? user.id : null));
-  const from = params.get('from') ?? toManilaDate(now), to = params.get('to') ?? from;
-  if (!['office', 'person', 'all_staff'].includes(scope) || !isUuid(officeId) ||
-      (scope === 'person' && !isUuid(personId)) || (scope !== 'person' && params.has('person_id')) ||
-      !validDate(from) || !validDate(to) || from > to ||
-      [...params.keys()].some((k) => !['scope', 'office_id', 'person_id', 'from', 'to'].includes(k))) {
-    throw Errors.validation('Select a valid scope, office, person and date range');
+  // An Office Head or Office Staff is always scoped to their own office (user.officeId, never absent).
+  const officeId = lower(params.get('office_id') ?? user.officeId);
+  const personId = lower(params.get('person_id') ?? (scope === 'person' && user.role === ROLES.OFFICE_STAFF ? user.id : null));
+  if (!VALID_SCOPES.includes(scope) || !isUuid(officeId) ||
+      (scope === 'person' && !isUuid(personId)) || (scope !== 'person' && params.has('person_id'))) {
+    throw invalidRequest();
   }
   if (officeId !== lower(user.officeId)) throw Errors.forbidden();
   if (user.role === ROLES.OFFICE_STAFF && (scope !== 'person' || personId !== lower(user.id))) throw Errors.forbidden();
   return { scope, officeId, personId: scope === 'person' ? personId : null, from, to };
+}
+
+export function parsePeopleReport(params, user, now = new Date()) {
+  if (![ROLES.SUPER_ADMIN, ROLES.OFFICE_HEAD, ROLES.OFFICE_STAFF].includes(user.role)) throw Errors.forbidden();
+  if (params.has('whole_office') && user.role !== ROLES.SUPER_ADMIN) throw Errors.forbidden();
+  const from = params.get('from') ?? toManilaDate(now), to = params.get('to') ?? from;
+  if (!validDate(from) || !validDate(to) || from > to || [...params.keys()].some((k) => !ALLOWED_PARAMS.includes(k))) {
+    throw invalidRequest();
+  }
+  return user.role === ROLES.SUPER_ADMIN
+    ? parseAdminPeopleReport(params, from, to)
+    : parseOfficePeopleReport(params, user, from, to);
 }
 
 export async function fetchOfficePeople(officeId, { fetcher = fetch } = {}) {
@@ -104,9 +143,11 @@ function metrics(row = {}, linkedComplaints = null) {
 // BE Dev 1 source data. Oversight owns composing, publishing and freezing the final reports.
 export async function readPeopleReport(db, user, params, { now = new Date(), roster = fetchOfficePeople, complaintCounts = fetchComplaintCounts, identity } = {}) {
   const q = parsePeopleReport(params, user, now);
-  // The all-offices "Whole office" report (q.officeId null, Super Admin only) never lists people - items stays
-  // empty below, same as any other "office" scope - so there is no roster to read.
-  const people = user.role === ROLES.OFFICE_STAFF ? [{ account_id: user.id, full_name: user.fullName ?? null }] : (q.officeId ? await roster(q.officeId) : []);
+  // Super Admin "office" scope (Whole office or single office) never lists people - items stays empty below -
+  // so no roster is needed; Office Head still verifies current office membership via roster().
+  const people = user.role === ROLES.OFFICE_STAFF
+    ? [{ account_id: user.id, full_name: user.fullName ?? null }]
+    : (user.role === ROLES.SUPER_ADMIN && q.scope === 'office' ? [] : await roster(q.officeId));
   const names = new Map(people.map((p) => [lower(p.account_id), p.full_name]));
   if (user.role === ROLES.OFFICE_HEAD && q.scope === 'person' && q.personId !== lower(user.id) && !names.has(q.personId)) throw Errors.forbidden();
   if (user.role === ROLES.OFFICE_HEAD && !names.has(lower(user.id))) names.set(lower(user.id), user.fullName ?? null);

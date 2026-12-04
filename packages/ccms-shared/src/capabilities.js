@@ -35,6 +35,7 @@ export const CAPABILITIES = Object.freeze([
   row('tx.view', 'Transactions', 'View transactions', 'yes', 'own office', 'own records', 'read only'),
   row('insights', 'Analytics', 'View Dashboard analytics and late-risk predictions', 'yes', 'own office', 'own office', 'yes'),
   row('reports', 'Reports', 'Read office reports', 'yes', 'own office', { switch: 'STAFF_VIEW_REPORTS' }, 'read only'),
+  row('submission_window', 'Reports', 'Set the office submission window', 'yes', 'own office', 'no', 'no'),
   row('complaints', 'Complaints', 'View complaints', 'yes', 'own office', { switch: 'STAFF_VIEW_COMPLAINTS' }, 'read only'),
   row('permissions', 'Administration', 'Change the four staff permission switches', 'yes', 'no', 'no', 'no'),
 ]);

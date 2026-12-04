@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { getPeopleReport } from '../../lib/api/reports.js';
 import { todayManila } from '../../lib/api/calendar.js';
 import { buildPeopleQuery, peopleFailureMessage, scopesFor } from '../../lib/ui/people-report.js';
@@ -10,6 +10,7 @@ import LockedNotice from '../access/LockedNotice.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
 import { canRequestAccess } from '../../lib/ui/access.js';
 import DateHint from '../forms/DateHint.js';
+import SearchableSelect from '../forms/SearchableSelect.js';
 import { usePersistentState } from '../../lib/ui/persistent-state.js';
 import { setViewedReport } from '../../lib/ui/report-view-store.js';
 
@@ -32,6 +33,15 @@ export default function PeopleReport({ user, offices, hideHeading = false, compa
   const [to, setTo] = usePersistentState(key('to'), today);
   const [people, setPeople] = usePersistentState(key('people'), []); // the roster for the person picker, read with the "every staff member" scope
   const [state, setState] = usePersistentState(key('state'), { loading: false, error: '', locked: false });
+  const visiblePeople = useMemo(() => (user.role === ROLES.SUPER_ADMIN && !officeId ? [] : people), [user.role, officeId, people]);
+  const officeOptions = useMemo(() => [
+    { value: '', label: 'Choose an office' },
+    ...offices.map((office) => ({ value: office.office_id, label: office.office_name })),
+  ], [offices]);
+  const peopleOptions = useMemo(() => [
+    { value: '', label: 'Choose a person' },
+    ...visiblePeople.map((person) => ({ value: person.person_id, label: person.person_name || 'Name not available' })),
+  ], [visiblePeople]);
 
   // S8-6x: a Super Admin's "Whole office" has no office to pick - it is every office combined, so the field is
   // hidden rather than shown with nothing useful to choose (see buildPeopleQuery, which drops officeId the same way).
@@ -74,7 +84,7 @@ export default function PeopleReport({ user, offices, hideHeading = false, compa
         return;
       }
       const report = await getPeopleReport(query);
-      const personName = people.find((p) => p.person_id === personId)?.person_name ?? report?.items?.[0]?.person_name ?? '';
+      const personName = visiblePeople.find((p) => p.person_id === personId)?.person_name ?? report?.items?.[0]?.person_name ?? '';
       setState({ loading: false, error: '' });
       setViewedReport({ kind: 'person', report, officeName, personName, generatedBy: user.fullName });
       onGenerated?.();
@@ -100,9 +110,13 @@ export default function PeopleReport({ user, offices, hideHeading = false, compa
               const next = e.target.value;
               setScope(next);
               setPersonId('');
+              setState({ loading: false, error: '', locked: false });
               // "Whole office" has no office of its own to keep (see above) - clear it so a value chosen under
               // Every staff member/One person is never silently carried into an all-offices generate.
-              if (next === 'office' && user.role === ROLES.SUPER_ADMIN) setOfficeId('');
+              if (next === 'office' && user.role === ROLES.SUPER_ADMIN) {
+                setOfficeId('');
+                setPeople([]);
+              }
             }}>
               {scopes.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
             </select>
@@ -111,19 +125,29 @@ export default function PeopleReport({ user, offices, hideHeading = false, compa
         {user.role === ROLES.SUPER_ADMIN && !allOffices ? (
           <div className="w-full sm:w-64">
             <label htmlFor="pr-office" className="label">Office</label>
-            <select id="pr-office" className="input select-chevron" value={officeId} onChange={(e) => { setOfficeId(e.target.value); setPersonId(''); }}>
-              <option value="">Choose an office</option>
-              {offices.map((o) => <option key={o.office_id} value={o.office_id}>{o.office_name}</option>)}
-            </select>
+            <SearchableSelect
+              id="pr-office"
+              options={officeOptions}
+              value={officeId}
+              onChange={(value) => { setOfficeId(value); setPersonId(''); setPeople([]); setState({ loading: false, error: '', locked: false }); }}
+              placeholder="Choose an office"
+              noMatchText="No office matches what you typed."
+              clearable={false}
+            />
           </div>
         ) : null}
         {scope === 'person' && !own ? (
           <div className="w-full sm:w-64">
             <label htmlFor="pr-person" className="label">Person</label>
-            <select id="pr-person" className="input select-chevron" value={personId} onChange={(e) => setPersonId(e.target.value)}>
-              <option value="">Choose a person</option>
-              {people.map((p) => <option key={p.person_id} value={p.person_id}>{p.person_name || 'Name not available'}</option>)}
-            </select>
+            <SearchableSelect
+              id="pr-person"
+              options={peopleOptions}
+              value={personId}
+              onChange={(value) => { setPersonId(value); setState({ loading: false, error: '', locked: false }); }}
+              placeholder="Choose a person"
+              noMatchText="No person matches what you typed."
+              clearable={false}
+            />
           </div>
         ) : null}
         <div className="flex gap-4">

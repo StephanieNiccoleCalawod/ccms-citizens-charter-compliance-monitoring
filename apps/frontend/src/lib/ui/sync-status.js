@@ -17,7 +17,7 @@ export const ACCENTS = Object.freeze({ good: 'border-l-emerald-600', waiting: 'b
 
 const when = (value) => `${formatDateTime(value) || '-'} (Philippine time)`;
 
-/** The Syllabus Management System: received data, never got any, or refusing / failing. */
+/** The Academic Compliance and Monitoring System (ACMS): received data, never got any, or refusing / failing. */
 export function smsCard(status) {
   const base = { id: 'sms', title: EXTERNAL_SYSTEMS.SMS.fullName, short: EXTERNAL_SYSTEMS.SMS.short, testId: 'audit-sync', lastSent: null };
   const notice = smsSyncNotice(status);

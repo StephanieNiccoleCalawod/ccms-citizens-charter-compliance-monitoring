@@ -5,16 +5,23 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
 import { ACCENTS, TONES, eventCount, fmsCard, smsCard, systemCards } from '../../src/lib/ui/sync-status.js';
+import { externalSystemLabel } from '../../src/lib/constants/brand.js';
 
 const read = (path) => readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), 'utf8');
 const panel = read('src/app/settings/connected-systems/SyncPanel.js');
 const settingsPage = read('src/app/settings/connected-systems/page.js');
 
-describe('the Syllabus Management System (SMS) card', () => {
+describe('the Academic Compliance and Monitoring System (ACMS) card', () => {
   it('"Not synced yet" (amber) with the plain sentence when it has never received data', () => {
     const card = smsCard({ sms_last_received: null, audit_last_synced: null, fms_last_push: null });
-    assert.deepEqual([card.title, card.short, card.badge, card.tone], ['Syllabus Management System', 'SMS', 'Not synced yet', 'waiting']);
+    assert.deepEqual([card.title, card.short, card.badge, card.tone], ['Academic Compliance and Monitoring System', 'ACMS', 'Not synced yet', 'waiting']);
     assert.equal(card.text, 'Hasn\'t received any data yet. It will get the calendar on the next send.');
+  });
+
+  it('maps SMS, AUDIT, and ACMS system codes to Academic Compliance and Monitoring System (ACMS)', () => {
+    for (const code of ['SMS', 'AUDIT', 'ACMS']) {
+      assert.equal(externalSystemLabel(code), 'Academic Compliance and Monitoring System (ACMS)');
+    }
   });
 
   it('"Synced" (green) with when it last received data, in the app\'s date format and Manila time', () => {

@@ -32,7 +32,7 @@
 //   A conflict on start names the open transaction as text; the detail screen (/transactions/:id) shows one transaction.
 import { apiFetch } from '../auth/session.js';
 import { OPERATIONS_API } from './operations.js';
-import { SERVICES_API } from './catalogue.js';
+import { SERVICES_API, getCachedServices } from './catalogue.js';
 
 export const TRANSACTIONS_API = `${OPERATIONS_API}/transactions`;
 export const SERVICE_LIST_PAGE_SIZE = 100;
@@ -53,6 +53,7 @@ export async function listStartableServices({ isSuperAdmin = false } = {}, fetch
 
 /** Every service, active or not (all pages), with its `is_active` kept: for pickers that list inactive ones in gray and disabled. */
 export async function listSelectableServices(fetcher = apiFetch) {
+  if (fetcher === apiFetch) return getCachedServices();
   const items = [];
   for (let page = 1; page <= 50; page += 1) {
     const data = await fetcher(`${SERVICES_API}?page=${page}&page_size=${SERVICE_LIST_PAGE_SIZE}`);

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { filterOptions, firstEnabled, lastEnabled, stepEnabled } from '../../lib/ui/searchable-select.js';
+import { dropdownPlacement } from '../../lib/ui/dropdown-placement.js';
 
 /**
  * A searchable single-choice dropdown (ARIA combobox with a listbox) used where a native <select> is too long to read.
@@ -29,6 +30,7 @@ export default function SearchableSelect({
   clearLabel = 'Clear selection',
   listMinWidth = 0,
   clearable = true,
+  ...inputProps
 }) {
   const listId = useId();
   const [open, setOpen] = useState(false);
@@ -43,18 +45,19 @@ export default function SearchableSelect({
   const matches = useMemo(() => filterOptions(options, query), [options, query]);
 
   // The list is positioned from the field's place on screen: below it, or above it when there is little room below.
+  // Fixed positioning avoids clipping by a scrollable modal body; its horizontal boundary remains the modal panel.
   const place = useCallback(() => {
     const field = fieldRef.current;
     if (!field) return;
     const rect = field.getBoundingClientRect();
-    const below = window.innerHeight - rect.bottom - 12;
-    const above = rect.top - 12;
-    const up = below < 180 && above > below;
-    const maxHeight = Math.max(120, Math.min(256, up ? above : below));
-    // A narrow field may open a wider list (listMinWidth), kept inside the screen.
-    const width = Math.min(Math.max(rect.width, listMinWidth), window.innerWidth - 16);
-    const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
-    setBox({ left, width, maxHeight, ...(up ? { bottom: window.innerHeight - rect.top + 4 } : { top: rect.bottom + 4 }) });
+    const modal = rootRef.current?.closest('[role="dialog"]');
+    setBox(dropdownPlacement({
+      rect,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+      boundary: modal?.getBoundingClientRect(),
+      listMinWidth,
+    }));
   }, [listMinWidth]);
 
   useLayoutEffect(() => {
@@ -78,6 +81,14 @@ export default function SearchableSelect({
   function close() {
     setOpen(false);
     setQuery('');
+  }
+
+  function closeAfterFocusLeaves() {
+    // Option clicks keep focus on the field (onMouseDown prevents its blur). A real Tab/click away closes the
+    // list instead of leaving a floating menu after focus has moved to the next control.
+    requestAnimationFrame(() => {
+      if (rootRef.current && !rootRef.current.contains(document.activeElement)) close();
+    });
   }
 
   function choose(option) {
@@ -149,6 +160,7 @@ export default function SearchableSelect({
           aria-required={required || undefined}
           aria-invalid={invalid ? true : undefined}
           aria-describedby={describedBy}
+          data-testid={inputProps['data-testid']}
           autoComplete="off"
           className={`input w-full truncate ${clearable ? 'pr-16' : 'pr-9'}`}
           title={!open && selected ? selected.label : undefined}
@@ -157,6 +169,7 @@ export default function SearchableSelect({
           disabled={disabled}
           onFocus={openList}
           onClick={openList}
+          onBlur={closeAfterFocusLeaves}
           onChange={(e) => {
             setQuery(e.target.value);
             setActive(firstEnabled(filterOptions(options, e.target.value)));
@@ -170,7 +183,7 @@ export default function SearchableSelect({
               type="button"
               aria-label={clearLabel}
               title={clearLabel}
-              className="inline-flex h-6 w-6 items-center justify-center rounded text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500"
+              className="inline-flex h-6 w-6 items-center justify-center rounded text-slate-500 hover:bg-slate-100 hover:text-slate-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon"
               onClick={() => choose(null)}
             >
               <svg aria-hidden="true" viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -178,7 +191,7 @@ export default function SearchableSelect({
               </svg>
             </button>
           ) : null}
-          <svg aria-hidden="true" viewBox="0 0 20 20" className="pointer-events-none h-4 w-4 text-slate-500" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <svg aria-hidden="true" viewBox="0 0 20 20" className={`pointer-events-none h-4 w-4 text-slate-500 transition-transform ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d="m5 8 5 5 5-5" />
           </svg>
         </div>
@@ -190,7 +203,7 @@ export default function SearchableSelect({
           ref={listRef}
           role="listbox"
           style={box ?? { visibility: 'hidden' }}
-          className="fixed z-[70] overflow-y-auto overflow-x-hidden rounded-md border border-slate-300 bg-white py-1 shadow-lg"
+          className="fixed z-[70] overscroll-contain overflow-y-auto overflow-x-hidden rounded-md border border-line bg-white py-1 text-ink shadow-lg"
         >
           {matches.length === 0 ? (
             <li role="presentation" className="px-3 py-2 text-sm text-slate-500">
@@ -205,7 +218,7 @@ export default function SearchableSelect({
                 aria-selected={option.value === value}
                 aria-disabled={option.disabled || undefined}
                 data-active={index === active ? 'true' : undefined}
-                className={`px-3 py-2 text-sm ${option.disabled ? 'cursor-not-allowed text-slate-400' : `cursor-pointer ${index === active ? 'bg-maroon-50' : ''} ${option.value === value ? 'font-semibold text-maroon-900' : 'text-slate-800'}`}`}
+                className={`px-3 py-2 text-sm ${option.disabled ? 'cursor-not-allowed text-slate-400' : `cursor-pointer hover:bg-slate-50 ${index === active ? 'bg-maroon-50' : ''} ${option.value === value ? 'font-semibold text-maroon-900' : 'text-ink'}`}`}
                 onMouseEnter={() => (option.disabled ? undefined : setActive(index))}
                 onMouseDown={(event) => event.preventDefault()} // keep focus in the input
                 onClick={() => choose(option)}

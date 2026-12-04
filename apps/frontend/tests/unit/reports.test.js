@@ -4,9 +4,9 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
 import { ROLES } from 'ccms-shared/roles';
-import { REPORTS_API, createPersonalReport, downloadReportCsv, generateReport, getPersonalReport, listPersonalReports, listReports, publishReport, startNewVersion, uploadPersonalReport } from '../../src/lib/api/reports.js';
+import { REPORTS_API, createPersonalReport, deletePersonalReport, deleteReport, downloadReportCsv, generateReport, getPersonalReport, getSubmissionWindow, listPersonalReports, listReports, publishPersonalReport, publishReport, setSubmissionWindow, startNewVersion } from '../../src/lib/api/reports.js';
 import { appNavForRole } from '../../src/lib/auth/permissions.js';
-import { buildGenerateBody, canManageReports, failureMessage, figureRows, generateErrors, periodText, reasonError, reportActions, versionBanner } from '../../src/lib/ui/reports.js';
+import { DEFAULT_PERIOD_TYPE, PERIOD_TYPES_WITH_TERM, WHOLE_OFFICE, WHOLE_OFFICE_WINDOW_HINT, WHOLE_SERVICE, buildGenerateBody, canManageReports, failureMessage, figureRows, generateErrors, periodBounds, periodText, reasonError, reportActions, submissionWindowErrors, submissionWindowStatus, versionBanner } from '../../src/lib/ui/reports.js';
 import { staffAccessFrom } from '../../src/lib/ui/account.js';
 
 const read = (path) => readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), 'utf8');
@@ -25,17 +25,29 @@ describe('reports calls', () => {
     await publishReport('a b', f);
     await startNewVersion('r1', 'Fix', f);
     await createPersonalReport({ from: '2026-11-01', to: '2026-11-30' }, f);
-    await listPersonalReports({ status: 'DRAFT', page: 2, pageSize: 20 }, f);
+    await listPersonalReports({ kind: 'transaction', status: 'DRAFT', from: '2026-11-01', to: '2026-11-30', page: 2, pageSize: 20 }, f);
     await getPersonalReport('draft 1', f);
-    await uploadPersonalReport('draft 1', f);
+    await publishPersonalReport('draft 1', f);
+    await getSubmissionWindow('office-1', f);
+    await getSubmissionWindow(WHOLE_OFFICE, f);
+    await setSubmissionWindow({ officeId: 'office-1', opensAt: '2026-01-01T00:00:00+08:00', closesAt: '2026-01-02T00:00:00+08:00', version: 2 }, f);
+    await setSubmissionWindow({ wholeOffice: true, opensAt: '2026-01-01T00:00:00+08:00', closesAt: '2026-01-02T00:00:00+08:00' }, f);
+    await deleteReport('a b', f);
+    await deletePersonalReport('draft 1', f);
     assert.deepEqual(calls[0], [REPORTS_API, { method: 'POST', body: { officeId: 'o' } }]);
     assert.equal(calls[1][0], `${REPORTS_API}?office_id=o&period_type=monthly&status=DRAFT&page=2&page_size=20`);
     assert.deepEqual(calls[2], [`${REPORTS_API}/a%20b/publish`, { method: 'POST', body: { confirm: true } }]);
     assert.deepEqual(calls[3], [`${REPORTS_API}/r1/new-version`, { method: 'POST', body: { reason: 'Fix' } }]);
     assert.deepEqual(calls[4], [`${REPORTS_API}/personal`, { method: 'POST', body: { from: '2026-11-01', to: '2026-11-30' } }]);
-    assert.equal(calls[5][0], `${REPORTS_API}/personal?status=DRAFT&page=2&page_size=20`);
+    assert.equal(calls[5][0], `${REPORTS_API}/personal?kind=transaction&status=DRAFT&from=2026-11-01&to=2026-11-30&page=2&page_size=20`);
     assert.deepEqual(calls[6], [`${REPORTS_API}/personal/draft%201`, undefined]);
-    assert.deepEqual(calls[7], [`${REPORTS_API}/personal/draft%201/upload`, { method: 'POST', body: { confirm: true } }]);
+    assert.deepEqual(calls[7], [`${REPORTS_API}/personal/draft%201/publish`, { method: 'POST', body: { confirm: true } }]);
+    assert.deepEqual(calls[8], [`${REPORTS_API}/submission-window?office_id=office-1`, undefined]);
+    assert.deepEqual(calls[9], [`${REPORTS_API}/submission-window?whole_office=true`, undefined]);
+    assert.deepEqual(calls[10], [`${REPORTS_API}/submission-window`, { method: 'PUT', body: { officeId: 'office-1', opensAt: '2026-01-01T00:00:00+08:00', closesAt: '2026-01-02T00:00:00+08:00', version: 2 } }]);
+    assert.deepEqual(calls[11], [`${REPORTS_API}/submission-window`, { method: 'PUT', body: { wholeOffice: true, opensAt: '2026-01-01T00:00:00+08:00', closesAt: '2026-01-02T00:00:00+08:00' } }]);
+    assert.deepEqual(calls[12], [`${REPORTS_API}/a%20b`, { method: 'DELETE' }]);
+    assert.deepEqual(calls[13], [`${REPORTS_API}/personal/draft%201`, { method: 'DELETE' }]);
   });
   it('the CSV is fetched with the bearer token and keeps the server file name', async () => {
     let seen;
@@ -53,6 +65,19 @@ describe('reports rules', () => {
     assert.deepEqual(buildGenerateBody({ officeId: 'o', periodType: 'monthly', date: '' }), { officeId: 'o', periodType: 'monthly' });
     assert.deepEqual(buildGenerateBody({ officeId: 'o', periodType: 'monthly', date: '2026-10-01' }), { officeId: 'o', periodType: 'monthly', date: '2026-10-01' });
     assert.deepEqual(buildGenerateBody({ officeId: 'o', periodType: 'custom', from: '2026-01-01', to: '2026-02-01', date: 'x' }), { officeId: 'o', periodType: 'custom', from: '2026-01-01', to: '2026-02-01' });
+  });
+  it('offers the six requested period choices (without School year), keeps Whole Office explicit, and never sends Whole Service as an id', () => {
+    assert.equal(DEFAULT_PERIOD_TYPE, 'half_year');
+    assert.deepEqual(PERIOD_TYPES_WITH_TERM.map((item) => item.value), ['weekly', 'monthly', 'half_year', 'annual', 'custom', 'academic_term']);
+    assert.deepEqual(buildGenerateBody({ officeId: WHOLE_OFFICE, serviceId: WHOLE_SERVICE, periodType: 'monthly', date: '2026-02-12' }), {
+      wholeOffice: true, periodType: 'monthly', date: '2026-02-12',
+    });
+    assert.deepEqual(buildGenerateBody({ officeId: 'o', serviceId: 's', periodType: 'term:2026-1S' }), { officeId: 'o', serviceId: 's', term: '2026-1S' });
+  });
+  it('calculates inclusive calendar bounds, including February 29 in a leap year', () => {
+    assert.deepEqual(periodBounds('weekly', '2026-11-25'), { from: '2026-11-23', to: '2026-11-29' });
+    assert.deepEqual(periodBounds('monthly', '2028-02-15'), { from: '2028-02-01', to: '2028-02-29' });
+    assert.deepEqual(periodBounds('half_year', '2026-10-15'), { from: '2026-07-01', to: '2026-12-31' });
   });
   it('asks for an office, and for ordered dates on a custom period', () => {
     assert.ok(generateErrors({ officeId: '', periodType: 'half_year' }).officeId);
@@ -94,13 +119,35 @@ describe('reports rules', () => {
     assert.match(failureMessage({ code: 'CORE_UNAVAILABLE' }), /Nothing was saved/);
     assert.match(failureMessage({ status: 403 }), /permission/);
   });
+  it('states why a Transaction Report cannot publish until its Manila submission window is open', () => {
+    assert.match(submissionWindowStatus(null), /No submission window/);
+    assert.match(submissionWindowStatus({ opens_at: '2030-01-02T00:00:00.000Z', closes_at: '2030-01-03T00:00:00.000Z' }, new Date('2030-01-01T00:00:00.000Z')), /open/);
+    assert.match(submissionWindowStatus({ opens_at: '2030-01-01T00:00:00.000Z', closes_at: '2030-01-02T00:00:00.000Z' }, new Date('2030-01-02T00:00:00.000Z')), /closed/);
+    assert.equal(submissionWindowStatus({ opens_at: '2030-01-01T00:00:00.000Z', closes_at: '2030-01-02T00:00:00.000Z' }, new Date('2030-01-01T12:00:00.000Z')), null);
+  });
+
+  it('validates submission window in Asia/Manila time and requires Closes at after Opens at', () => {
+    assert.equal(WHOLE_OFFICE_WINDOW_HINT, 'This schedule will apply to all offices.');
+    const missing = submissionWindowErrors({ officeId: WHOLE_OFFICE, opensAt: '', closesAt: '' });
+    assert.equal(missing.valid, false);
+    assert.ok(missing.requiredError);
+
+    const inverted = submissionWindowErrors({ officeId: 'o1', opensAt: '2026-08-10T09:00', closesAt: '2026-08-10T09:00' });
+    assert.equal(inverted.valid, false);
+    assert.equal(inverted.rangeError, 'Closing time must be after opening time.');
+
+    const ok = submissionWindowErrors({ officeId: WHOLE_OFFICE, opensAt: '2026-08-01T08:00', closesAt: '2026-08-10T17:00' });
+    assert.equal(ok.valid, true);
+    assert.equal(ok.opensIso, '2026-08-01T08:00:00+08:00');
+    assert.equal(ok.closesIso, '2026-08-10T17:00:00+08:00');
+  });
 });
 
 describe('reports menu and screens', () => {
-  it('Office Staff get the Reports item only while the switch is on', () => {
+  it('UAT-06: Office Staff always get the Reports item now (their own transaction log needs no switch at all); access.reports still decides only whether the page also offers Report by Person inside it', () => {
     const has = (access) => appNavForRole(ROLES.OFFICE_STAFF, access).some((i) => i.href === '/reports');
-    assert.equal(has({}), false);
-    assert.equal(has({ reports: false }), false);
+    assert.equal(has({}), true);
+    assert.equal(has({ reports: false }), true);
     assert.equal(has({ reports: true }), true);
     for (const role of [ROLES.SUPER_ADMIN, ROLES.OFFICE_HEAD, ROLES.EXECUTIVE]) assert.ok(appNavForRole(role).some((i) => i.href === '/reports'), role);
   });
@@ -109,11 +156,20 @@ describe('reports menu and screens', () => {
     assert.deepEqual(staffAccessFrom(me), { reports: true, complaints: false });
     assert.deepEqual(staffAccessFrom(undefined), { reports: false, complaints: false });
   });
-  it('the figures use the shared table; the page has no edit or delete; print hides the page chrome', () => {
+  it('the figures use the shared table; report actions are a menu and only drafts offer deletion; print hides the page chrome', () => {
     const page = read('src/components/reports/ReportsPage.js');
     const detail = read('src/components/reports/ReportDetail.js');
     assert.ok(!/<table|<thead|<th[ >]/.test(page) && !/<table|<thead|<th[ >]/.test(detail), 'tables only through the shared components');
-    assert.ok(!/delete|Delete/.test(page) && !/delete|Delete/.test(detail));
+    assert.match(page, /<RowActionMenu/);
+    assert.match(page, /report\.status === 'DRAFT'/);
+    assert.match(page, /label: 'Delete', danger: true/);
+    assert.match(page, /<ConfirmDialog/);
+    assert.match(page, /header: 'Generated'/);
+    assert.match(page, /formatDateTime\(r\.generated_at\)/);
+    assert.match(page, /resetListToFirstPage\(\)/);
+    assert.match(read('src\/components\/reports\/ReportView.js'), /resetReportsListToFirstPage\(true\)/);
+    assert.match(read('src\/components\/reports\/ReportView.js'), /resetReportsListToFirstPage\(\);/);
+    assert.doesNotMatch(detail, /delete|Delete/);
     assert.match(detail, /print:hidden/);
     assert.match(read('src/app/globals.css'), /\.report-print-area/);
   });
@@ -121,17 +177,51 @@ describe('reports menu and screens', () => {
     const page = read('src/components/reports/ReportDetail.js');
     assert.match(page, /manage \? publishedByText\(report\) : formatDateTime\(report\.published_at\)/);
   });
-  it('Office Staff get a personal-only list and can upload a saved draft, not a file', () => {
+  it('Office Staff get a personal-only list and save/publish their own Transaction Report through the server, not a file upload', () => {
     const page = read('src/components/reports/ReportsPage.js');
     const view = read('src/components/reports/ReportView.js');
-    assert.match(page, /permission_key === 'REPORTS_PER_PERSON'/);
-    assert.match(page, /personalOnly=\{officeStaff && personalAccess === true\}/);
+    assert.match(page, /personalOnly=\{user\.role === ROLES\.OFFICE_STAFF\}/);
     assert.match(page, /listPersonalReports/);
-    assert.match(page, /saveDraft=\{personalOnly \? createPersonalReport : undefined\}/);
-    assert.match(view, /data-testid="personal-report-upload"/);
-    assert.match(view, /uploadPersonalReport\(saved\.reportId\)/);
-    assert.match(view, /Uploading publishes this generated report/);
+    assert.match(page, /kind: 'staff-transaction'/);
+    assert.match(view, /data-testid="transaction-report-save-draft"/);
+    assert.match(view, /data-testid="transaction-report-publish"/);
+    assert.match(view, /data-testid="transaction-report-publish-status"/);
+    assert.match(view, /createPersonalReport\(\{ from, to, kind: 'transaction'/);
+    assert.match(view, /publishPersonalReport\(active\.reportId\)/);
+    assert.match(view, /submissionWindowStatus/);
+    assert.doesNotMatch(view, /transaction-submission-window/);
+    assert.doesNotMatch(view, /Staff submission window/);
+    assert.match(view, /data-testid="transaction-report-open-existing-draft"/);
+    assert.match(view, /useSearchParams/);
+    assert.match(page, /\/reports\/view\?personal=/);
+    assert.match(read('src/app/reports/view/page.js'), /Suspense/);
     assert.doesNotMatch(view, /FormData|<input[^>]+type="file"/);
+  });
+
+  it('puts submission-window management in a modal opened by an outlined maroon action on the left of Generate Report', () => {
+    const page = read('src/components/reports/ReportsPage.js');
+    const form = read('src/components/reports/SubmissionWindowPanel.js');
+    const css = read('src/app/globals.css');
+    assert.match(page, /variant="outline"/);
+    assert.match(page, /Manage submission window/);
+    assert.match(page, /justify-end gap-2/);
+    assert.ok(
+      page.indexOf('data-testid="manage-submission-window"') < page.indexOf('data-testid="report-generate"'),
+      'Manage submission window sits to the left of Generate Report in the right-aligned toolbar group',
+    );
+    assert.match(page, /title="Staff report submission window"/);
+    assert.match(page, /onSaved=\{\(\) => \{ setSubmissionWindowSaving\(false\); setSubmissionWindowModalOpen\(false\); \}\}/);
+    assert.doesNotMatch(page, /\{manage \? <SubmissionWindowPanel/);
+    assert.match(css, /@utility btn-outline \{\s*@apply btn border border-pup-maroon bg-transparent text-pup-maroon/s);
+    assert.match(form, /getSubmissionWindow\(officeId\)/);
+    assert.match(form, /isSuperAdmin \? \(/);
+    assert.match(form, /<option value="">Choose an office<\/option>\s*<option value=\{WHOLE_OFFICE\}>Whole Office<\/option>/);
+    assert.match(form, /WHOLE_OFFICE_WINDOW_HINT/);
+    assert.match(form, /data-testid="sw-office-readonly"/);
+    assert.match(form, /grid grid-cols-1 gap-4 sm:grid-cols-2/);
+    assert.match(form, /<div className="flex justify-end pt-2" data-testid="sw-actions-row">/);
+    assert.match(form, /onSaved\?\.\(updated\)/);
+    assert.match(form, /setError\(failureMessage\(failure\)\)/);
   });
 });
 
@@ -160,17 +250,41 @@ describe('the on-screen report and the official printed document are separate la
     assert.match(detail, /className="report-print-area hidden card space-y-4 p-6 print:block"/);
   });
 
-  it('the printed document keeps the PUP header, full metadata, the figures table and the signature section', () => {
+  it('the printed document keeps the shared PUP letterhead, full metadata, the figures table and the signature section', () => {
     const sheet = detail.slice(detail.indexOf('data-testid="report-sheet"'));
-    assert.match(sheet, /pup-logo\.png/);
-    assert.match(sheet, /Polytechnic University of the Philippines, Quezon City/);
     assert.match(sheet, /<FiguresTable report=\{report\} \/>/);
     assert.match(sheet, /<SignatureLines allOffices=\{report\.office_id === null\} \/>/);
+    // The letterhead itself is mounted once in layout.js (not inside each report), so it keeps repeating on
+    // every printed page in Chrome instead of only the first - see globals.css for why.
+    const layout = read('src/app/layout.js');
+    assert.match(layout, /<PrintLetterhead \/>/);
+    const letterhead = read('src/components/print/PrintLetterhead.js');
+    assert.match(letterhead, /pup-logo\.png/);
+    assert.match(letterhead, /Polytechnic University of the Philippines/);
   });
 
   it('supports landscape printing on both US Letter and A4 without min-width table clipping', () => {
-    assert.match(css, /@page report\s*\{[^}]*size:\s*landscape;/);
-    assert.match(css, /\.report-print-area table\s*\{[^}]*min-width:\s*0 !important;/);
+    assert.match(css, /@page\s*\{[^}]*size:\s*landscape;/);
+    assert.match(css, /\.report-print-area table,\s*\n\s*\.doc-print-area table\s*\{[^}]*min-width:\s*0 !important;/);
+  });
+
+  it('the shared @page has no margin, so Chrome has no room left to draw its own date/title/URL/page-number text', () => {
+    assert.match(css, /@page\s*\{[^}]*margin:\s*0;/);
+    assert.doesNotMatch(css, /@page\s*\{[^}]*margin:\s*10mm;/);
+  });
+
+  it('the printed page keeps its own left/right margins from padding, not the (now zero) @page margin', () => {
+    assert.match(css, /\.report-print-area,\s*\n\s*\.doc-print-area\s*\{[^}]*padding-left:\s*10mm !important;[^}]*padding-right:\s*10mm !important;/s);
+  });
+
+  it('the letterhead divider is inset and light gray', () => {
+    assert.match(css, /\.print-footer::before\s*\{[^}]*left:\s*10mm;[^}]*right:\s*10mm;[^}]*border-bottom:\s*0\.5pt solid #A6A6A6;/s);
+    assert.doesNotMatch(css, /border-bottom:\s*1\.5pt solid #800000;/);
+  });
+
+  it('printed report content is Arial 11pt, with the report title bold', () => {
+    assert.match(css, /\.report-print-area,\s*\n\s*\.doc-print-area\s*\{\s*\n\s*font-family:\s*Arial, Helvetica, sans-serif !important;\s*\n\s*font-size:\s*11pt !important;/);
+    assert.match(css, /\.report-print-area h1, \.report-print-area h2, \.report-print-area h3,\s*\n\s*\.doc-print-area h1, \.doc-print-area h2, \.doc-print-area h3 \{[^}]*font-weight:\s*700 !important;/s);
   });
 
   it('the figures table gets print-specific column widths and type size instead of being shrunk to fit', () => {
@@ -178,9 +292,10 @@ describe('the on-screen report and the official printed document are separate la
     assert.match(css, /\.report-print-area \[data-testid="report-figures"\] th:first-child,\s*\n\s*\.report-print-area \[data-testid="report-figures"\] td:first-child\s*\{\s*\n\s*width:\s*20%;/);
   });
 
-  it('uses View row action and unambiguous auto-closed and open column headers with notes', () => {
+  it('uses View in the three-dot row action menu and unambiguous auto-closed and open column headers with notes', () => {
     const page = read('src/components/reports/ReportsPage.js');
-    assert.match(page, />\s*View\s*<\/button>/);
+    assert.match(page, /label: 'View', onSelect: \(\) => open\(report\)/);
+    assert.match(page, /data-testid=\{`report-actions-\$\{report\.report_id\}`\}/);
     for (const heading of ['Late (auto-closed)', 'Auto-closed (unclaimed)', 'Open now', 'Not in student registry']) {
       assert.ok(detail.includes(heading), heading);
     }

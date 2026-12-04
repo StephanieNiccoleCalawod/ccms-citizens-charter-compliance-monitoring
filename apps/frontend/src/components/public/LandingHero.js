@@ -5,14 +5,16 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import BrandMark from '../ui/BrandMark.js';
+import Modal from '../modals/Modal.js';
 import { BRAND } from '../../lib/constants/brand.js';
 import { DIRECTORY_PATH, directoryHref } from '../../lib/ui/public-directory.js';
 
 // The public landing page (signed out, "/"): the campus photo under a maroon wash, the headline, a search box, a primary
-// queue-ticket CTA (/queue/take), Service Directory CTA (DIRECTORY_PATH), and inline complaint link (/complaint); nothing is fetched here.
+// queue-ticket CTA (/queue/take), Service Directory CTA (DIRECTORY_PATH), and a public feedback chooser; nothing is fetched here.
 export default function LandingHero() {
   const router = useRouter();
   const [query, setQuery] = useState('');
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   function onSubmit(event) {
     event.preventDefault();
@@ -21,16 +23,17 @@ export default function LandingHero() {
 
   return (
     <div className="flex min-h-screen flex-col bg-[#570D12] text-white">
+      <div className="flex min-h-dvh flex-col">
       <header className="bg-[#570D12]">
         <div className="mx-auto flex max-w-[90rem] items-center justify-between gap-3 px-4 py-4 sm:px-8 sm:py-6 lg:px-16">
-          <Link href="/" className="flex items-center gap-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFDF00]">
+          <Link href="/" className="flex min-w-0 flex-1 items-center gap-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFDF00]">
             <BrandMark size={40} />
-            <span>
-              <span className="block text-base font-bold leading-tight">{BRAND.campus}</span>
-              <span className="block text-xs font-semibold tracking-wider text-white/75">{BRAND.system}</span>
+            <span className="min-w-0">
+              <span className="block text-sm font-bold leading-tight sm:text-base">Polytechnic University of the Philippines, Quezon City Campus</span>
+              <span className="mt-1 block text-xs font-semibold leading-tight text-white/75">Citizen’s Charter Monitoring and Compliance System</span>
             </span>
           </Link>
-          <Link href="/login" className="rounded-lg border border-[#FFDF00] px-4 py-2 text-sm font-semibold text-[#FFDF00] transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFDF00] sm:px-5 sm:py-2.5">
+          <Link href="/login" className="shrink-0 rounded-lg border border-[#FFDF00] px-3 py-2 text-sm font-semibold text-[#FFDF00] transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFDF00] sm:px-5 sm:py-2.5">
             Staff Login
           </Link>
         </div>
@@ -99,9 +102,10 @@ export default function LandingHero() {
 
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-white/80 sm:text-[13px]">
             <p>Every service shows its requirements, steps, and processing time.</p>
-            <Link
-              href="/complaint"
-              data-testid="hero-file-complaint"
+            <button
+              type="button"
+              onClick={() => setFeedbackOpen(true)}
+              data-testid="hero-service-feedback"
               className="inline-flex items-center gap-1.5 font-semibold text-[#F5C518] transition hover:text-[#FFDF00] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFDF00] focus-visible:ring-offset-2 focus-visible:ring-offset-[#570D12]"
             >
               <svg aria-hidden="true" viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -109,8 +113,8 @@ export default function LandingHero() {
                 <path d="M12 7v4" />
                 <path d="M12 15h.01" />
               </svg>
-              File a complaint <span aria-hidden="true">&rarr;</span>
-            </Link>
+              Share service feedback <span aria-hidden="true">&rarr;</span>
+            </button>
             <Link
               href="/complaint/status"
               data-testid="hero-complaint-status"
@@ -118,16 +122,39 @@ export default function LandingHero() {
             >
               Check complaint status <span aria-hidden="true">&rarr;</span>
             </Link>
-            <Link
-              href="/rate"
-              data-testid="hero-rate-service"
-              className="inline-flex items-center gap-1 font-semibold text-white/90 transition hover:text-[#FFDF00] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFDF00] focus-visible:ring-offset-2 focus-visible:ring-offset-[#570D12]"
-            >
-              Rate a service <span aria-hidden="true">&rarr;</span>
-            </Link>
           </div>
         </div>
       </main>
+
+      <Modal
+        open={feedbackOpen}
+        title="Service feedback"
+        onClose={() => setFeedbackOpen(false)}
+        showClose
+        widthClass="max-w-lg"
+        fullScreenOnMobile
+      >
+        <p className="text-sm text-ink-muted">Choose the option that best fits your experience. You do not need an account.</p>
+        <div className="mt-4 grid gap-3">
+          <Link
+            href="/rate"
+            data-testid="feedback-rate-service"
+            className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-pup-maroon hover:bg-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon"
+          >
+            <span className="block font-semibold text-ink">Rate a service</span>
+            <span className="mt-1 block text-sm text-ink-muted">Use the one-time rating code from your QR-enabled receipt or completion email.</span>
+          </Link>
+          <Link
+            href="/complaint"
+            data-testid="feedback-file-complaint"
+            className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-pup-maroon hover:bg-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon"
+          >
+            <span className="block font-semibold text-ink">File a complaint</span>
+            <span className="mt-1 block text-sm text-ink-muted">Tell us about a concern. We will confirm the transaction before you can submit it.</span>
+          </Link>
+        </div>
+      </Modal>
+      </div>
       <PublicFooter />
     </div>
   );

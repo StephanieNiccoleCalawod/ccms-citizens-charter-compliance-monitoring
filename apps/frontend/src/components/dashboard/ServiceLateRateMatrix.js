@@ -24,6 +24,7 @@ import ServiceCellDetail from './ServiceCellDetail.js';
 export default function ServiceLateRateMatrix({
   overview,
   period = 'monthly',
+  periodRange = {},
   offices = [],
   services = [],
   servicesLoaded = true,
@@ -93,7 +94,7 @@ export default function ServiceLateRateMatrix({
     setSelectedCell(card);
     setCellData(null);
     try {
-      const detail = await getInsightsCell({ officeId: card.office_id, serviceId: card.service_id, period });
+      const detail = await getInsightsCell({ officeId: card.office_id, serviceId: card.service_id, period, ...periodRange });
       if (seq === reqSeqRef.current) setCellData(detail);
     } catch (failure) {
       if (seq === reqSeqRef.current) {

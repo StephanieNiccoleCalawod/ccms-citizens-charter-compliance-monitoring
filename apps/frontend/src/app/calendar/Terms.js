@@ -50,8 +50,8 @@ export default function Terms() {
           </svg>
           <span>
             {fromSms
-              ? 'Academic terms come from the Syllabus Management System (SMS) and cannot be changed here. They do not change how CCCMS computes deadlines.'
-              : 'Academic terms are managed in the Syllabus Management System (SMS) and cannot be changed here. They do not change how CCCMS computes deadlines.'}
+              ? 'Academic terms come from the Academic Compliance and Monitoring System (ACMS) and cannot be changed here. They do not change how CCCMS computes deadlines.'
+              : 'Academic terms are managed in the Academic Compliance and Monitoring System (ACMS) and cannot be changed here. They do not change how CCCMS computes deadlines.'}
           </span>
         </p>
       </div>
@@ -77,7 +77,7 @@ export default function Terms() {
             <TableState colSpan={3} kind="error">{state.error}</TableState>
           ) : state.items.length === 0 ? (
             <TableState colSpan={3} icon="calendar" title="No Academic Terms Yet">
-              The Syllabus Management System (SMS) has not provided any academic terms yet.
+              The Academic Compliance and Monitoring System (ACMS) has not provided any academic terms yet.
             </TableState>
           ) : (
             state.items.map((term) => (

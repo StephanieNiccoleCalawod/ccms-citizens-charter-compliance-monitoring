@@ -305,7 +305,7 @@
 
 /* A <select> drawn like .input, with its arrow placed inside the field (the browser's own arrow hugs the edge and differs between systems). */
 @utility select-chevron {
-  @apply appearance-none bg-[length:1rem] bg-[right_0.75rem_center] bg-no-repeat pr-9;
+  @apply min-w-0 appearance-none text-ellipsis bg-[length:1rem] bg-[right_0.75rem_center] bg-no-repeat pr-9;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2355637a' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 8 5 5 5-5'/%3E%3C/svg%3E");
 }
 
@@ -341,76 +341,247 @@
   }
 }
 
-/* CC049: printing the acknowledgement slip prints the slip only (no navigation, header or buttons). */
+/* Shared print output: one official PUP QC letterhead (PrintLetterhead.js, mounted once in layout.js), landscape
+   by default, Excel-style tables. `.report-print-area` (reports/logs) and `.doc-print-area` (the acknowledgement
+   slip) get the letterhead and the landscape page below; the office QR ticket sheet keeps using plain
+   `.ack-print-area` on its own (no letterhead, its own `@page { margin: 0 }` in offices/page.js, which also hides
+   the letterhead) because it is counter signage, not a formal document. */
 @media print {
+  html, body {
+    background: #fff !important;
+  }
+  *, *::before, *::after {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
   body * {
     visibility: hidden;
   }
-  .ack-print-area,
-  .ack-print-area * {
+  .report-print-area, .report-print-area *,
+  .doc-print-area, .doc-print-area *,
+  .ack-print-area, .ack-print-area *,
+  .print-header, .print-header *,
+  .print-footer, .print-footer * {
     visibility: visible;
   }
+  .report-print-area,
+  .doc-print-area,
   .ack-print-area {
     position: absolute;
     inset: 0 auto auto 0;
     box-sizing: border-box;
     width: 100%;
     max-width: 100%;
+    margin: 0;
     box-shadow: none;
     border: none;
   }
-}
-
-/* CC029: Print / Save as PDF prints the report only (PUP heading, office, period, version, dates and the figures table). */
-@media print {
-  .report-print-area,
-  .report-print-area * {
-    visibility: visible;
+  /* The letterhead lives in layout.js as a direct sibling of the page, with no positioned ancestor between it and
+     <body> - that's what makes Chrome's print engine repeat a `position: fixed` element on every page; nesting it
+     inside a report's own (position: absolute) print area stopped it from repeating past page 1. It is shown only
+     while a report/log/slip print area exists anywhere in the document (CSS :has(), not the office QR ticket). */
+  .print-header, .print-footer {
+    display: none;
   }
-  .report-print-area {
+  body:has(.report-print-area) .print-header,
+  body:has(.doc-print-area) .print-header {
+    display: flex;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12pt;
+    padding: 6mm 10mm 3mm;
+    background: #fff;
+  }
+  body:has(.report-print-area) .print-header::after,
+  body:has(.doc-print-area) .print-header::after,
+  body:has(.report-print-area) .print-footer::before,
+  body:has(.doc-print-area) .print-footer::before {
+    content: '';
     position: absolute;
-    inset: 0 auto auto 0;
-    box-sizing: border-box;
-    width: 100%;
-    max-width: 100%;
-    box-shadow: none;
-    border: none;
+    left: 10mm;
+    right: 10mm;
+    border-bottom: 0.5pt solid #A6A6A6;
   }
+  body:has(.report-print-area) .print-header::after,
+  body:has(.doc-print-area) .print-header::after {
+    bottom: 0;
+  }
+  body:has(.report-print-area) .print-footer::before,
+  body:has(.doc-print-area) .print-footer::before {
+    top: 0;
+  }
+  body:has(.report-print-area) .print-footer,
+  body:has(.doc-print-area) .print-footer {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12pt;
+    padding: 3mm 10mm 5mm;
+    background: #fff;
+  }
+  .report-print-area > header {
+    border-bottom: 0;
+  }
+  /* The flowing report content is pushed clear of that fixed letterhead with matching top/bottom padding, sized
+     to the header/footer's own rendered height plus a small gap. `box-decoration-break: clone` makes Chrome
+     re-apply this padding on every page this box is fragmented across, not just once at its very start/end. */
+  .report-print-area,
+  .doc-print-area {
+    padding-top: 30mm !important;
+    padding-bottom: 26mm !important;
+    padding-left: 10mm !important;
+    padding-right: 10mm !important;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+  }
+  /* Report content (office name, period, generated date, summary counts, table text): Arial 11pt, the report
+     title bold. This overrides the app's own DM Sans (--font-sans) and the smaller table sizes used on screen -
+     printed output always reads as the one official report typeface regardless of what renders on screen. */
+  .report-print-area,
+  .doc-print-area {
+    font-family: Arial, Helvetica, sans-serif !important;
+    font-size: 11pt !important;
+  }
+  .report-print-area h1, .report-print-area h2, .report-print-area h3,
+  .doc-print-area h1, .doc-print-area h2, .doc-print-area h3 {
+    font-family: Arial, Helvetica, sans-serif !important;
+    font-size: 11pt !important;
+    font-weight: 700 !important;
+  }
+  .print-header-left {
+    display: flex;
+    align-items: center;
+    gap: 8pt;
+  }
+  .print-header-seal {
+    height: 15mm;
+    width: 15mm;
+    object-fit: contain;
+  }
+  .print-header-text p {
+    margin: 0;
+    line-height: 1.25;
+    color: #0f172a;
+  }
+  .print-header-republic {
+    font-size: 7.5pt;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .print-header-university {
+    font-size: 11pt;
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+  .print-header-office {
+    font-size: 8pt;
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+  .print-header-campus {
+    font-size: 8.5pt;
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+  .print-header-bagong {
+    height: 15mm;
+    width: auto;
+    object-fit: contain;
+  }
+  .print-footer-left p {
+    margin: 0;
+    line-height: 1.3;
+    font-size: 7pt;
+    color: #1e293b;
+  }
+  .print-footer-tagline {
+    font-weight: 700;
+    text-transform: uppercase;
+    margin-top: 1pt !important;
+  }
+  .print-footer-marks {
+    height: 12mm;
+    width: auto;
+    object-fit: contain;
+  }
+
   .report-print-area .table-shell,
-  .report-print-area .overflow-x-auto {
+  .report-print-area .overflow-x-auto,
+  .doc-print-area .table-shell,
+  .doc-print-area .overflow-x-auto {
     overflow: visible !important;
     box-shadow: none;
   }
-  .report-print-area table {
+  .report-print-area table,
+  .doc-print-area table {
     min-width: 0 !important;
     width: 100%;
+    border-collapse: collapse;
     break-inside: auto;
   }
-  .report-print-area tr {
+  /* Excel-style grid: a thin rule around every cell, text left-aligned, numbers right-aligned (kept from each
+     sheet's own text-right classes), long labels and headers wrapped instead of clipped. */
+  .report-print-area th, .report-print-area td,
+  .doc-print-area th, .doc-print-area td {
+    border: 0.5pt solid #94a3b8;
+    white-space: normal;
+    word-break: break-word;
+  }
+  .report-print-area thead th,
+  .doc-print-area thead th {
+    background-color: #800000 !important;
+    color: #fff !important;
+    font-weight: 700;
+  }
+  .report-print-area .transaction-report-grid {
+    border: 0;
+    border-radius: 0;
+  }
+  .report-print-area .transaction-report-grid :is(table, th, td) {
+    border: 0.5pt solid #333333;
+  }
+  .report-print-area .tr-summary,
+  .doc-print-area .tr-summary {
+    background-color: #f1f5f9 !important;
+    font-weight: 700;
+  }
+  .report-print-area tr,
+  .doc-print-area tr {
     break-inside: avoid;
   }
   /* S8-55: the table headings repeat on every printed page, and a heading never sits alone at the bottom. */
-  .report-print-area thead {
+  .report-print-area thead,
+  .doc-print-area thead {
     display: table-header-group;
   }
-  .report-print-area tfoot {
+  .report-print-area tfoot,
+  .doc-print-area tfoot {
     display: table-footer-group;
   }
   .report-print-area h2,
-  .report-print-area h3 {
+  .report-print-area h3,
+  .doc-print-area h2,
+  .doc-print-area h3 {
     break-after: avoid;
   }
   /* Keep a section's heading glued to what follows it (e.g. the office header, or Service Ratings' own title). */
   .report-print-area header,
-  .report-print-area section {
+  .report-print-area section,
+  .doc-print-area header,
+  .doc-print-area section {
     break-inside: avoid;
   }
   /* The signatures stay together, and only move to a fresh page as a whole rather than splitting across two. */
   [data-testid="signature-lines"] {
     break-inside: avoid;
-  }
-  .report-print-area {
-    page: report;
   }
 
   /* The official report is a wide, multi-column table: optimize column widths and type size so both US Letter and
@@ -418,14 +589,12 @@
   .report-print-area [data-testid="report-figures"] table {
     table-layout: fixed;
     width: 100%;
-    font-size: 9.5pt;
-    font-family: var(--font-sans);
+    font-size: 11pt;
+    font-family: Arial, Helvetica, sans-serif;
   }
   .report-print-area [data-testid="report-figures"] th,
   .report-print-area [data-testid="report-figures"] td {
     padding: 4pt 5pt;
-    white-space: normal;
-    word-break: break-word;
     line-height: 1.25;
   }
   .report-print-area [data-testid="report-figures"] th:first-child,
@@ -441,14 +610,12 @@
   .report-print-area[data-testid="people-sheet"] table {
     table-layout: fixed;
     width: 100%;
-    font-size: 9pt;
-    font-family: var(--font-sans);
+    font-size: 11pt;
+    font-family: Arial, Helvetica, sans-serif;
   }
   .report-print-area[data-testid="people-sheet"] th,
   .report-print-area[data-testid="people-sheet"] td {
     padding: 4pt 4pt;
-    white-space: normal;
-    word-break: break-word;
     line-height: 1.25;
   }
   .report-print-area[data-testid="people-sheet"] th:first-child,
@@ -458,15 +625,21 @@
   }
 }
 
-/* S8-55 / P-01 landscape report: landscape orientation without hard-coding A4 only, so both US Letter and ISO A4 print cleanly. */
-@page report {
+/* Landscape by default for every printed page. A small, uniform safety margin only - the letterhead's own
+   top/bottom clearance is reserved via padding on .report-print-area/.doc-print-area above, not this margin
+   (see the comment there for why). Chromium does not reliably honor a *named* `@page <name>` matched via the
+   `page:` property for print sizing/margins, so this is the one unnamed `@page` rule, same as the rest of the
+   app's print CSS - the office QR ticket sheet (unrelated signage, not a letterhead document) resets `size` and
+   `margin` back to the browser default in its own later `<style>` tag (see offices/page.js), which overrides it. */
+/* margin: 0, not a small safety margin, on purpose: Chrome's own printed date/title/URL/page-number text is drawn
+   inside the page's @page margin band, so leaving any margin here reopens room for it to appear even with the
+   official letterhead covering the content area. Every printed page gets its visual margins instead from padding
+   on .report-print-area/.doc-print-area (and the rating slip's own body - see rating-slip-print.js), which is
+   real document content Chrome has nothing to draw over. This is what suppresses the browser's headers and
+   footers without a staff member ever touching Chrome's "Headers and footers" print setting. */
+@page {
   size: landscape;
-  margin: 12mm 10mm 15mm;
-  @bottom-center {
-    content: "Page " counter(page) " of " counter(pages);
-    font-size: 9pt;
-    color: #475569;
-  }
+  margin: 0;
 }
 
 /* Public Queue TV Display: 80:20 responsive layout (4fr queue monitoring left : 1fr full-height QR panel right). */

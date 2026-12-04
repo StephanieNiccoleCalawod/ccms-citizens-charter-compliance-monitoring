@@ -167,12 +167,15 @@ describe('Complaints tab', () => {
 describe('CCMS design system alignment across Office Head Dashboard', () => {
   const needsAttention = read('src/components/dashboard/office-head/NeedsAttentionPanel.js');
 
-  it('orders PersistentKpiRow above Period filter and Tabs, with AboutAnalyticsPanel at the bottom like DashboardAnalytics', () => {
+  it('puts Period and Service filters below the office scope and above PersistentKpiRow, with AboutAnalyticsPanel at the bottom', () => {
+    const headerIdx = dashboard.indexOf('<DashboardHeader');
+    const filterIdx = dashboard.indexOf('data-testid="office-head-filter-area"');
     const kpiIdx = dashboard.indexOf('<PersistentKpiRow');
-    const periodIdx = dashboard.indexOf('aria-label="Reporting period"');
     const tabsIdx = dashboard.indexOf('<Tabs');
     const aboutIdx = dashboard.indexOf('<AboutAnalyticsPanel');
-    assert.ok(kpiIdx > 0 && periodIdx > kpiIdx && tabsIdx > periodIdx && aboutIdx > tabsIdx);
+    assert.ok(headerIdx >= 0 && filterIdx > headerIdx && kpiIdx > filterIdx && tabsIdx > kpiIdx && aboutIdx > tabsIdx);
+    assert.match(dashboard, /flex flex-wrap items-start gap-3/);
+    assert.match(dashboard, /data-testid="office-head-period-range"/);
   });
 
   it('uses DM Sans + tabular-nums with zero font-mono across custom Office Head panels', () => {

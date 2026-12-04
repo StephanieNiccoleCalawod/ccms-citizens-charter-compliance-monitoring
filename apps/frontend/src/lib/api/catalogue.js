@@ -1,5 +1,7 @@
 // Catalogue (offices, services, public list) as the browser calls it, through the gateway.
 // Everything returned here is plain text or data; pages render it through React (escaped), never as HTML.
+import { apiFetch, currentUser } from '../auth/session.js';
+import { fetchAllPages } from './client.js';
 
 export const CATALOGUE_API = '/api/catalogue';
 export const OFFICES_API = `${CATALOGUE_API}/offices`;
@@ -7,6 +9,47 @@ export const SERVICES_API = `${CATALOGUE_API}/services`;
 export const PUBLIC_SERVICES_API = `${CATALOGUE_API}/public/services`;
 // Institution code (and the calendar setting): GET for every signed-in role, PUT for Super Admin. Core answers { settings: { institution_code, applies_to_enabled } }.
 export const CATALOGUE_SETTINGS_API = `${CATALOGUE_API}/catalogue-settings`;
+
+const CATALOGUE_TTL_MS = 60_000;
+
+const scopeKey = () => {
+  const u = currentUser();
+  return u ? `${u.id}:${u.role}:${u.officeId ?? ''}` : 'anon';
+};
+
+// UAT-09: shared 60-second in-memory + in-flight cache for the offices and services catalogues so Dashboard,
+// Transactions, Add Transaction, and Reports do not each re-fetch all pages on every mount/modal open.
+// Failures are never cached (so recovery works at once) and entries are scoped to the signed-in user.
+function createCatalogueCache(path) {
+  let slot = null;
+  return {
+    get({ fetcher = apiFetch, now = Date.now, force = false, key = scopeKey() } = {}) {
+      if (!force && slot && slot.key === key && now() - slot.at < CATALOGUE_TTL_MS) {
+        return slot.promise.then((items) => items.slice());
+      }
+      const entry = { key, at: now(), promise: null };
+      entry.promise = fetchAllPages(path, fetcher).catch((err) => {
+        if (slot === entry) slot = null;
+        throw err;
+      });
+      slot = entry;
+      return entry.promise.then((items) => items.slice());
+    },
+    clear() {
+      slot = null;
+    },
+  };
+}
+
+const officesCache = createCatalogueCache(OFFICES_API);
+const servicesCache = createCatalogueCache(SERVICES_API);
+
+export const getCachedOffices = (options) => officesCache.get(options);
+export const getCachedServices = (options) => servicesCache.get(options);
+export function clearCatalogueCache() {
+  officesCache.clear();
+  servicesCache.clear();
+}
 
 export const CLASSIFICATIONS = [
   { value: 'SIMPLE', label: 'Simple' },

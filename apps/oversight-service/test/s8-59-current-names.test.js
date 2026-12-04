@@ -12,7 +12,12 @@ test('report list and published/superseded detail resolve names while preserving
     assert.equal(options.headers['x-service-key'], 'test-key');
     return Response.json({ full_name: 'Current mock' });
   };
-  const db = { query: async (sql) => sql.includes('count(*)') ? [{ total: 1 }] : [row] };
+  const db = { query: async (sql) => {
+    if (sql.includes('count(*)')) return [{ total: sql.includes('personal_reports') ? 0 : 1 }];
+    if (sql.includes('combined ORDER BY')) return [{ report_id: row.report_id, source: 'office' }];
+    if (sql.includes('FROM personal_reports')) return [];
+    return [row];
+  } };
   try {
     for (const status of ['PUBLISHED', 'SUPERSEDED']) {
       row.status = status;

@@ -4,9 +4,9 @@ import { strict as assert } from 'node:assert';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { after, before, beforeEach, describe, it } from 'node:test';
-import { createDataSource, setDataSource } from 'ccms-shared';
+import { ROLES, createDataSource, setDataSource } from 'ccms-shared';
 import { GET as listRoute, POST as generateRoute } from '../src/app/api/reports/route.js';
-import { GET as oneRoute } from '../src/app/api/reports/[id]/route.js';
+import { DELETE as deleteRoute, GET as oneRoute } from '../src/app/api/reports/[id]/route.js';
 import { POST as publishRoute } from '../src/app/api/reports/[id]/publish/route.js';
 import { POST as versionRoute } from '../src/app/api/reports/[id]/new-version/route.js';
 import { GET as csvRoute } from '../src/app/api/reports/[id]/export.csv/route.js';
@@ -16,6 +16,7 @@ import { entities } from '../src/lib/entities/index.js';
 import { loadKpis } from '../src/modules/analytics/kpi.js';
 import { BOM, cell, reportToCsv, usDate } from '../src/modules/reports/csv.js';
 import { coreBaseUrl, fetchNames, setNamesProvider } from '../src/modules/reports/names.js';
+import { generateReport as generateReportModel } from '../src/modules/reports/reports.js';
 import { OFFICE_A, OFFICE_B, USERS, call, req, roleUrl, setupTestEnv, tokens } from './helpers.js';
 
 const SVC_1 = '11111111-1111-4111-8111-111111111111';
@@ -106,6 +107,7 @@ describe('Reports through the routes (real database, runtime role)', () => {
   const generate = (token, body = { officeId: OFFICE_A, ...OCT }) => call(generateRoute, req('POST', '/reports', { token, body }));
   const list = (token, query = '') => call(listRoute, req('GET', `/reports${query}`, { token }));
   const one = (token, id) => call(oneRoute, req('GET', `/reports/${id}`, { token }), { params: { id } });
+  const remove = (token, id) => call(deleteRoute, req('DELETE', `/reports/${id}`, { token }), { params: { id } });
   const publish = (token, id, body = { confirm: true }) => call(publishRoute, req('POST', `/reports/${id}/publish`, { token, body }), { params: { id } });
   const newVersion = (token, id, body) => call(versionRoute, req('POST', `/reports/${id}/new-version`, { token, body }), { params: { id } });
 
@@ -155,13 +157,98 @@ describe('Reports through the routes (real database, runtime role)', () => {
     assert.equal((await env.ds.query(`SELECT count(*)::int AS n FROM reports`))[0].n, 1);
   });
 
+  it('lists drafts and published reports by saved generation time, even when the newest report covers an older period', async () => {
+    await seed();
+    const earlier = (await generate(tokens.officeHeadA, { officeId: OFFICE_A, periodType: 'monthly', date: '2026-10-15' })).body;
+    const published = await publish(tokens.officeHeadA, earlier.report_id);
+    assert.equal(published.body.generated_at, earlier.generated_at, 'publishing changes the status, not the original generation timestamp');
+    await env.ds.query(`UPDATE reports SET generated_at = '2099-01-01T00:00:00.000Z' WHERE report_id = $1`, [earlier.report_id]);
+
+    // This September report is for an older reporting period, but it was generated later and must lead the list.
+    const later = (await generate(tokens.officeHeadA, { officeId: OFFICE_A, periodType: 'monthly', date: '2026-09-15' })).body;
+    await env.ds.query(`UPDATE reports SET generated_at = '2099-01-02T00:00:00.000Z' WHERE report_id = $1`, [later.report_id]);
+
+    const items = (await list(tokens.officeHeadA)).body.items;
+    assert.deepEqual(items.slice(0, 2).map((row) => row.report_id), [later.report_id, earlier.report_id]);
+    assert.deepEqual(items.slice(0, 2).map((row) => row.status), ['DRAFT', 'PUBLISHED']);
+    assert.equal(items[0].generated_at, '2099-01-02T00:00:00.000Z');
+  });
+
+  it('allows a visible draft to be discarded, but never deletes a published report', async () => {
+    const draft = (await generate(tokens.officeHeadA)).body;
+    assert.equal((await remove(tokens.officeHeadB, draft.report_id)).status, 404, 'another office cannot discover or remove it');
+    assert.equal((await remove(tokens.officeStaffA, draft.report_id)).status, 403, 'staff cannot remove an office report');
+    const deleted = await remove(tokens.officeHeadA, draft.report_id);
+    assert.equal(deleted.status, 200);
+    assert.deepEqual(deleted.body, { report_id: draft.report_id, deleted: true });
+    assert.equal((await one(tokens.officeHeadA, draft.report_id)).status, 404);
+    assert.equal((await env.ds.query('SELECT count(*)::int AS n FROM reports WHERE report_id = $1', [draft.report_id]))[0].n, 0);
+    const audit = await env.ds.query("SELECT before_value, after_value FROM audit_log WHERE action = 'REPORT_DRAFT_DELETED' AND entity_id = $1", [draft.report_id]);
+    assert.deepEqual(audit[0].before_value.status, 'DRAFT');
+    assert.equal(audit[0].after_value.deleted, true);
+
+    const published = (await generate(tokens.officeHeadA)).body;
+    await publish(tokens.officeHeadA, published.report_id);
+    const refused = await remove(tokens.officeHeadA, published.report_id);
+    assert.equal(refused.status, 409);
+    assert.equal(refused.body.error.code, 'REPORT_NOT_A_DRAFT');
+    assert.equal((await one(tokens.officeHeadA, published.report_id)).body.status, 'PUBLISHED');
+  });
+
   it('AC6: roles and offices', async () => {
     assert.equal((await generate(tokens.officeHeadB, { officeId: OFFICE_A, ...OCT })).status, 403);
     assert.equal((await generate(tokens.officeStaffA)).status, 403);
     assert.equal((await generate(tokens.executive)).status, 403);
-    assert.equal((await generate(tokens.superAdmin, { officeId: OFFICE_B, ...OCT })).status, 403, 'the Super Admin reads reports, never writes one');
+    assert.equal((await generate(tokens.superAdmin, { officeId: OFFICE_B, ...OCT })).status, 200, 'the Super Admin may generate a named-office report (but not publish it - see CC030 below)');
     assert.equal((await generate(tokens.officeHeadB, { officeId: OFFICE_B, ...OCT })).status, 200);
     assert.equal((await generate(null)).status, 401);
+  });
+
+  it('scopes Super Admin Whole Office/named-office reports and Office Head Whole Service/named-service reports on the server', async () => {
+    await seed();
+    const wholeOffice = await generate(tokens.superAdmin, { wholeOffice: true, ...OCT });
+    assert.equal(wholeOffice.status, 200);
+    assert.equal(wholeOffice.body.office_id, null);
+    assert.equal(wholeOffice.body.service_id, null);
+    assert.equal(wholeOffice.body.figures.total.received, 6, 'Whole Office includes every office');
+
+    const namedOffice = await generate(tokens.superAdmin, { officeId: OFFICE_B, periodType: 'monthly', date: '2026-10-15' });
+    assert.equal(namedOffice.status, 200);
+    assert.equal(namedOffice.body.office_id, OFFICE_B);
+    assert.equal(namedOffice.body.service_id, null);
+    assert.equal(namedOffice.body.figures.total.received, 1, 'a named office excludes the others');
+
+    const wholeService = await generate(tokens.officeHeadA, { officeId: OFFICE_A, ...OCT });
+    const namedService = await generate(tokens.officeHeadA, { officeId: OFFICE_A, serviceId: SVC_1, ...OCT });
+    assert.equal(wholeService.status, 200);
+    assert.equal(wholeService.body.service_id, null);
+    assert.equal(namedService.status, 200);
+    assert.equal(namedService.body.service_id, SVC_1);
+    assert.ok(namedService.body.figures.services.every((row) => row.service_id === SVC_1), 'a named service excludes the others');
+
+    assert.equal((await generate(tokens.superAdmin, { officeId: OFFICE_A, wholeOffice: true, ...OCT })).status, 400, 'Whole Office and a named office are mutually exclusive');
+    assert.equal((await generate(tokens.superAdmin, { serviceId: SVC_1, officeId: OFFICE_A, ...OCT })).status, 400, 'Super Admin cannot narrow by service');
+    assert.equal((await generate(tokens.officeHeadB, { officeId: OFFICE_A, ...OCT })).status, 403, 'an Office Head cannot leave their office');
+  });
+
+  it('keeps Whole Office scope when an academic term is resolved to its saved dates', async () => {
+    const actor = { id: USERS.adminId, role: ROLES.SUPER_ADMIN, fullName: 'Sam Admin' };
+    const response = await generateReportModel(writer, actor, { wholeOffice: true, term: '2026-1S' }, {
+      authorization: 'Bearer test',
+      env: { CORE_URL: 'http://core.example' },
+      fetchImpl: async (url) => ({
+        ok: true,
+        json: async () => (url.endsWith('/terms/sms')
+          ? { enabled: false }
+          : { items: [{ term_code: '2026-1S', term_name: 'First Semester', academic_year: '2026-2027', start_date: '2026-08-17', end_date: '2026-12-02' }] }),
+      }),
+    });
+    assert.equal(response.office_id, null);
+    assert.equal(response.service_id, null);
+    assert.equal(response.from, '2026-08-17');
+    assert.equal(response.to, '2026-12-02');
+    assert.equal(response.period_type, 'custom');
+    assert.match(response.figures.period_label, /First Semester/);
   });
 
   it('CC030: publish needs the confirmation, freezes the figures, is audited, and a second publish is refused', async () => {
@@ -304,7 +391,7 @@ describe('Reports through the routes (real database, runtime role)', () => {
     }
   });
 
-  it('the database refuses what the service never does (CHECKs, one published, no DELETE for the runtime roles)', async () => {
+  it('the database refuses raw deletes and the draft-only function cannot remove a published record', async () => {
     const draft = (await generate(tokens.officeHeadA)).body;
     await publish(tokens.officeHeadA, draft.report_id);
     const writerUrl = roleUrl(env.url, 'ccms_logs_writer');
@@ -315,6 +402,7 @@ describe('Reports through the routes (real database, runtime role)', () => {
       try { await c.query('BEGIN'); return await c.query(sql, params); } finally { await c.query('ROLLBACK').catch(() => {}); await c.end(); }
     };
     await assert.rejects(as(writerUrl, 'DELETE FROM reports'), (e) => e.code === '42501');
+    assert.equal((await as(writerUrl, 'SELECT delete_draft_report($1) AS deleted', [draft.report_id])).rows[0].deleted, false);
     await assert.rejects(as(readerUrl, `UPDATE reports SET status = 'DRAFT'`), (e) => e.code === '42501');
     assert.equal((await as(readerUrl, 'SELECT count(*)::int AS n FROM reports')).rows[0].n, 1);
     // Two published reports for one office and period cannot exist.

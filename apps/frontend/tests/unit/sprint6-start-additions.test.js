@@ -94,7 +94,9 @@ describe('CC049 acknowledgement slip', () => {
     assert.equal(slip.officerPosition, 'Administrative Aide III');
     assert.match(slip.receivedAt, /^11\/12\/2026 9:30 AM/);
     assert.equal(ACK_QUOTE_LINE, 'Quote this tracking number for any follow-up or complaint');
-    assert.match(read('src/components/transactions/AcknowledgementSlip.js'), /\/pup-logo\.png/);
+    assert.match(read('src/components/transactions/AcknowledgementSlip.js'), /doc-print-area/);
+    assert.match(read('src/app/layout.js'), /<PrintLetterhead \/>/);
+    assert.match(read('src/components/print/PrintLetterhead.js'), /\/pup-logo\.png/);
     assert.match(read('src/components/transactions/AcknowledgementSlip.js'), /window\.print\(\)/);
   });
 });

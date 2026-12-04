@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import Link from 'next/link';
+import PageBack from '../../../components/ui/PageBack.js';
 import ErrorBanner from '../../../components/feedback/ErrorBanner.js';
 import PublicHeader from '../../../components/layout/PublicHeader.js';
 import PublicServiceView from '../../../components/service/PublicServiceView.js';
@@ -43,12 +43,7 @@ export default function PublicServiceDetail() {
     <div className="min-h-screen bg-slate-50">
       <PublicHeader />
       <main className="mx-auto max-w-6xl space-y-6 px-4 py-8">
-        <Link href={DIRECTORY_PATH} onClick={backToServices} className="inline-flex items-center gap-2 rounded text-sm font-semibold text-maroon-800 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-maroon-700">
-          <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="m12 4-6 6 6 6" />
-          </svg>
-          Back to all services
-        </Link>
+        <PageBack href={DIRECTORY_PATH} onClick={backToServices}>Back to all services</PageBack>
         <ErrorBanner message={state.error} />
         {state.loading ? <p className="text-sm text-slate-500">Loading service…</p> : null}
         {service ? (

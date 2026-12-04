@@ -26,10 +26,11 @@ describe('S8-04 My Account knows how you sign in', () => {
     for (const unclear of [undefined, null, {}, { clerk_linked: null, has_password: false }]) assert.equal(showPasswordForm(unclear), true);
     assert.match(CLERK_PASSWORD_NOTE, /PUP QC account/);
   });
-  it('the page uses them and keeps the password form for password accounts', () => {
+  it('the page uses them and keeps the "Change password" button + modal for password accounts', () => {
     const page = read('src/app/account/page.js');
     assert.match(page, /showPasswordForm\(me\.sign_in\)/);
-    assert.match(page, /<ChangePasswordForm \/>/);
+    assert.match(page, /data-testid="change-password-open"/);
+    assert.match(page, /<ChangePasswordModal/);
   });
 });
 

@@ -2,6 +2,7 @@ import { migrateSprint4Oversight } from './migrations/sprint4-critical.js';
 import { PURGE_FUNCTION_SQL, PURGE_GRANTS_SQL } from '../../migrations/1794528400000-Tt1AnalyticsTombstones.js';
 import { QUEUE_WAIT_CHECK, QUEUE_WAIT_CHECK_NAME } from '../../migrations/1794900000000-Cc040QueueWait.js';
 import { COMPLAINTS_DEDUPE_INDEX } from '../../migrations/1796000000000-ComplaintsDedupe.js';
+import { DELETE_DRAFT_REPORTS_FUNCTION_SQL, DELETE_DRAFT_REPORTS_GRANTS_SQL } from '../../migrations/1796600000000-DeleteDraftReports.js';
 // Runs after TypeORM has created the table. Everything here is idempotent.
 // TypeORM cannot declare descending indexes, CHECK constraints, roles or grants, so the Logs data rules live
 // here (the team has no migrations yet, E22 open).
@@ -69,9 +70,12 @@ export async function afterSync(dataSource) {
   await complaintRules(dataSource);
   await reportRules(dataSource);
   await personalReportRules(dataSource);
+  await submissionWindowRules(dataSource);
   await notificationRules(dataSource);
   // Sprint 6 TT1 (keep identical to migrations/1794528400000-Tt1AnalyticsTombstones.js).
   await dataSource.query(PURGE_FUNCTION_SQL);
+  // Draft-report deletion is deliberately available only through status-guarded database functions.
+  for (const sql of DELETE_DRAFT_REPORTS_FUNCTION_SQL) await dataSource.query(sql);
 
   // Keep all role mutations on one checked-out connection under an advisory lock so two syncs of this
   // database cannot concurrently update the same PostgreSQL system-catalog rows. The test suite runs its
@@ -86,6 +90,7 @@ export async function afterSync(dataSource) {
     await complaintGrants(runner);
     await reportGrants(runner);
     await personalReportGrants(runner);
+    await submissionWindowGrants(runner);
     await notificationGrants(runner);
   } finally {
     await runner.query('SELECT pg_advisory_unlock(43436, 2)').catch(() => {});
@@ -143,7 +148,11 @@ export async function complaintGrants(dataSource) {
   await dataSource.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON rate_limit_hits TO ${LOGS_WRITER_ROLE}`);
 }
 
-// CC029/CC030/CC031 (keep identical to migrations/sql/1794700000000-Cc029Reports.up.sql).
+// CC029/CC030/CC031 (keep identical to migrations/sql/1794700000000-Cc029Reports.up.sql), plus the Whole
+// Office/Whole Service scoping added in migrations/<ts>-ReportsOfficeServiceScope.js: office_id and service_id are
+// each nullable (null = "whole"), so the uniqueness keys use COALESCE to a nil sentinel uuid - otherwise two "Whole
+// Office" drafts for the same period could coexist, since PostgreSQL never treats two NULLs as equal in a unique index.
+const NIL_UUID = '00000000-0000-0000-0000-000000000000';
 async function reportRules(dataSource) {
   await addConstraint(
     dataSource,
@@ -151,9 +160,12 @@ async function reportRules(dataSource) {
     'reports_values_ck',
     "CHECK (version >= 1 AND status IN ('DRAFT', 'PUBLISHED', 'SUPERSEDED') AND period_type IN ('weekly', 'monthly', 'half_year', 'annual', 'custom') AND period_from <= period_to AND ((status = 'DRAFT') = (published_at IS NULL)) AND (status = 'DRAFT' OR published_by IS NOT NULL))",
   );
-  await dataSource.query("CREATE UNIQUE INDEX IF NOT EXISTS reports_one_draft_uq ON reports (office_id, period_type, period_from, period_to) WHERE status = 'DRAFT'");
-  await dataSource.query("CREATE UNIQUE INDEX IF NOT EXISTS reports_one_published_uq ON reports (office_id, period_type, period_from, period_to) WHERE status = 'PUBLISHED'");
-  await dataSource.query('CREATE UNIQUE INDEX IF NOT EXISTS reports_version_uq ON reports (office_id, period_type, period_from, period_to, version)');
+  await dataSource.query('DROP INDEX IF EXISTS reports_one_draft_uq');
+  await dataSource.query('DROP INDEX IF EXISTS reports_one_published_uq');
+  await dataSource.query('DROP INDEX IF EXISTS reports_version_uq');
+  await dataSource.query(`CREATE UNIQUE INDEX IF NOT EXISTS reports_one_draft_uq ON reports (COALESCE(office_id, '${NIL_UUID}'), COALESCE(service_id, '${NIL_UUID}'), period_type, period_from, period_to) WHERE status = 'DRAFT'`);
+  await dataSource.query(`CREATE UNIQUE INDEX IF NOT EXISTS reports_one_published_uq ON reports (COALESCE(office_id, '${NIL_UUID}'), COALESCE(service_id, '${NIL_UUID}'), period_type, period_from, period_to) WHERE status = 'PUBLISHED'`);
+  await dataSource.query(`CREATE UNIQUE INDEX IF NOT EXISTS reports_version_uq ON reports (COALESCE(office_id, '${NIL_UUID}'), COALESCE(service_id, '${NIL_UUID}'), period_type, period_from, period_to, version)`);
   await dataSource.query('CREATE INDEX IF NOT EXISTS reports_office_period_idx ON reports (office_id, period_from DESC)');
 }
 
@@ -163,25 +175,48 @@ async function reportRules(dataSource) {
 export async function reportGrants(dataSource) {
   await dataSource.query(`GRANT SELECT, INSERT, UPDATE ON reports TO ${LOGS_WRITER_ROLE}`);
   await dataSource.query(`GRANT SELECT ON reports TO ${OVERSIGHT_APP_ROLE}`);
+  for (const sql of DELETE_DRAFT_REPORTS_GRANTS_SQL) await dataSource.query(sql);
 }
 
-// Personal reports are generated and uploaded by their Office Staff owner. Keep this separate from the office-report
-// rules: one person may have one draft and one uploaded report for a selected date range.
+// Personal reports are generated and published by their owner. Keep this separate from the office-report rules: one
+// person may have one draft and one published report for a selected date range *per kind* - 'person' (Report by
+// Person) and 'transaction' (the Office Staff Transaction Report, added in migrations/<ts>-PersonalReportsKind.js)
+// are tracked independently so the same person can hold one of each for the same period without colliding.
 async function personalReportRules(dataSource) {
   await addConstraint(
     dataSource,
     'personal_reports',
     'personal_reports_values_ck',
-    "CHECK (status IN ('DRAFT', 'PUBLISHED') AND period_from <= period_to AND ((status = 'DRAFT') = (published_at IS NULL)))",
+    "CHECK (status IN ('DRAFT', 'PUBLISHED') AND kind IN ('person', 'transaction') AND period_from <= period_to AND ((status = 'DRAFT') = (published_at IS NULL)))",
   );
-  await dataSource.query("CREATE UNIQUE INDEX IF NOT EXISTS personal_reports_one_draft_uq ON personal_reports (person_id, period_from, period_to) WHERE status = 'DRAFT'");
-  await dataSource.query("CREATE UNIQUE INDEX IF NOT EXISTS personal_reports_one_published_uq ON personal_reports (person_id, period_from, period_to) WHERE status = 'PUBLISHED'");
+  await dataSource.query('DROP INDEX IF EXISTS personal_reports_one_draft_uq');
+  await dataSource.query('DROP INDEX IF EXISTS personal_reports_one_published_uq');
+  await dataSource.query("CREATE UNIQUE INDEX IF NOT EXISTS personal_reports_one_draft_uq ON personal_reports (person_id, kind, period_from, period_to) WHERE status = 'DRAFT'");
+  await dataSource.query("CREATE UNIQUE INDEX IF NOT EXISTS personal_reports_one_published_uq ON personal_reports (person_id, kind, period_from, period_to) WHERE status = 'PUBLISHED'");
   await dataSource.query('CREATE INDEX IF NOT EXISTS personal_reports_person_period_idx ON personal_reports (person_id, period_from DESC)');
 }
 
 export async function personalReportGrants(dataSource) {
   await dataSource.query(`GRANT SELECT, INSERT, UPDATE ON personal_reports TO ${LOGS_WRITER_ROLE}`);
   await dataSource.query(`GRANT SELECT ON personal_reports TO ${OVERSIGHT_APP_ROLE}`);
+}
+
+// The staff submission window (decision 5/6 of the Reports-module plan): one row per office, Super Admin or the
+// office's own Office Head may write it, Office Staff only reads it. Enforced in submission-window.js, not here -
+// this just keeps the schema's own invariant: a legacy all-null row means no configured window, otherwise both
+// boundaries must be present and the close must be after the open.
+async function submissionWindowRules(dataSource) {
+  await addConstraint(
+    dataSource,
+    'submission_windows',
+    'submission_windows_window_ck',
+    'CHECK ((opens_at IS NULL AND closes_at IS NULL) OR (opens_at IS NOT NULL AND closes_at IS NOT NULL AND opens_at < closes_at))',
+  );
+}
+
+export async function submissionWindowGrants(dataSource) {
+  await dataSource.query(`GRANT SELECT, INSERT, UPDATE ON submission_windows TO ${LOGS_WRITER_ROLE}`);
+  await dataSource.query(`GRANT SELECT ON submission_windows TO ${OVERSIGHT_APP_ROLE}`);
 }
 
 // CC055 (keep identical to migrations/sql/1795000000000-Cc055NotificationReads.up.sql).

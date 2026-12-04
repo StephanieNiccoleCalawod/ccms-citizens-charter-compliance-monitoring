@@ -245,9 +245,9 @@ describe('the details page keeps its "Back to transactions" link; the modal does
     assert.ok(page.includes('backHref={backHref}'));
     assert.doesNotMatch(page, /breadcrumb=/);
   });
-  it('the shared component shows the exact link text above the card unless embedded in the modal', () => {
-    assert.ok(detail.includes('{embedded ? null : <Link href={backHref} className="inline-block text-sm font-semibold text-maroon-800 underline-offset-2 hover:underline">&larr; Back to transactions</Link>}'));
-    assert.ok(detail.indexOf('&larr; Back to transactions</Link>') < detail.indexOf('aria-labelledby="tx-heading"'));
+  it('the page heading contains the Back link and the shared detail omits a duplicate', () => {
+    assert.ok(page.includes('<PageBack href={backHref}>Back to transactions</PageBack>'));
+    assert.ok(!detail.includes('Back to transactions</Link>'));
   });
   it('tells the list when something changed and the wrapper when an action is running', () => {
     assert.ok(detail.includes('onChanged?.()'));

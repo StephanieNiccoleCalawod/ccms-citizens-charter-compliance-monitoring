@@ -28,9 +28,14 @@ export function registryNav(role) {
   return role === ROLES.SUPER_ADMIN ? { section: 'Administration', label: 'Registry', href: '/registry' } : null;
 }
 
-/** Roles with the Reports page (CC029-CC031). Office Staff get the item only while permission switch STAFF_VIEW_REPORTS is on (`access.reports`, from GET /me); Oversight answers 403 to them otherwise. */
+/**
+ * Roles with the Reports page (CC029-CC031 and UAT-06). Office Staff always get the item now: their own
+ * transaction log (UAT-06) needs no switch or grant at all, the server enforces that on its own route, and the
+ * page itself (ReportsPage.js) shows Office Staff only their own log plus Report by Person while access.reports
+ * (STAFF_VIEW_REPORTS or a REPORTS_PER_PERSON/EXPORT_CSV grant) is on - never the office report list.
+ */
 export const REPORT_PAGE_ROLES = Object.freeze([ROLES.SUPER_ADMIN, ROLES.OFFICE_HEAD, ROLES.EXECUTIVE]);
-export const reportsNav = (role, access = {}) => (REPORT_PAGE_ROLES.includes(role) || (role === ROLES.OFFICE_STAFF && access.reports === true) ? { section: 'Main', label: 'Reports', href: '/reports' } : null);
+export const reportsNav = (role, _access = {}) => (REPORT_PAGE_ROLES.includes(role) || role === ROLES.OFFICE_STAFF ? { section: 'Main', label: 'Reports', href: '/reports' } : null);
 
 /** Roles with the staff Complaints page (CC034 / CC035). Office Staff get the item only while switch STAFF_VIEW_COMPLAINTS is on (`access.complaints`, from GET /me); Oversight answers 403 to them otherwise. */
 export const COMPLAINT_PAGE_ROLES = Object.freeze([ROLES.SUPER_ADMIN, ROLES.OFFICE_HEAD, ROLES.EXECUTIVE]);

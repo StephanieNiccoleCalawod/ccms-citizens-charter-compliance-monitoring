@@ -14,6 +14,7 @@ import {
   buildServiceLateRateModel,
   buildUnusualEmptyState,
   classifyServiceCell,
+  currentHalfYearRange,
   dashboardAuditCounts,
   deriveLateRiskItemMetrics,
   durationComparisonStatus,
@@ -54,6 +55,27 @@ describe('calls', () => {
       '/api/operations/analytics/late-risk/retrain',
       '/api/operations/analytics/forecast/retrain',
     ]);
+  });
+
+  it('keeps a client-resolved half-year range in the overview request', async () => {
+    let path = '';
+    await getInsightsOverview({ period: 'half_year', from: '2026-07-01', to: '2026-12-31', officeId: 'o1' }, async (url) => { path = url; return {}; });
+    assert.equal(path, '/api/logs/analytics/insights/overview?period=half_year&from=2026-07-01&to=2026-12-31&office_id=o1');
+  });
+
+  it('keeps the same resolved range in a service-cell drilldown request', async () => {
+    let path = '';
+    await getInsightsCell({ period: 'half_year', from: '2026-01-01', to: '2026-06-30', officeId: 'o1', serviceId: 's1' }, async (url) => { path = url; return {}; });
+    assert.equal(path, '/api/logs/analytics/insights/cell?office_id=o1&service_id=s1&period=half_year&from=2026-01-01&to=2026-06-30');
+  });
+});
+
+describe('Dashboard half-year default', () => {
+  it('uses Asia/Manila calendar boundaries at June/July and December/January', () => {
+    assert.deepEqual(currentHalfYearRange(new Date('2026-06-30T15:59:59Z')), { from: '2026-01-01', to: '2026-06-30' });
+    assert.deepEqual(currentHalfYearRange(new Date('2026-06-30T16:00:00Z')), { from: '2026-07-01', to: '2026-12-31' });
+    assert.deepEqual(currentHalfYearRange(new Date('2026-12-31T15:59:59Z')), { from: '2026-07-01', to: '2026-12-31' });
+    assert.deepEqual(currentHalfYearRange(new Date('2026-12-31T16:00:00Z')), { from: '2027-01-01', to: '2027-06-30' });
   });
 });
 

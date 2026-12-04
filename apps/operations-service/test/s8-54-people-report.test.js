@@ -6,23 +6,63 @@ import { fetchOfficePeople, parsePeopleReport, readPeopleReport } from '../src/m
 const office = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', other = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const person = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const user = { id: person, officeId: office, role: ROLES.OFFICE_STAFF };
+const adminUser = { id: '99999999-9999-4999-8999-999999999999', officeId: null, role: ROLES.SUPER_ADMIN };
 const query = (over = {}) => new URLSearchParams({ office_id: office, from: '2026-10-01', to: '2026-10-31', ...over });
-test('S8-54 D-AC-6 denies Executive, cross-office and other-person staff reports', () => {
+test('S8-54 D-AC-6 denies Executive, cross-office, whole_office for non-admins, and other-person staff reports', () => {
   for (const [actor, params] of [[{ ...user, role: ROLES.EXECUTIVE }, query()], [user, query({ office_id: other })],
     [user, query({ scope: 'all_staff' })], [user, query({ scope: 'office' })], [user, query({ person_id: other })],
-    [{ ...user, role: ROLES.OFFICE_HEAD }, query({ office_id: other })]]) {
+    [{ ...user, role: ROLES.OFFICE_HEAD }, query({ office_id: other })],
+    [{ ...user, role: ROLES.OFFICE_HEAD }, new URLSearchParams({ scope: 'office', whole_office: 'true', from: '2026-10-01', to: '2026-10-31' })],
+    [user, new URLSearchParams({ scope: 'person', whole_office: 'true', from: '2026-10-01', to: '2026-10-31' })],
+    [{ ...user, role: ROLES.EXECUTIVE }, new URLSearchParams({ scope: 'office', whole_office: 'true', from: '2026-10-01', to: '2026-10-31' })]]) {
     assert.throws(() => parsePeopleReport(params, actor), (e) => e.status === 403);
   }
   assert.equal(parsePeopleReport(query(), user).personId, person);
-  assert.throws(() => parsePeopleReport(query({ office_id: other }), { ...user, role: ROLES.SUPER_ADMIN }), (e) => e.status === 403, 'the Super Admin makes no per-person report');
+  assert.throws(() => parsePeopleReport(query({ scope: 'person' }), { ...user, role: ROLES.OFFICE_HEAD }), (e) => e.status === 400);
 });
-test('there is no all-offices report: nobody may leave the office out, and the Super Admin gets 403', () => {
-  const noOffice = () => new URLSearchParams({ from: '2026-10-01', to: '2026-10-31', scope: 'office' });
-  const admin = { ...user, role: ROLES.SUPER_ADMIN, officeId: null }; // a real Super Admin is tied to no one office
-  assert.throws(() => parsePeopleReport(noOffice(), admin), (e) => e.status === 403);
-  // An Office Head or Office Staff can never omit it - their own office fills in instead, never "every office".
-  assert.equal(parsePeopleReport(noOffice(), { ...user, role: ROLES.OFFICE_HEAD }).officeId, office);
+test('Super Admin requires explicit scope targets and never silently broadens access on missing selections', () => {
+  assert.deepEqual(parsePeopleReport(new URLSearchParams({ scope: 'office', whole_office: 'true', from: '2026-10-01', to: '2026-10-31' }), adminUser),
+    { scope: 'office', officeId: null, personId: null, from: '2026-10-01', to: '2026-10-31' });
+  assert.deepEqual(parsePeopleReport(new URLSearchParams({ scope: 'office', office_id: other, from: '2026-10-01', to: '2026-10-31' }), adminUser),
+    { scope: 'office', officeId: other, personId: null, from: '2026-10-01', to: '2026-10-31' });
+  assert.deepEqual(parsePeopleReport(new URLSearchParams({ scope: 'all_staff', office_id: other, from: '2026-10-01', to: '2026-10-31' }), adminUser),
+    { scope: 'all_staff', officeId: other, personId: null, from: '2026-10-01', to: '2026-10-31' });
+  assert.deepEqual(parsePeopleReport(new URLSearchParams({ scope: 'person', office_id: other, person_id: person, from: '2026-10-01', to: '2026-10-31' }), adminUser),
+    { scope: 'person', officeId: other, personId: person, from: '2026-10-01', to: '2026-10-31' });
+
+  for (const invalid of [
+    { from: '2026-10-01', to: '2026-10-31' },
+    { scope: 'office', from: '2026-10-01', to: '2026-10-31' },
+    { scope: 'office', whole_office: 'true', office_id: other, from: '2026-10-01', to: '2026-10-31' },
+    { scope: 'office', whole_office: 'false', from: '2026-10-01', to: '2026-10-31' },
+    { scope: 'office', whole_office: 'true', person_id: person, from: '2026-10-01', to: '2026-10-31' },
+    { scope: 'all_staff', from: '2026-10-01', to: '2026-10-31' },
+    { scope: 'all_staff', whole_office: 'true', office_id: other, from: '2026-10-01', to: '2026-10-31' },
+    { scope: 'person', office_id: other, from: '2026-10-01', to: '2026-10-31' },
+    { scope: 'person', person_id: person, from: '2026-10-01', to: '2026-10-31' },
+    { scope: 'person', whole_office: 'true', person_id: person, from: '2026-10-01', to: '2026-10-31' },
+  ]) {
+    assert.throws(() => parsePeopleReport(new URLSearchParams(invalid), adminUser), (e) => e.status === 400);
+  }
+  // An Office Head or Office Staff can never leave their own office - their own office fills in instead, never all offices.
+  assert.equal(parsePeopleReport(new URLSearchParams({ from: '2026-10-01', to: '2026-10-31', scope: 'office' }), { ...user, role: ROLES.OFFICE_HEAD }).officeId, office);
   assert.equal(parsePeopleReport(new URLSearchParams({ from: '2026-10-01', to: '2026-10-31' }), user).officeId, office);
+});
+test('Super Admin office-scope reads pass explicit office filter (or null for Whole office) without calling roster', async () => {
+  const seen = [];
+  const db = { query: async (_sql, args) => { seen.push(args); return [{ is_total: true, handled: 3 }]; } };
+  const whole = await readPeopleReport(db, adminUser, new URLSearchParams({ scope: 'office', whole_office: 'true', from: '2026-10-01', to: '2026-10-31' }), {
+    roster: () => assert.fail('Super Admin office scope must not request office roster'),
+  });
+  const named = await readPeopleReport(db, adminUser, new URLSearchParams({ scope: 'office', office_id: other, from: '2026-10-01', to: '2026-10-31' }), {
+    roster: () => assert.fail('Super Admin single-office summary must not request office roster'),
+  });
+  assert.equal(seen[0][0], null);
+  assert.equal(seen[1][0], other);
+  assert.equal(whole.office_id, null);
+  assert.deepEqual(whole.items, []);
+  assert.equal(named.office_id, other);
+  assert.deepEqual(named.items, []);
 });
 test('S8-54 strict real dates and scope prevent silently broader filters', () => {
   for (const over of [{ from: '2026-02-30' }, { from: '0000-01-01' }, { from: '2026-11-01' }, { scope: 'everyone' }, { seeded: 'true' }]) {
