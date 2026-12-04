@@ -4,6 +4,8 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ROLES } from 'ccms-shared/roles';
 import { getCachedOffices, getCachedServices } from '../../lib/api/catalogue.js';
+import { todayManila } from '../../lib/api/calendar.js';
+import { effectiveReportRange, reportDateErrors } from '../../lib/ui/report-dates.js';
 import { createPersonalReport, deletePersonalReport, deleteReport, previewOfficeReport, getPersonalReport, getReport, listPersonalReports, listReports } from '../../lib/api/reports.js';
 import { formatDate, formatDateRange, formatDateTime } from '../../lib/ui/date-format.js';
 import {
@@ -25,7 +27,6 @@ import DataTable from '../ui/DataTable.js';
 import RowActionMenu from '../ui/RowActionMenu.js';
 import ConfirmDialog from '../dialogs/ConfirmDialog.js';
 import PeopleReport from './PeopleReport.js';
-import ServiceDetailReport from './ServiceDetailReport.js';
 import MyLogReport from './MyLogReport.js';
 import SubmissionWindowPanel from './SubmissionWindowPanel.js';
 import AcademicTermSelect from '../forms/AcademicTermSelect.js';
@@ -67,9 +68,8 @@ function ReportsContent({ user, personalOnly }) {
   const [submissionWindowModalOpen, setSubmissionWindowModalOpen] = useState(false);
   const [submissionWindowSaving, setSubmissionWindowSaving] = useState(false);
   const [personFormState, setPersonFormState] = useState({ loading: false, canSubmit: false });
-  const [serviceDetailFormState, setServiceDetailFormState] = useState({ loading: false, canSubmit: false });
   const [myLogFormState, setMyLogFormState] = useState({ loading: false, canSubmit: false });
-  const [reportFor, setReportFor] = usePersistentState('reports-page:reportFor', 'office'); // which fields the modal shows: 'office' | 'service_detail' | 'my_log' | 'person'
+  const [reportFor, setReportFor] = usePersistentState('reports-page:reportFor', 'office'); // which fields the modal shows: 'office' | 'my_log' | 'person'
   const [draft, setDraft] = usePersistentState('reports-page:draft', NO_DRAFT); // Office/Period and its date(s), applied only on Generate Report
   const [genError, setGenError] = useState('');
   const [showFieldErrors, setShowFieldErrors] = useState(false);
@@ -82,7 +82,7 @@ function ReportsContent({ user, personalOnly }) {
   // Super Admin and Office Head receive exactly the requested Office Report / Report by Person choices.
   // Office Staff generate their own Transaction Report without a report-type selector.
   const reportTypeOptions = manage && canSeePeopleReport(user.role)
-    ? [{ value: 'office', label: 'Office Report' }, { value: 'person', label: 'Report by Person' }, { value: 'service_detail', label: 'Service Detail Report' }]
+    ? [{ value: 'office', label: 'Office Report' }, { value: 'person', label: 'Report by Person' }]
     : staffTransactionReports ? [{ value: 'my_log', label: 'Transaction Report' }] : [];
   const canChooseReportType = reportTypeOptions.length > 1;
   const canGenerateForRole = manage || staffTransactionReports;
@@ -190,12 +190,14 @@ function ReportsContent({ user, personalOnly }) {
     ? termState.terms.find((term) => `term:${term.code}` === draft.termValue)
     : null;
   const needsAnchorDate = !isAcademicTerm && draft.periodType !== 'custom';
+  const today = todayManila();
   // Weekly/Monthly/Half-year/Annual are always generated from a computed, non-custom range (Oversight only ever
   // resolves those four kinds of period from one anchor date, never an arbitrary pair - see periodBounds), so From
   // and To there show that computed range rather than two independently free dates; only Custom dates and Academic
   // term are exempt from this (a term needs neither). Nothing is computed, and the range stays blank, until a
   // reference date is actually chosen - it is never silently defaulted to today.
-  const bounds = needsAnchorDate && draft.date ? periodBounds(draft.periodType, draft.date) : null;
+  const bounds = needsAnchorDate && draft.date ? effectiveReportRange(periodBounds(draft.periodType, draft.date), today) : null;
+  const termBounds = selectedTerm ? effectiveReportRange(selectedTerm, today) : null;
   // The value actually sent/validated as "periodType": the chosen term once Academic term has one, the plain type
   // otherwise - buildGenerateBody/periodBounds already understand "term:<code>" in this shape.
   const resolvedPeriodType = isAcademicTerm && selectedTerm ? draft.termValue : (isAcademicTerm ? '' : draft.periodType);
@@ -206,6 +208,9 @@ function ReportsContent({ user, personalOnly }) {
     to: draft.periodType === 'custom' ? draft.to : bounds?.to,
     dateRequired: needsAnchorDate,
   });
+  if (draft.periodType === 'custom') Object.assign(generatedFieldErrors, reportDateErrors({ from: draft.from, to: draft.to, today }));
+  if (needsAnchorDate && draft.date > today) generatedFieldErrors.date = 'Start date cannot be after today.';
+  if (selectedTerm?.from > today) generatedFieldErrors.termValue = 'This academic term has not started yet.';
   const fieldErrors = isAcademicTerm && generatedFieldErrors.periodType
     ? (({ periodType: _periodType, ...errors }) => ({ ...errors, termValue: 'Choose an academic term.' }))(generatedFieldErrors)
     : generatedFieldErrors;
@@ -218,11 +223,11 @@ function ReportsContent({ user, personalOnly }) {
   // The line shown before Generate Report: the exact range about to be generated, written out in full
   // ("November 23–29, 2026"), or the term's own wording when that is what was chosen.
   const previewText = useMemo(() => {
-    if (isAcademicTerm) return selectedTerm ? termPeriodText(draft.termValue, termState.terms) : '';
+    if (isAcademicTerm) return selectedTerm && selectedTerm.from <= today ? termPeriodText(draft.termValue, termState.terms, termBounds?.to) : '';
     if (draft.periodType === 'custom') return draft.from && draft.to && draft.from <= draft.to ? formatDateRange(draft.from, draft.to) : '';
     return bounds ? formatDateRange(bounds.from, bounds.to) : '';
     // eslint-disable-next-line react-hooks/exhaustive-deps -- bounds is derived from draft.periodType/date each render
-  }, [isAcademicTerm, selectedTerm, draft.periodType, draft.date, draft.from, draft.to, draft.termValue, termState.terms, bounds]);
+  }, [isAcademicTerm, selectedTerm, draft.periodType, draft.date, draft.from, draft.to, draft.termValue, termState.terms, bounds, today, termBounds]);
 
   // Generates the official office report for exactly what the dialog shows: Whole Office/a named office (plus,
   // for an Office Head, Whole Service or a named service), and either the period type with its computed range,
@@ -409,30 +414,24 @@ function ReportsContent({ user, personalOnly }) {
       {canGenerateForRole ? (
         <Modal
           open={reportModalOpen}
-          onClose={generating || personFormState.loading || serviceDetailFormState.loading || myLogFormState.loading ? undefined : () => setReportModalOpen(false)}
+          onClose={generating || personFormState.loading || myLogFormState.loading ? undefined : () => setReportModalOpen(false)}
           title={
             effectiveReportFor === 'person' ? 'Report by person'
-              : effectiveReportFor === 'service_detail' ? 'Service detail report'
-                : effectiveReportFor === 'my_log' ? 'Transaction Report'
-                  : 'Generate office report'
+              : effectiveReportFor === 'my_log' ? 'Transaction Report'
+                : 'Generate office report'
           }
-          showClose={!generating && !personFormState.loading && !serviceDetailFormState.loading && !myLogFormState.loading}
+          showClose={!generating && !personFormState.loading && !myLogFormState.loading}
           returnFocusRef={generateButtonRef}
           footer={
             effectiveReportFor === 'person' ? (
               <>
                 <Button variant="secondary" onClick={() => setReportModalOpen(false)} disabled={personFormState.loading}>Cancel</Button>
-                <Button type="submit" form="people-report-form" loading={personFormState.loading} loadingLabel="Generating…" disabled={!personFormState.canSubmit} data-testid="people-run">Generate Report</Button>
-              </>
-            ) : effectiveReportFor === 'service_detail' ? (
-              <>
-                <Button variant="secondary" onClick={() => setReportModalOpen(false)} disabled={serviceDetailFormState.loading}>Cancel</Button>
-                <Button type="submit" form="service-detail-report-form" loading={serviceDetailFormState.loading} loadingLabel="Generating…" disabled={!serviceDetailFormState.canSubmit} data-testid="service-detail-run">Generate Report</Button>
+                <Button type="submit" form="people-report-form" loading={personFormState.loading} loadingLabel="Generating…" disabled={personFormState.loading} data-testid="people-run">Generate Report</Button>
               </>
             ) : effectiveReportFor === 'my_log' ? (
               <>
                 <Button variant="secondary" onClick={() => setReportModalOpen(false)} disabled={myLogFormState.loading}>Cancel</Button>
-                <Button type="submit" form="my-log-report-form" loading={myLogFormState.loading} loadingLabel="Generating…" disabled={!myLogFormState.canSubmit} data-testid="my-log-run">Generate Report</Button>
+                <Button type="submit" form="my-log-report-form" loading={myLogFormState.loading} loadingLabel="Generating…" disabled={myLogFormState.loading} data-testid="my-log-run">Generate Report</Button>
               </>
             ) : (
               <>
@@ -475,17 +474,6 @@ function ReportsContent({ user, personalOnly }) {
                 onStateChange={setPersonFormState}
                 saveDraft={personalOnly ? createPersonalReport : undefined}
                 onGenerated={personalOnly ? openSavedPersonalReport : () => setReportModalOpen(false)}
-              />
-            ) : effectiveReportFor === 'service_detail' ? (
-              <ServiceDetailReport
-                user={user}
-                offices={offices}
-                hideHeading
-                compact
-                persistKey="modal"
-                formId="service-detail-report-form"
-                onStateChange={setServiceDetailFormState}
-                onGenerated={() => setReportModalOpen(false)}
               />
             ) : effectiveReportFor === 'my_log' ? (
               <MyLogReport
@@ -546,7 +534,7 @@ function ReportsContent({ user, personalOnly }) {
                           <input id="rf-term-from" type="date" className="input" value={selectedTerm?.from ?? ''} readOnly aria-readonly="true" aria-describedby="rf-term-from-hint" />
                           <p id="rf-term-from-hint" className="mt-1 text-xs text-slate-500">Set by the selected academic term.</p></div>
                         <div className="min-w-0 flex-1"><label htmlFor="rf-term-to" className="label">To<RequiredMark /></label>
-                          <input id="rf-term-to" type="date" className="input" value={selectedTerm?.to ?? ''} readOnly aria-readonly="true" aria-describedby="rf-term-to-hint" />
+                          <input id="rf-term-to" type="date" className="input" value={termBounds?.to ?? ''} readOnly aria-readonly="true" aria-describedby="rf-term-to-hint" />
                           <p id="rf-term-to-hint" className="mt-1 text-xs text-slate-500">Set by the selected academic term.</p></div>
                       </div>
                     </>
@@ -555,13 +543,13 @@ function ReportsContent({ user, personalOnly }) {
                       <div className="min-w-0 flex-1"><label htmlFor="rf-from" className="label">From<RequiredMark /></label>
                         <input id="rf-from" type="date" className="input" aria-describedby={showFieldErrors && (fieldErrors.from || fieldErrors.date) ? 'rf-from-hint rf-from-error' : 'rf-from-hint'} aria-invalid={showFieldErrors && !!(fieldErrors.from || fieldErrors.date)}
                           value={draft.periodType === 'custom' ? draft.from : (bounds?.from ?? '')}
-                          max={draft.periodType === 'custom' ? (draft.to || undefined) : undefined}
+                          max={draft.periodType === 'custom' && draft.to && draft.to < today ? draft.to : today}
                           onChange={draft.periodType === 'custom' ? setDraftField('from') : setDraftField('date')} />
                         <p id="rf-from-hint" className="mt-1 text-xs text-slate-500">{draft.periodType === 'custom' ? 'MM/DD/YYYY' : PERIOD_ANCHOR_HINT[draft.periodType]}</p><FieldError id="rf-from-error">{showFieldErrors && (fieldErrors.from || fieldErrors.date)}</FieldError></div>
                       <div className="min-w-0 flex-1"><label htmlFor="rf-to" className="label">To<RequiredMark /></label>
                         <input id="rf-to" type="date" className="input" aria-describedby={showFieldErrors && fieldErrors.to ? 'rf-to-hint rf-to-error' : 'rf-to-hint'} aria-invalid={showFieldErrors && !!fieldErrors.to}
                           value={draft.periodType === 'custom' ? draft.to : (bounds?.to ?? '')}
-                          min={draft.periodType === 'custom' ? (draft.from || undefined) : undefined}
+                          min={draft.periodType === 'custom' ? (draft.from || undefined) : undefined} max={today}
                           disabled={draft.periodType !== 'custom'}
                           onChange={draft.periodType === 'custom' ? setDraftField('to') : undefined} />
                         <p id="rf-to-hint" className="mt-1 text-xs text-slate-500">{draft.periodType === 'custom' ? 'MM/DD/YYYY' : 'The end date is automatically calculated based on the selected period.'}</p><FieldError id="rf-to-error">{showFieldErrors && fieldErrors.to}</FieldError></div>
@@ -569,6 +557,7 @@ function ReportsContent({ user, personalOnly }) {
                   )}
                 </div>
                 {previewText ? <p className="text-sm text-slate-600" data-testid="report-generate-preview">{previewText}</p> : null}
+                {(bounds?.shortened || termBounds?.shortened) ? <p className="text-sm text-slate-600">This report includes records up to today.</p> : null}
               </>
             )}
           </div>

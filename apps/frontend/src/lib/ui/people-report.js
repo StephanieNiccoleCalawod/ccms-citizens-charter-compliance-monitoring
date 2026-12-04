@@ -4,6 +4,7 @@
 import { ROLES } from 'ccms-shared/roles';
 import { formatDate, formatDateRange } from './date-format.js';
 import { minutesText } from './insights.js';
+import { reportDateErrors } from './report-dates.js';
 
 export const SCOPES = Object.freeze([
   { value: 'office', label: 'Whole office' },
@@ -28,13 +29,13 @@ export const canSeePeopleReport = (role) => scopesFor(role).length > 0;
 
 /** The query for the request, or { error } when something is missing. Dates are Manila calendar dates (YYYY-MM-DD).
  * A Super Admin's "Whole office" explicitly marks wholeOffice so every office combined is never implied by omission. */
-export function buildPeopleQuery({ role, scope, officeId, personId, from, to, user }) {
+export function buildPeopleQuery({ role, scope, officeId, personId, from, to, user, today }) {
   const own = role === ROLES.OFFICE_STAFF;
   const allOffices = role === ROLES.SUPER_ADMIN && scope === 'office';
   const office = role === ROLES.SUPER_ADMIN ? officeId : user?.officeId;
   if (!office && !allOffices) return { error: 'Choose an office.' };
-  if (!from || !to) return { error: 'Choose the first and last date.' };
-  if (from > to) return { error: 'The first date must not be after the last date.' };
+  const dateErrors = reportDateErrors({ from, to, ...(today ? { today } : {}) });
+  if (Object.keys(dateErrors).length) return { error: Object.values(dateErrors)[0] };
   const chosen = own ? 'person' : scope;
   if (chosen === 'person' && !own && !personId) return { error: 'Choose a person.' };
   return {

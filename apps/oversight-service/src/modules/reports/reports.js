@@ -1,7 +1,7 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { AppError, Errors, ROLES, assertOfficeAccess, isUuid } from 'ccms-shared';
 import { loadKpis } from '../analytics/kpi.js';
-import { resolvePeriod } from '../analytics/period.js';
+import { resolveReportPeriod } from './report-period.js';
 import { resolveTermQuery } from '../analytics/term-period.js';
 import { fetchHistoricalNames, loadNames } from './names.js';
 import { withCurrentPublisherNames } from './current-names.js';
@@ -165,7 +165,7 @@ export async function generateReport(db, actor, body, { authorization, now = new
   const { officeId, serviceId, query } = parseGenerate(body);
   assertMayManage(actor, officeId, { allowSuperAdmin: true });
   if (serviceId && actor.role === ROLES.SUPER_ADMIN) throw Errors.validation('Only an Office Head narrows a report to one service.', { serviceId: 'Only an Office Head narrows a report to one service.' });
-  const period = resolvePeriod(query, now);
+  const period = resolveReportPeriod(query, now, { term: Boolean(termChoice) });
   const generated = await buildFigures(db, { officeId, serviceId, period, now, authorization, env, fetchImpl, actor });
   if (periodLabel) generated.figures = { ...generated.figures, period_label: periodLabel };
   if (preview) {

@@ -6,6 +6,7 @@ import { getInsightsOverview } from '../../src/lib/api/insights.js';
 import {
   buildServicePerformanceRows,
   findServicePerformanceCalculation,
+  measuredCountText,
   minJudgedText,
   reconcileServiceSelection,
   serviceFilterOptions,
@@ -138,6 +139,26 @@ describe('buildServicePerformanceRows (UAT-04)', () => {
     assert.deepEqual([missingRow.onTimeRate, missingRow.lateRate, missingRow.earlyRate, missingRow.averageTime], [null, null, null, null]);
   });
 
+  it('shows how many measured completions the average time is based on, the same count as the UAT-05 report', () => {
+    // Mirrors oversight-service/test/uat-04-05-average-time.test.js: 90..130 working minutes, average 110 over 5 measured.
+    const overview = { service_performance: [{ service_id: SVC_1, completed: 5, judged: 5, on_time: 4, late: 1, early: 3, average_minutes: 110, measured: 5, too_few: false }] };
+    const [row] = buildServicePerformanceRows(overview, names);
+    assert.equal(row.averageTime, '1 h 50 min');
+    assert.equal(row.measured, 5);
+    assert.equal(row.averageBasis, '5 measured');
+  });
+
+  it('shows no measured note when there is no average, or the answer carries no measured count', () => {
+    const noAverage = { service_performance: [{ service_id: SVC_1, completed: 1, judged: 1, average_minutes: null, measured: 0, too_few: true }] };
+    const olderAnswer = { service_performance: [{ service_id: SVC_1, completed: 5, judged: 5, average_minutes: 40, too_few: false }] };
+    assert.equal(buildServicePerformanceRows(noAverage, names)[0].averageBasis, null);
+    assert.equal(buildServicePerformanceRows(olderAnswer, names)[0].averageBasis, null);
+    assert.equal(buildServicePerformanceRows(olderAnswer, names)[0].averageTime, '40 min');
+    assert.equal(measuredCountText(1), '1 measured');
+    assert.equal(measuredCountText(0), null);
+    assert.equal(measuredCountText(undefined), null);
+  });
+
   it('never applies the dashboard\'s own, stricter low-sample constant (20): it trusts the server\'s too_few flag as sent', () => {
     // 10 judged would be "too few" under the Charter panel's floor of 20, but the server here says it is enough.
     const tenJudged = { service_performance: [{ service_id: SVC_1, completed: 10, judged: 10, on_time_rate: 90, late_rate: 10, early_rate: 20, average_minutes: 50, too_few: false }] };
@@ -250,6 +271,12 @@ describe('wiring: ServicePerformancePanel (UAT-04)', () => {
   it('keeps the "Too few to judge" assessment alongside every observed low-sample cell', () => {
     assert.match(panel, /<span className="td-num">\{value \?\? '—'\}<\/span>/);
     assert.match(panel, /row\.tooFew \? <StatusBadge variant="neutral">Too few to judge<\/StatusBadge> : null/);
+  });
+
+  it('puts the measured count under the Average time value and says it is working time', () => {
+    assert.match(panel, /value=\{row\.averageTime\} note=\{row\.averageBasis\}/);
+    assert.match(panel, /data-testid=\{testId\}>\{note\}<\/span>/);
+    assert.match(panel, /Average time is working time, averaged over the measured completions/);
   });
 });
 

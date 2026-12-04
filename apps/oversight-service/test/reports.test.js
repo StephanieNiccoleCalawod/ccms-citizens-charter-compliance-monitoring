@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { unzipSync, strFromU8 } from 'fflate';
 import { after, before, beforeEach, describe, it } from 'node:test';
-import { ROLES, createDataSource, setDataSource } from 'ccms-shared';
+import { ROLES, createDataSource, setDataSource, toManilaDate } from 'ccms-shared';
 import { GET as listRoute, POST as generateRoute } from '../src/app/api/reports/route.js';
 import { POST as previewExportRoute } from '../src/app/api/reports/preview-export/route.js';
 import { DELETE as deleteRoute, GET as oneRoute } from '../src/app/api/reports/[id]/route.js';
@@ -18,7 +18,7 @@ import { entities } from '../src/lib/entities/index.js';
 import { loadKpis } from '../src/modules/analytics/kpi.js';
 import { BOM, cell, reportToCsv, usDate } from '../src/modules/reports/csv.js';
 import { coreBaseUrl, fetchNames, setNamesProvider } from '../src/modules/reports/names.js';
-import { generateReport as generateReportModel } from '../src/modules/reports/reports.js';
+import { generateReport as generateReportModel, saveReportPreview } from '../src/modules/reports/reports.js';
 import { OFFICE_A, OFFICE_B, USERS, call, req, roleUrl, setupTestEnv, tokens } from './helpers.js';
 
 const SVC_1 = '11111111-1111-4111-8111-111111111111';
@@ -182,10 +182,24 @@ describe('Reports through the routes (real database, runtime role)', () => {
     const def = await generate(tokens.officeHeadA, { officeId: OFFICE_A, date: '2026-10-15' });
     assert.equal(def.body.period_type, 'half_year');
     assert.equal(def.body.from, '2026-07-01');
-    assert.equal(def.body.to, '2026-12-31');
+    assert.equal(def.body.to, toManilaDate(new Date()) < '2026-12-31' ? toManilaDate(new Date()) : '2026-12-31');
     assert.equal((await generate(tokens.officeHeadA, { officeId: OFFICE_A, periodType: 'custom', from: '2026-10-09', to: '2026-10-01' })).status, 400);
     assert.equal((await generate(tokens.officeHeadA, { officeId: OFFICE_A, periodType: 'daily' })).status, 400);
     assert.equal((await generate(tokens.officeHeadA, { officeId: 'nope' })).status, 400);
+  });
+
+  it('uses the capped Manila week for report figures and retains it in the saved snapshot', async () => {
+    await tx({ started_at: '2026-12-04T15:59:00Z', ended_at: '2026-12-04T15:59:30Z' });
+    await tx({ started_at: '2026-12-04T16:00:00Z', ended_at: '2026-12-04T16:01:00Z' });
+    const actor = { id: USERS.headA, role: ROLES.OFFICE_HEAD, officeId: OFFICE_A, fullName: 'Head' };
+    const preview = await generateReportModel(writer, actor, { officeId: OFFICE_A, periodType: 'weekly', date: '2026-12-04' }, { authorization: 'Bearer test', now: new Date('2026-12-04T12:00:00Z'), preview: true });
+    assert.equal(preview.from, '2026-11-30');
+    assert.equal(preview.to, '2026-12-04');
+    assert.equal(preview.figures.total.received, 1);
+    assert.equal(preview.figures.total.outcomes.completed, 1);
+    const saved = await saveReportPreview(writer, actor, preview.preview_token);
+    assert.equal(saved.to, '2026-12-04');
+    assert.equal((await one(tokens.officeHeadA, saved.report_id)).body.to, '2026-12-04');
   });
 
   it('generating again refreshes the same draft (any number of times)', async () => {
@@ -361,7 +375,7 @@ describe('Reports through the routes (real database, runtime role)', () => {
       assert.equal(made.body.figures.services.length, 1, 'the empty office adds no service rows');
       assert.equal(made.body.figures.services.reduce((n, item) => n + item.received, 0), 1);
       assert.equal(calls, 1);
-      const empty = await generate(tokens.superAdmin, { wholeOffice: true, periodType: 'custom', from: '2027-01-01', to: '2027-01-31' });
+      const empty = await generate(tokens.superAdmin, { wholeOffice: true, periodType: 'custom', from: '2026-08-01', to: '2026-08-31' });
       assert.equal(empty.status, 400);
       assert.equal(empty.body.error.code, 'NO_TRANSACTIONS');
       assert.equal(empty.body.error.message, 'No transactions found for the selected period.');
@@ -382,7 +396,7 @@ describe('Reports through the routes (real database, runtime role)', () => {
     assert.equal(made.body.figures.total.received, 0);
     assert.equal(made.body.figures.total.outcomes.completed, 1);
     assert.equal(made.body.figures.total.pending.count, 1);
-    const empty = await generate(tokens.superAdmin, { wholeOffice: true, periodType: 'custom', from: '2027-01-01', to: '2027-01-31' });
+    const empty = await generate(tokens.superAdmin, { wholeOffice: true, periodType: 'custom', from: '2026-08-01', to: '2026-08-31' });
     assert.equal(empty.body.error.code, 'NO_TRANSACTIONS');
   });
 

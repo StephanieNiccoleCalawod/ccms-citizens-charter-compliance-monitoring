@@ -1,5 +1,5 @@
 import { Errors, ROLES, assertOfficeAccess, calculation, isUuid, toManilaDate, toManilaDateTime } from 'ccms-shared';
-import { resolvePeriod } from '../analytics/period.js';
+import { resolveReportPeriod as resolveStandardReportPeriod } from './report-period.js';
 import { resolveTermQuery } from '../analytics/term-period.js';
 import { recentMonths } from '../insights/insights.js';
 import { BOM, cell, usDate } from './csv.js';
@@ -113,8 +113,9 @@ export async function getServiceDetail(db, actor, searchParams, { authorization,
   let period = resolveReportPeriod(searchParams, now);
   if (!period) {
     const { query, label } = await resolveTermQuery(searchParams, { authorization, env, fetchImpl });
-    period = { ...resolvePeriod(query, now), label };
+    period = { ...resolveStandardReportPeriod(query, now, { term: Boolean(label) }), label };
   }
+  if (period.to > toManilaDate(now)) period = { ...period, to: toManilaDate(now) };
   const found = rowsOf(await db.query(
     `SELECT tracking_no, started_at, ended_at, status, is_compliant, variance_minutes, elapsed_working_minutes,
             standard_days, standard_hours, standard_minutes

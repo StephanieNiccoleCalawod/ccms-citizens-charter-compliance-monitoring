@@ -8,13 +8,14 @@ import { todayManila } from '../../lib/api/calendar.js';
 import { PERIOD_ANCHOR_HINT, PERIOD_TYPES_WITH_TERM, DEFAULT_PERIOD_TYPE, failureMessage, periodBounds } from '../../lib/ui/reports.js';
 import { isTermChoice, termPeriodText } from '../../lib/ui/term-period.js';
 import { myLogErrors } from '../../lib/ui/my-log.js';
+import { effectiveReportRange } from '../../lib/ui/report-dates.js';
 import { setViewedReport } from '../../lib/ui/report-view-store.js';
 import { usePersistentState } from '../../lib/ui/persistent-state.js';
 import { formatDateRange } from '../../lib/ui/date-format.js';
 import AcademicTermSelect from '../forms/AcademicTermSelect.js';
 import { useTermsResult } from '../forms/TermPeriodOptions.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
-import { RequiredMark } from '../forms/Field.js';
+import { FieldError, RequiredMark } from '../forms/Field.js';
 
 /**
  * UAT-06 + the Reports-module plan: Office Staff's own Transaction Report. No office, person or service is picked
@@ -34,6 +35,7 @@ export default function MyLogReport({ user, offices = [], hideHeading = false, c
   const [customFrom, setCustomFrom] = usePersistentState(key('from'), today);
   const [customTo, setCustomTo] = usePersistentState(key('to'), today);
   const [state, setState] = useState({ loading: false, error: '' });
+  const [showErrors, setShowErrors] = useState(false);
   const termState = useTermsResult();
 
   const officeName = offices.find((o) => String(o.office_id).toLowerCase() === String(user?.officeId ?? '').toLowerCase())?.office_name ?? '';
@@ -41,9 +43,10 @@ export default function MyLogReport({ user, offices = [], hideHeading = false, c
   const isCustom = periodType === 'custom';
   const isTerm = periodType === 'academic_term';
   const chosenTerm = isTerm && isTermChoice(termValue) ? termState.terms.find((t) => `term:${t.code}` === termValue) : null;
-  const bounds = !isCustom && !isTerm ? periodBounds(periodType, date) : null;
+  const bounds = !isCustom && !isTerm ? effectiveReportRange(periodBounds(periodType, date), today) : null;
+  const termBounds = chosenTerm ? effectiveReportRange(chosenTerm, today) : null;
   const from = isCustom ? customFrom : isTerm ? (chosenTerm?.from ?? '') : (bounds?.from ?? '');
-  const to = isCustom ? customTo : isTerm ? (chosenTerm?.to ?? '') : (bounds?.to ?? '');
+  const to = isCustom ? customTo : isTerm ? (termBounds?.to ?? '') : (bounds?.to ?? '');
 
   function setPeriodTypeField(value) {
     setPeriodType(value);
@@ -51,8 +54,8 @@ export default function MyLogReport({ user, offices = [], hideHeading = false, c
   }
 
   const errors = isTerm
-    ? (chosenTerm ? {} : { term: 'Choose an academic term.' })
-    : myLogErrors({ from, to });
+    ? (chosenTerm ? (chosenTerm.from > today ? { term: 'This academic term has not started yet.' } : {}) : { term: 'Choose an academic term.' })
+    : (date > today && !isCustom ? { from: 'Start date cannot be after today.' } : myLogErrors({ from, to, today }));
   const canSubmit = Object.keys(errors).length === 0;
 
   // Lets the shared Generate Report modal footer show the same disabled-until-valid and loading behaviour as
@@ -64,7 +67,7 @@ export default function MyLogReport({ user, offices = [], hideHeading = false, c
 
   async function run(event) {
     event.preventDefault();
-    if (!canSubmit) return;
+    if (!canSubmit) { setShowErrors(true); document.getElementById(errors.term ? 'mlr-term' : errors.from ? 'mlr-from' : 'mlr-to')?.focus(); return; }
     setState({ loading: true, error: '' });
     try {
       if (user.role === ROLES.OFFICE_STAFF) {
@@ -107,7 +110,7 @@ export default function MyLogReport({ user, offices = [], hideHeading = false, c
           <p className="text-sm text-slate-500">Only the transactions you started or ended, for the dates you choose.</p>
         </div>
       )}
-      <form id={formId} onSubmit={run} className={`${compact ? '' : 'card p-4'} space-y-4 print:hidden`} aria-label="Transaction Report">
+      <form id={formId} onSubmit={run} noValidate className={`${compact ? '' : 'card p-4'} space-y-4 print:hidden`} aria-label="Transaction Report">
         <div>
           <span className="label">Office</span>
           <p className="text-sm text-slate-900" data-testid="my-log-office">{officeName || '—'}</p>
@@ -120,7 +123,8 @@ export default function MyLogReport({ user, offices = [], hideHeading = false, c
         </div>
         {isTerm ? (
           <>
-            <AcademicTermSelect id="mlr-term" terms={termState.terms} loaded={termState.loaded} error={termState.error} value={termValue} onChange={setTermValue} />
+            <AcademicTermSelect id="mlr-term" terms={termState.terms} loaded={termState.loaded} error={termState.error} value={termValue} onChange={setTermValue} invalid={showErrors && !!errors.term} describedBy={showErrors && errors.term ? 'mlr-term-error' : undefined} />
+            <FieldError id="mlr-term-error">{showErrors && errors.term}</FieldError>
             <div className="flex gap-4">
               <div className="flex-1">
                 <label htmlFor="mlr-term-from" className="label">From<RequiredMark /></label>
@@ -129,7 +133,7 @@ export default function MyLogReport({ user, offices = [], hideHeading = false, c
               </div>
               <div className="flex-1">
                 <label htmlFor="mlr-term-to" className="label">To<RequiredMark /></label>
-                <input id="mlr-term-to" type="date" className="input" value={chosenTerm?.to ?? ''} readOnly aria-readonly="true" aria-describedby="mlr-term-to-hint" />
+                <input id="mlr-term-to" type="date" className="input" value={to} readOnly aria-readonly="true" aria-describedby="mlr-term-to-hint" />
                 <p id="mlr-term-to-hint" className="mt-1 text-xs text-slate-500">Set by the selected academic term.</p>
               </div>
             </div>
@@ -139,25 +143,29 @@ export default function MyLogReport({ user, offices = [], hideHeading = false, c
             <div className="flex-1">
               <label htmlFor="mlr-from" className="label">From<RequiredMark /></label>
               {isCustom ? (
-                <input id="mlr-from" type="date" className="input" aria-describedby="mlr-from-hint" value={customFrom} max={customTo || undefined} onChange={(e) => setCustomFrom(e.target.value)} />
+                <input id="mlr-from" type="date" className="input" aria-describedby={showErrors && errors.from ? 'mlr-from-hint mlr-from-error' : 'mlr-from-hint'} aria-invalid={showErrors && !!errors.from} value={customFrom} max={customTo && customTo < today ? customTo : today} onChange={(e) => setCustomFrom(e.target.value)} />
               ) : (
-                <input id="mlr-from" type="date" className="input" aria-describedby="mlr-from-hint" value={date} onChange={(e) => setDate(e.target.value)} />
+                <input id="mlr-from" type="date" className="input" aria-describedby={showErrors && errors.from ? 'mlr-from-hint mlr-from-error' : 'mlr-from-hint'} aria-invalid={showErrors && !!errors.from} value={bounds?.from ?? ''} max={today} onChange={(e) => setDate(e.target.value)} />
               )}
               <p id="mlr-from-hint" className="mt-1 text-xs text-slate-500">{isCustom ? 'MM/DD/YYYY' : PERIOD_ANCHOR_HINT[periodType]}</p>
+              <FieldError id="mlr-from-error">{showErrors && errors.from}</FieldError>
             </div>
             <div className="flex-1">
               <label htmlFor="mlr-to" className="label">To<RequiredMark /></label>
               {isCustom ? (
-                <input id="mlr-to" type="date" className="input" aria-describedby="mlr-to-hint" value={customTo} min={customFrom || undefined} onChange={(e) => setCustomTo(e.target.value)} />
+                <input id="mlr-to" type="date" className="input" aria-describedby={showErrors && errors.to ? 'mlr-to-hint mlr-to-error' : 'mlr-to-hint'} aria-invalid={showErrors && !!errors.to} value={customTo} min={customFrom || undefined} max={today} onChange={(e) => setCustomTo(e.target.value)} />
               ) : (
                 <input id="mlr-to" type="date" className="input" aria-describedby="mlr-to-hint" value={to} disabled />
               )}
               <p id="mlr-to-hint" className="mt-1 text-xs text-slate-500">{isCustom ? 'MM/DD/YYYY' : 'The end date is automatically calculated based on the selected period.'}</p>
+              <FieldError id="mlr-to-error">{showErrors && errors.to}</FieldError>
             </div>
           </div>
         )}
         {!isCustom && !isTerm && bounds ? <p className="text-sm text-slate-600" data-testid="my-log-generate-preview">{formatDateRange(bounds.from, bounds.to)}</p> : null}
-        {isTerm && chosenTerm ? <p className="text-sm text-slate-600" data-testid="my-log-generate-preview">{termPeriodText(termValue, termState.terms)}</p> : null}
+        {isTerm && chosenTerm && chosenTerm.from <= today ? <p className="text-sm text-slate-600" data-testid="my-log-generate-preview">{termPeriodText(termValue, termState.terms, to)}</p> : null}
+        {isCustom && from && to && !errors.from && !errors.to ? <p className="text-sm text-slate-600">{formatDateRange(from, to)}</p> : null}
+        {(bounds?.shortened || termBounds?.shortened) ? <p className="text-sm text-slate-600">This report includes records up to today.</p> : null}
       </form>
       <ErrorBanner message={state.error} onDismiss={() => setState((s) => ({ ...s, error: '' }))} />
     </section>

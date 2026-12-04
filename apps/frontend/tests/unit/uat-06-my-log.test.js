@@ -29,7 +29,7 @@ describe('myLogErrors (UAT-06)', () => {
   it('requires both dates, start on or before end, and at most a year (mirrors Operations parseMyLog)', () => {
     assert.deepEqual(Object.keys(myLogErrors({ from: '', to: '' })), ['from', 'to']);
     assert.ok(myLogErrors({ from: '2026-12-05', to: '2026-12-01' }).from);
-    assert.deepEqual(myLogErrors({ from: '2026-12-01', to: '2026-12-05' }), {});
+    assert.deepEqual(myLogErrors({ from: '2026-12-01', to: '2026-12-05', today: '2026-12-10' }), {});
     const longTo = new Date(Date.parse('2026-01-01T00:00:00Z') + MAX_LOG_DAYS * 86_400_000).toISOString().slice(0, 10);
     assert.ok(myLogErrors({ from: '2026-01-01', to: longTo }).to);
   });

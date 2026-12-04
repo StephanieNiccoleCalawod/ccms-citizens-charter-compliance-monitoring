@@ -20,7 +20,7 @@ describe('S8-54 reports by person', () => {
     const user = { id: 'u1', officeId: 'o1' };
     assert.equal(buildPeopleQuery({ role: ROLES.SUPER_ADMIN, scope: 'all_staff', from: '2026-11-01', to: '2026-11-30', user }).error, 'Choose an office.');
     assert.equal(buildPeopleQuery({ role: ROLES.OFFICE_HEAD, scope: 'person', from: '2026-11-01', to: '2026-11-30', user }).error, 'Choose a person.');
-    assert.equal(buildPeopleQuery({ role: ROLES.OFFICE_HEAD, scope: 'office', from: '2026-12-01', to: '2026-11-30', user }).error, 'The first date must not be after the last date.');
+    assert.equal(buildPeopleQuery({ role: ROLES.OFFICE_HEAD, scope: 'office', from: '2026-12-01', to: '2026-11-30', user, today: '2026-12-10' }).error, 'The start date must be on or before the end date.');
     assert.deepEqual(buildPeopleQuery({ role: ROLES.OFFICE_STAFF, scope: 'office', from: '2026-11-01', to: '2026-11-30', user }),
       { scope: 'person', officeId: 'o1', personId: 'u1', from: '2026-11-01', to: '2026-11-30' });
   });

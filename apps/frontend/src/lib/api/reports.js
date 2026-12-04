@@ -79,9 +79,9 @@ export const getServiceDetail = ({ officeId, serviceId, period }, fetcher = apiF
   fetcher(`${SERVICE_DETAIL_API}${toQuery({ office_id: officeId, service_id: serviceId, ...serviceDetailPeriodParams(period) })}`);
 
 /** The same report as CSV, with the server's own file name; sent with the bearer token (a plain link could not carry it). */
-export async function downloadServiceDetailCsv({ officeId, serviceId, period }, { fetchImpl = fetch, token } = {}) {
+export async function downloadServiceDetailCsv({ officeId, serviceId, period, from, to }, { fetchImpl = fetch, token } = {}) {
   const bearer = token ?? (await getAccessToken());
-  const query = toQuery({ office_id: officeId, service_id: serviceId, ...serviceDetailPeriodParams(period), format: 'csv' });
+  const query = toQuery({ office_id: officeId, service_id: serviceId, ...(from && to ? { period: 'custom', from, to } : serviceDetailPeriodParams(period)), format: 'csv' });
   const response = await fetchImpl(`${SERVICE_DETAIL_API}${query}`, { credentials: 'same-origin', headers: { authorization: `Bearer ${bearer}` } });
   if (!response.ok) throw new Error('The CSV could not be downloaded right now. Please try again.');
   const disposition = response.headers.get('content-disposition') ?? '';

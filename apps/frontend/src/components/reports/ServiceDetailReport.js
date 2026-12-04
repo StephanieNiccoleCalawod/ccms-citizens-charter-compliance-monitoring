@@ -1,21 +1,23 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ROLES } from 'ccms-shared/roles';
 import { getCachedServices } from '../../lib/api/catalogue.js';
+import { todayManila } from '../../lib/api/calendar.js';
+import { formatDateRange } from '../../lib/ui/date-format.js';
 import { getServiceDetail } from '../../lib/api/reports.js';
 import { failureMessage } from '../../lib/ui/reports.js';
 import { serviceFilterOptions } from '../../lib/ui/service-performance.js';
 import {
-  DEFAULT_SERVICE_DETAIL_PERIOD, SERVICE_DETAIL_PERIOD_CHOICES, serviceDetailErrors,
+  DEFAULT_SERVICE_DETAIL_PERIOD, SERVICE_DETAIL_PERIOD_CHOICES, serviceDetailErrors, serviceDetailRange,
 } from '../../lib/ui/service-detail-report.js';
 import { isTermChoice, termPeriodText } from '../../lib/ui/term-period.js';
 import { usePersistentState } from '../../lib/ui/persistent-state.js';
 import { setViewedReport } from '../../lib/ui/report-view-store.js';
 import TermPeriodOptions, { useTerms } from '../forms/TermPeriodOptions.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
-import { RequiredMark } from '../forms/Field.js';
+import { FieldError, RequiredMark } from '../forms/Field.js';
 import SearchableSelect from '../forms/SearchableSelect.js';
 
 /**
@@ -35,6 +37,7 @@ export default function ServiceDetailReport({ user, offices, hideHeading = false
   const [period, setPeriod] = usePersistentState(key('period'), DEFAULT_SERVICE_DETAIL_PERIOD);
   const [services, setServices] = usePersistentState(key('services'), []);
   const [state, setState] = usePersistentState(key('state'), { loading: false, error: '' });
+  const [showErrors, setShowErrors] = useState(false);
 
   const effectiveOfficeId = isSuperAdmin ? officeId : (user.officeId ?? '');
   const serviceOptions = useMemo(() => serviceFilterOptions(services, effectiveOfficeId), [services, effectiveOfficeId]);
@@ -47,8 +50,12 @@ export default function ServiceDetailReport({ user, offices, hideHeading = false
     ...serviceOptions,
   ], [effectiveOfficeId, serviceOptions]);
   const errors = serviceDetailErrors({ officeId: effectiveOfficeId, serviceId, period });
+  const today = todayManila();
+  const range = serviceDetailRange(period, termState.terms, today);
+  if (isTermChoice(period) && !range) errors.period = 'Choose an academic term.';
+  else if (range?.from > today) errors.period = 'This academic term has not started yet.';
   const canSubmit = Object.keys(errors).length === 0;
-  const previewText = isTermChoice(period) ? termPeriodText(period, termState.terms) : '';
+  const previewText = range && range.from <= today ? (isTermChoice(period) ? termPeriodText(period, termState.terms, range.to) : formatDateRange(range.from, range.to)) : '';
 
   // The Service dropdown lists the active services of the chosen office; read once (every office's services -
   // there are too few services campus-wide for this to be worth filtering server-side per office change).
@@ -72,7 +79,7 @@ export default function ServiceDetailReport({ user, offices, hideHeading = false
 
   async function run(event) {
     event.preventDefault();
-    if (!canSubmit) return;
+    if (!canSubmit) { setShowErrors(true); document.getElementById(errors.officeId ? 'sdr-office' : errors.serviceId ? 'sdr-service' : 'sdr-period')?.focus(); return; }
     setState({ loading: true, error: '' });
     try {
       const report = await getServiceDetail({ officeId: effectiveOfficeId, serviceId, period });
@@ -93,7 +100,7 @@ export default function ServiceDetailReport({ user, offices, hideHeading = false
           <p className="text-sm text-slate-500">Every completed transaction of one service, with the monthly average.</p>
         </div>
       )}
-      <form id={formId} onSubmit={run} className={`${compact ? '' : 'card p-4'} space-y-4 print:hidden`} aria-label="Service detail report">
+      <form id={formId} onSubmit={run} noValidate className={`${compact ? '' : 'card p-4'} space-y-4 print:hidden`} aria-label="Service detail report">
         <div className="flex flex-wrap gap-4">
           {isSuperAdmin ? (
             <div className="w-full sm:w-64">
@@ -107,7 +114,9 @@ export default function ServiceDetailReport({ user, offices, hideHeading = false
                 noMatchText="No office matches what you typed."
                 clearable={false}
                 required
+                invalid={showErrors && !!errors.officeId} describedBy={showErrors && errors.officeId ? 'sdr-office-error' : undefined}
               />
+              <FieldError id="sdr-office-error">{showErrors && errors.officeId}</FieldError>
             </div>
           ) : null}
           <div className="w-full sm:w-64">
@@ -122,17 +131,21 @@ export default function ServiceDetailReport({ user, offices, hideHeading = false
               disabled={!effectiveOfficeId}
               clearable={false}
               required
+              invalid={showErrors && !!errors.serviceId} describedBy={showErrors && errors.serviceId ? 'sdr-service-error' : undefined}
             />
+            <FieldError id="sdr-service-error">{showErrors && errors.serviceId}</FieldError>
           </div>
           <div className="w-full sm:w-64">
             <label htmlFor="sdr-period" className="label">Period<RequiredMark /></label>
-            <select id="sdr-period" className="input select-chevron" value={period} onChange={(e) => setPeriod(e.target.value)}>
+            <select id="sdr-period" className="input select-chevron" value={period} onChange={(e) => setPeriod(e.target.value)} aria-invalid={showErrors && !!errors.period} aria-describedby={showErrors && errors.period ? 'sdr-period-error' : undefined}>
               {SERVICE_DETAIL_PERIOD_CHOICES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
               <TermPeriodOptions terms={termState.terms} />
             </select>
+            <FieldError id="sdr-period-error">{showErrors && errors.period}</FieldError>
           </div>
         </div>
         {previewText ? <p className="text-sm text-slate-600" data-testid="service-detail-preview">{previewText}</p> : null}
+        {range?.shortened ? <p className="text-sm text-slate-600">This report includes records up to today.</p> : null}
       </form>
       <ErrorBanner message={state.error} onDismiss={() => setState((s) => ({ ...s, error: '' }))} />
     </section>

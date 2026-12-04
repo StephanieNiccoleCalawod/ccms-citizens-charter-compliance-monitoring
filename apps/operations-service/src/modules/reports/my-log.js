@@ -22,6 +22,8 @@ export function parseMyLog(params, user, now = new Date()) {
   if (!isUuid(user.id) || !isUuid(user.officeId)) throw Errors.forbidden();
   const from = params.get('from') ?? toManilaDate(now);
   const to = params.get('to') ?? from;
+  if (validDate(from) && from > toManilaDate(now)) throw Errors.validation('Start date cannot be after today.', { from: 'Start date cannot be after today.' });
+  if (validDate(to) && to > toManilaDate(now)) throw Errors.validation('End date cannot be after today.', { to: 'End date cannot be after today.' });
   if (!validDate(from) || !validDate(to) || from > to) throw Errors.validation('Select a valid date range.', { from: 'Select a valid date range.' });
   if (days(from, to) > MAX_DAYS) throw Errors.validation('Choose a period of one year or less.', { to: 'Choose a period of one year or less.' });
   return { personId: lower(user.id), officeId: lower(user.officeId), from, to };

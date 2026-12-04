@@ -56,6 +56,8 @@ export function parsePeopleReport(params, user, now = new Date()) {
   if (![ROLES.SUPER_ADMIN, ROLES.OFFICE_HEAD, ROLES.OFFICE_STAFF].includes(user.role)) throw Errors.forbidden();
   if (params.has('whole_office') && user.role !== ROLES.SUPER_ADMIN) throw Errors.forbidden();
   const from = params.get('from') ?? toManilaDate(now), to = params.get('to') ?? from;
+  if (validDate(from) && from > toManilaDate(now)) throw Errors.validation('Start date cannot be after today.', { from: 'Start date cannot be after today.' });
+  if (validDate(to) && to > toManilaDate(now)) throw Errors.validation('End date cannot be after today.', { to: 'End date cannot be after today.' });
   if (!validDate(from) || !validDate(to) || from > to || [...params.keys()].some((k) => !ALLOWED_PARAMS.includes(k))) {
     throw invalidRequest();
   }

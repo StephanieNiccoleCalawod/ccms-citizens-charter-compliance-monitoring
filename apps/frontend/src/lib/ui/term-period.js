@@ -40,9 +40,9 @@ export function periodParams(value) {
 }
 
 /** '1st Semester, School Year 2026–2027 (August 17 – December 2, 2026)', or null when the choice is not a term. */
-export function termPeriodText(value, terms) {
+export function termPeriodText(value, terms, effectiveTo) {
   if (!isTermChoice(value)) return null;
   const t = terms.find((x) => x.code === value.slice(TERM.length));
   if (!t) return null;
-  return `${t.name}${t.schoolYear ? `, School Year ${t.schoolYear.replace('-', '–')}` : ''} (${formatDateRange(t.from, t.to)})`;
+  return `${t.name}${t.schoolYear ? `, School Year ${t.schoolYear.replace('-', '–')}` : ''} (${formatDateRange(t.from, effectiveTo ?? t.to)})`;
 }

@@ -45,6 +45,19 @@ describe('personal reports: who may save and read', () => {
     assert.equal((await save(tokens.officeStaffA, { from: '2026-10-31', to: '2026-10-01' })).status, 400);
   });
 
+  it('reopens an existing historical snapshot without changing its originally saved range', async () => {
+    const saved = await save(tokens.officeStaffA, { from: '2026-10-01', to: '2026-10-31', kind: 'transaction' });
+    await env.ds.query("UPDATE personal_reports SET period_to = '2099-12-31' WHERE report_id = $1", [saved.body.report_id]);
+    try {
+      const reopened = await one(tokens.officeStaffA, saved.body.report_id);
+      assert.equal(reopened.body.from, '2026-10-01');
+      assert.equal(reopened.body.to, '2099-12-31');
+      assert.equal((await env.ds.query('SELECT period_to::text AS value FROM personal_reports WHERE report_id = $1', [saved.body.report_id]))[0].value, '2099-12-31');
+    } finally {
+      await env.ds.query("UPDATE personal_reports SET period_to = '2026-10-31' WHERE report_id = $1", [saved.body.report_id]);
+    }
+  });
+
   it('only the owner reads their own report; a role that cannot use this route at all is refused outright', async () => {
     const draft = (await save(tokens.officeStaffA, { from: '2026-11-01', to: '2026-11-30', kind: 'transaction' })).body;
     assert.equal((await one(tokens.officeStaffA, draft.report_id)).status, 200);
@@ -86,7 +99,7 @@ describe('personal reports: retry-safety (no duplicate records)', () => {
   });
 
   it('lists saved drafts and published reports by generation time rather than reporting period, and publish preserves the timestamp', async () => {
-    const newerPeriod = (await save(tokens.officeStaffA, { from: '2026-12-01', to: '2026-12-31', kind: 'person' })).body;
+    const newerPeriod = (await save(tokens.officeStaffA, { from: '2025-12-01', to: '2025-12-31', kind: 'person' })).body;
     await env.ds.query(`UPDATE personal_reports SET generated_at = '2099-01-01T00:00:00.000Z' WHERE report_id = $1`, [newerPeriod.report_id]);
     const beforePublish = (await one(tokens.officeStaffA, newerPeriod.report_id)).body;
     const published = await publish(tokens.officeStaffA, newerPeriod.report_id);
@@ -103,13 +116,13 @@ describe('personal reports: retry-safety (no duplicate records)', () => {
   });
 
   it('allows multiple overlapping drafts when dates differ, handles concurrent multi-tab saves, filters by exact range, and reports conflicts on moving onto another draft', async () => {
-    const d1 = await save(tokens.officeStaffA, { from: ' 2026-12-01 ', to: '2026-12-10', kind: 'transaction' });
-    const d2 = await save(tokens.officeStaffA, { from: '2026-12-05', to: '2026-12-15', kind: 'transaction' });
+    const d1 = await save(tokens.officeStaffA, { from: ' 2025-12-01 ', to: '2025-12-10', kind: 'transaction' });
+    const d2 = await save(tokens.officeStaffA, { from: '2025-12-05', to: '2025-12-15', kind: 'transaction' });
     assert.equal(d1.status, 200);
     assert.equal(d2.status, 200);
     assert.notEqual(d1.body.report_id, d2.body.report_id);
 
-    const exact = await list(tokens.officeStaffA, '?kind=transaction&status=DRAFT&from=2026-12-05&to=2026-12-15');
+    const exact = await list(tokens.officeStaffA, '?kind=transaction&status=DRAFT&from=2025-12-05&to=2025-12-15');
     assert.equal(exact.status, 200);
     assert.equal(exact.body.items.length, 1);
     assert.equal(exact.body.items[0].report_id, d2.body.report_id);
@@ -117,17 +130,17 @@ describe('personal reports: retry-safety (no duplicate records)', () => {
 
     // Concurrent multi-tab first save for identical range converges atomically onto a single DRAFT row.
     const [tabA, tabB] = await Promise.all([
-      save(tokens.officeStaffA, { from: '2026-12-11', to: '2026-12-20', kind: 'transaction' }),
-      save(tokens.officeStaffA, { from: '2026-12-11', to: '2026-12-20', kind: 'transaction' }),
+      save(tokens.officeStaffA, { from: '2025-12-11', to: '2025-12-20', kind: 'transaction' }),
+      save(tokens.officeStaffA, { from: '2025-12-11', to: '2025-12-20', kind: 'transaction' }),
     ]);
     assert.equal(tabA.status, 200);
     assert.equal(tabB.status, 200);
     assert.equal(tabA.body.report_id, tabB.body.report_id);
-    const matching = (await list(tokens.officeStaffA, '?kind=transaction&status=DRAFT&from=2026-12-11&to=2026-12-20')).body.items;
+    const matching = (await list(tokens.officeStaffA, '?kind=transaction&status=DRAFT&from=2025-12-11&to=2025-12-20')).body.items;
     assert.equal(matching.length, 1);
 
     // Moving an existing draft onto another draft's dates returns 409 PERSONAL_REPORT_DRAFT_EXISTS naming that draft.
-    const conflict = await save(tokens.officeStaffA, { from: '2026-12-01', to: '2026-12-10', kind: 'transaction', reportId: d2.body.report_id });
+    const conflict = await save(tokens.officeStaffA, { from: '2025-12-01', to: '2025-12-10', kind: 'transaction', reportId: d2.body.report_id });
     assert.equal(conflict.status, 409);
     assert.equal(conflict.body.error.code, 'PERSONAL_REPORT_DRAFT_EXISTS');
     assert.equal(conflict.body.error.details.existing_report_id, d1.body.report_id);

@@ -23,6 +23,13 @@ function observedRate(numerator, denominator, suppliedRate) {
 
 const measuredTime = (minutes) => (numberOrNull(minutes) === null ? null : minutesText(minutes));
 
+/** "5 measured": how many completions the average time is based on (the server's measured count, the same count
+ * the Service Detail report's overall line uses), or null when the answer does not carry one or none was measured. */
+export function measuredCountText(measured) {
+  const n = count(measured);
+  return n === null || n <= 0 ? null : `${n} measured`;
+}
+
 /**
  * The Service dropdown's own options: every active service of the chosen office, by name, "All services" not
  * included (the caller adds that one fixed option). With no office chosen yet (Whole campus), every active
@@ -73,6 +80,9 @@ export function buildServicePerformanceRows(overview, names = {}) {
       lateRate: observedRate(row.late, row.judged, row.late_rate),
       earlyRate: observedRate(row.early, row.judged, row.early_rate),
       averageTime: measuredTime(row.average_minutes),
+      // UAT-04 = UAT-05: the average is the mean working time of these measured completions (client R1).
+      measured: count(row.measured),
+      averageBasis: measuredTime(row.average_minutes) === null ? null : measuredCountText(row.measured),
     };
   });
 }

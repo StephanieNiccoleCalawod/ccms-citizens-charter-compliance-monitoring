@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { GET as detailRoute } from '../src/app/api/reports/service-detail/route.js';
 import { getKpis } from '../src/modules/analytics/kpi.js';
-import { buildDetailRows, buildMonthly, hoursAndMinutes, serviceDetailToCsv } from '../src/modules/reports/service-detail.js';
+import { buildDetailRows, buildMonthly, getServiceDetail, hoursAndMinutes, serviceDetailToCsv } from '../src/modules/reports/service-detail.js';
 import { setNamesProvider } from '../src/modules/reports/names.js';
 import { OFFICE_A, OFFICE_B, USERS, call, req, setupTestEnv, tokens } from './helpers.js';
 
@@ -113,6 +113,19 @@ describe('UAT-05 route', () => {
     assert.equal(body.header.from, '2026-07-01');
     assert.deepEqual(body.monthly.map((m) => [m.month, m.transactions]), [['2026-07', 1], ['2026-08', 2], ['2026-09', 0]]);
     assert.equal(body.overall.average_minutes, 113.3);
+  });
+
+  it('caps the current month before querying and exporting', async () => {
+    await seed([
+      { tracking_no: 'BEFORE', started_at: '2026-12-04T14:00:00Z', ended_at: '2026-12-04T15:59:00Z' },
+      { tracking_no: 'AFTER', started_at: '2026-12-04T16:00:00Z', ended_at: '2026-12-04T16:01:00Z' },
+    ]);
+    const actor = { id: USERS.headA, role: 'office_head', officeId: OFFICE_A };
+    const params = new URLSearchParams({ office_id: OFFICE_A, service_id: SVC, months: '1' });
+    const report = await getServiceDetail(env.ds, actor, params, { now: new Date('2026-12-04T12:00:00Z') });
+    assert.equal(report.header.to, '2026-12-04');
+    assert.deepEqual(report.transactions.map((item) => item.tracking_no), ['BEFORE']);
+    assert.match(serviceDetailToCsv(report), /12\/04\/2026/);
   });
 
   it('matches the indicator API and the transaction list for the same service and period', async () => {

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { AppError, Errors, ROLES, isUuid, serviceApiBase } from 'ccms-shared';
+import { AppError, Errors, ROLES, isUuid, serviceApiBase, toManilaDate } from 'ccms-shared';
 import { isWindowOpen } from './submission-window.js';
 
 // Personal reports (personal_reports table): a snapshot belonging to exactly one person, first kept as a DRAFT,
@@ -67,9 +67,12 @@ function normalizeDate(value) {
 }
 
 /** The date range and which kind of personal report this is; an explicit reportId resaves that exact record. */
-function parsePersonalGenerate(body) {
+function parsePersonalGenerate(body, now = new Date()) {
   const from = normalizeDate(body?.from);
   const to = normalizeDate(body?.to);
+  const today = toManilaDate(now);
+  if (from && from > today) throw Errors.validation('Start date cannot be after today.', { from: 'Start date cannot be after today.' });
+  if (to && to > today) throw Errors.validation('End date cannot be after today.', { to: 'End date cannot be after today.' });
   if (!from || !to || from > to) throw Errors.validation('Choose a valid date range.', { from: 'Choose a valid date range.' });
   const kind = body?.kind === 'transaction' ? 'transaction' : 'person';
   const reportIdRaw = body?.reportId ?? body?.report_id ?? null;
@@ -103,7 +106,7 @@ async function buildPersonalFigures(actor, { kind, from, to, authorization }) {
  *                 period_from, period_to), returns 409 PERSONAL_REPORT_DRAFT_EXISTS naming the existing draft.
  */
 export async function savePersonalDraft(db, actor, body, { authorization, now = new Date() } = {}) {
-  const { from, to, kind, reportId } = parsePersonalGenerate(body);
+  const { from, to, kind, reportId } = parsePersonalGenerate(body, now);
   const { figures, officeId } = await buildPersonalFigures(actor, { kind, from, to, authorization });
   const stampedFigures = figures?.header
     ? { ...figures, header: { ...figures.header, generated_at: figures.header.generated_at ?? now.toISOString() } }

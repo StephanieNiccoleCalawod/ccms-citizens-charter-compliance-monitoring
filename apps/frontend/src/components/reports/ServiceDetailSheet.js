@@ -33,7 +33,7 @@ export default function ServiceDetailSheet({ report, period }) {
   async function downloadCsv() {
     setDownloading(true); setError('');
     try {
-      const { blob, filename } = await downloadServiceDetailCsv({ officeId: h.office_id, serviceId: h.service_id, period });
+      const { blob, filename } = await downloadServiceDetailCsv({ officeId: h.office_id, serviceId: h.service_id, period, from: h.from, to: h.to });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();

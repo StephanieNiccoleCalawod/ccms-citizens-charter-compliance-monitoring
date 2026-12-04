@@ -157,14 +157,26 @@ describe('serviceDetailMonthlyRows (UAT-05)', () => {
   });
 });
 
-describe('wiring: Service detail is available from the Reports type selector', () => {
+describe('wiring: Service Detail Report is not offered in the Generate Report modal', () => {
   const reportsPage = read('src/components/reports/ReportsPage.js');
   const reportView = read('src/components/reports/ReportView.js');
 
-  it('offers the reusable service-detail view in the Reports type selector', () => {
-    assert.match(reportsPage, /import ServiceDetailReport from '\.\/ServiceDetailReport\.js';/);
-    assert.match(reportsPage, /\{ value: 'service_detail', label: 'Service Detail Report' \}/);
-    assert.match(reportsPage, /\{ value: 'office', label: 'Office Report' \}, \{ value: 'person', label: 'Report by Person' \}/);
+  it('the Report Type selector offers exactly Office Report and Report by Person', () => {
+    assert.match(reportsPage, /\[\{ value: 'office', label: 'Office Report' \}, \{ value: 'person', label: 'Report by Person' \}\]/);
+    assert.doesNotMatch(reportsPage, /Service Detail Report/i);
+    assert.doesNotMatch(reportsPage, /service_detail/);
+    assert.doesNotMatch(reportsPage, /ServiceDetailReport/);
+    assert.doesNotMatch(reportsPage, /service-detail-report-form/);
+  });
+
+  it('Office Report keeps its Service dropdown (Whole Service or a named service) for Office Heads', () => {
+    assert.match(reportsPage, /id="rf-service"/);
+    assert.match(reportsPage, /placeholder="Whole Service"/);
+  });
+
+  it('Office Staff keep the Transaction Report flow', () => {
+    assert.match(reportsPage, /\[\{ value: 'my_log', label: 'Transaction Report' \}\]/);
+    assert.match(reportsPage, /<MyLogReport/);
   });
 
   it('ReportView shows the service-detail sheet for that report kind', () => {

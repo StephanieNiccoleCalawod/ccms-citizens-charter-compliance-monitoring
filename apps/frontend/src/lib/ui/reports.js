@@ -1,7 +1,7 @@
 // Rules for the Reports page (CC029 / CC030 / CC031), as pure functions (no React, no network, no clock).
 import { ROLES } from 'ccms-shared/roles';
 import { manilaInstant, manilaIso } from './backdate.js';
-import { formatDateRange, formatDateTime } from './date-format.js';
+import { formatDate, formatDateRange, formatDateTime } from './date-format.js';
 import { queueWaitFigure } from './queue.js';
 
 export const PERIOD_TYPES = Object.freeze([
@@ -157,7 +157,7 @@ const lastDayOfMonth = (year, month) => formatUTC(Date.UTC(year, month, 0));
  * term/school year choice (those carry their own range already - see termPeriodText in term-period.js).
  */
 export function periodBounds(type, anchor) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(anchor ?? '')) return null;
+  if (!formatDate(anchor)) return null;
   const year = Number(anchor.slice(0, 4));
   const month = Number(anchor.slice(5, 7));
   if (type === 'weekly') {

@@ -3,18 +3,16 @@
 // answers with the signed-in account's own office and own rows; the only input is the date range.
 import { formatManilaStamp } from './date-format.js';
 import { minutesText } from './insights.js';
+import { reportDateErrors } from './report-dates.js';
 
 export const MAX_LOG_DAYS = 366;
 const DAY_MS = 86_400_000;
 
 /** Early feedback on the date range, the same way the server checks it (Operations parseMyLog). */
-export function myLogErrors({ from, to }) {
-  const errors = {};
-  if (!from) errors.from = 'Choose a start date.';
-  if (!to) errors.to = 'Choose an end date.';
+export function myLogErrors({ from, to, today }) {
+  const errors = reportDateErrors({ from, to, ...(today ? { today } : {}) });
   if (from && to) {
-    if (from > to) errors.from = 'The start date must be on or before the end date.';
-    else {
+    if (!errors.from && !errors.to) {
       const days = Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS) + 1;
       if (days > MAX_LOG_DAYS) errors.to = 'Choose a period of one year or less.';
     }

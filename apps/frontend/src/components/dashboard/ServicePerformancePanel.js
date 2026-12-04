@@ -22,10 +22,11 @@ function RateHeader({ title, calculation, testId }) {
 }
 
 /** Keep observed figures visible, while the existing badge makes a low-volume assessment explicit. */
-function RateCell({ row, value }) {
+function RateCell({ row, value, note = null, testId }) {
   return (
     <div className="flex flex-col items-end gap-1">
       <span className="td-num">{value ?? '—'}</span>
+      {note ? <span className="text-xs text-ink-muted" data-testid={testId}>{note}</span> : null}
       {row.tooFew ? <StatusBadge variant="neutral">Too few to judge</StatusBadge> : null}
     </div>
   );
@@ -54,7 +55,7 @@ export default function ServicePerformancePanel({ overview, names = {} }) {
     { key: 'on_time', header: 'On time', align: 'right', render: (row) => <RateCell row={row} value={row.onTimeRate} /> },
     { key: 'late', header: <RateHeader title="Late" calculation={lateCalc} testId="service-performance-late-calc" />, align: 'right', render: (row) => <RateCell row={row} value={row.lateRate} /> },
     { key: 'early', header: <RateHeader title="Early" calculation={earlyCalc} testId="service-performance-early-calc" />, align: 'right', render: (row) => <RateCell row={row} value={row.earlyRate} /> },
-    { key: 'average', header: 'Average time', align: 'right', render: (row) => <RateCell row={row} value={row.averageTime} /> },
+    { key: 'average', header: 'Average time', align: 'right', render: (row) => <RateCell row={row} value={row.averageTime} note={row.averageBasis} testId="service-performance-average-basis" /> },
   ];
 
   return (
@@ -67,7 +68,7 @@ export default function ServicePerformancePanel({ overview, names = {} }) {
     >
       <h3 className="title-card">Service performance</h3>
       <p className="text-sm text-ink-muted">
-        Completed, on-time, late and early-finished transactions, and the average processing time, for each service of this office and period. Services with fewer than {minJudged} judged transactions are shown but not judged.
+        Completed, on-time, late and early-finished transactions, and the average processing time, for each service of this office and period. Average time is working time, averaged over the measured completions shown under it. Services with fewer than {minJudged} judged transactions are shown but not judged.
       </p>
       <DataTable
         label="Per-service performance"

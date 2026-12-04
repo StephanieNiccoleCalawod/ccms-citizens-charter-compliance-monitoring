@@ -4,6 +4,8 @@
 // ever read by this report; rows are identified by the transaction number only.
 import { minutesText } from './insights.js';
 import { periodParams } from './term-period.js';
+import { periodBounds } from './reports.js';
+import { effectiveReportRange } from './report-dates.js';
 
 export const MONTHS_PREFIX = 'months:';
 
@@ -18,6 +20,19 @@ export const SERVICE_DETAIL_PERIOD_CHOICES = Object.freeze([
 export const DEFAULT_SERVICE_DETAIL_PERIOD = `${MONTHS_PREFIX}6`;
 
 export const isMonthsChoice = (value) => typeof value === 'string' && value.startsWith(MONTHS_PREFIX);
+
+export function serviceDetailRange(period, terms, today) {
+  if (isMonthsChoice(period)) {
+    const count = Number(period.slice(MONTHS_PREFIX.length));
+    if (![1, 3, 6].includes(count)) return null;
+    const [year, month] = today.split('-').map(Number);
+    const start = new Date(Date.UTC(year, month - count, 1)).toISOString().slice(0, 10);
+    const end = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+    return effectiveReportRange({ from: start, to: end }, today);
+  }
+  if (typeof period === 'string' && period.startsWith('term:')) return effectiveReportRange(terms.find((t) => t.code === period.slice(5)), today);
+  return effectiveReportRange(periodBounds(period, today), today);
+}
 
 /**
  * The query parts for one period choice: { months } for the 1/3/6-month shortcut (Oversight's MONTH_CHOICES),

@@ -1,10 +1,13 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { getPeopleReport } from '../../lib/api/reports.js';
 import { todayManila } from '../../lib/api/calendar.js';
 import { buildPeopleQuery, peopleFailureMessage, scopesFor } from '../../lib/ui/people-report.js';
+import { reportDateErrors } from '../../lib/ui/report-dates.js';
+import { formatDateRange } from '../../lib/ui/date-format.js';
+import { FieldError } from '../forms/Field.js';
 import { ROLES } from 'ccms-shared/roles';
 import LockedNotice from '../access/LockedNotice.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
@@ -33,6 +36,7 @@ export default function PeopleReport({ user, offices, hideHeading = false, compa
   const [to, setTo] = usePersistentState(key('to'), today);
   const [people, setPeople] = usePersistentState(key('people'), []); // the roster for the person picker, read with the "every staff member" scope
   const [state, setState] = usePersistentState(key('state'), { loading: false, error: '', locked: false });
+  const [showErrors, setShowErrors] = useState(false);
   const visiblePeople = useMemo(() => (user.role === ROLES.SUPER_ADMIN && !officeId ? [] : people), [user.role, officeId, people]);
   const officeOptions = useMemo(() => [
     { value: '', label: 'Choose an office' },
@@ -48,6 +52,9 @@ export default function PeopleReport({ user, offices, hideHeading = false, compa
   const allOffices = user.role === ROLES.SUPER_ADMIN && scope === 'office';
   const officeName = allOffices ? 'All offices' : (offices.find((o) => o.office_id === (user.role === ROLES.SUPER_ADMIN ? officeId : user.officeId))?.office_name ?? '');
   const canSubmit = !buildPeopleQuery({ role: user.role, scope, officeId, personId, from, to, user }).error;
+  const dateErrors = reportDateErrors({ from, to, today });
+  const officeError = user.role === ROLES.SUPER_ADMIN && !allOffices && !officeId ? 'Choose an office.' : '';
+  const personError = scope === 'person' && !own && !personId ? 'Choose a person.' : '';
 
   // Lets an external "Generate Report" button (the shared modal footer) show the same disabled-until-valid and
   // loading behaviour as the office report's, instead of only finding out it was missing an office after clicking.
@@ -72,7 +79,11 @@ export default function PeopleReport({ user, offices, hideHeading = false, compa
   async function run(event) {
     event.preventDefault();
     const query = buildPeopleQuery({ role: user.role, scope, officeId, personId, from, to, user });
-    if (query.error) { setState({ loading: false, error: query.error }); return; }
+    if (query.error) {
+      setShowErrors(true);
+      document.getElementById(officeError ? 'pr-office' : dateErrors.from ? 'pr-from' : dateErrors.to ? 'pr-to' : 'pr-person')?.focus();
+      return;
+    }
     setState({ loading: true, error: '' });
     try {
       // A staff personal report is saved by Oversight first. The browser gives it only the date range; Oversight
@@ -102,7 +113,7 @@ export default function PeopleReport({ user, offices, hideHeading = false, compa
           <p className="text-sm text-slate-500">See the work of your office, of one person, or of every staff member for the dates you choose.</p>
         </div>
       )}
-      <form id={formId} onSubmit={run} className={`${compact ? '' : 'card p-4'} space-y-4 print:hidden`} aria-label="Report by person">
+      <form id={formId} onSubmit={run} noValidate className={`${compact ? '' : 'card p-4'} space-y-4 print:hidden`} aria-label="Report by person">
         {!own ? (
           <div className="w-full sm:w-64">
             <label htmlFor="pr-scope" className="label">Report for</label>
@@ -133,7 +144,9 @@ export default function PeopleReport({ user, offices, hideHeading = false, compa
               placeholder="Choose an office"
               noMatchText="No office matches what you typed."
               clearable={false}
+              invalid={showErrors && !!officeError} describedBy={showErrors && officeError ? 'pr-office-error' : undefined}
             />
+            <FieldError id="pr-office-error">{showErrors && officeError}</FieldError>
           </div>
         ) : null}
         {scope === 'person' && !own ? (
@@ -147,21 +160,26 @@ export default function PeopleReport({ user, offices, hideHeading = false, compa
               placeholder="Choose a person"
               noMatchText="No person matches what you typed."
               clearable={false}
+              invalid={showErrors && !!personError} describedBy={showErrors && personError ? 'pr-person-error' : undefined}
             />
+            <FieldError id="pr-person-error">{showErrors && personError}</FieldError>
           </div>
         ) : null}
         <div className="flex gap-4">
           <div className="flex-1">
             <label htmlFor="pr-from" className="label">From</label>
-            <input id="pr-from" type="date" className="input" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} aria-describedby="pr-from-hint" />
+            <input id="pr-from" type="date" className="input" value={from} max={to && to < today ? to : today} onChange={(e) => setFrom(e.target.value)} aria-invalid={showErrors && !!dateErrors.from} aria-describedby={showErrors && dateErrors.from ? 'pr-from-hint pr-from-error' : 'pr-from-hint'} />
             <DateHint id="pr-from-hint" />
+            <FieldError id="pr-from-error">{showErrors && dateErrors.from}</FieldError>
           </div>
           <div className="flex-1">
             <label htmlFor="pr-to" className="label">To</label>
-            <input id="pr-to" type="date" className="input" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} aria-describedby="pr-to-hint" />
+            <input id="pr-to" type="date" className="input" value={to} min={from || undefined} max={today} onChange={(e) => setTo(e.target.value)} aria-invalid={showErrors && !!dateErrors.to} aria-describedby={showErrors && dateErrors.to ? 'pr-to-hint pr-to-error' : 'pr-to-hint'} />
             <DateHint id="pr-to-hint" />
+            <FieldError id="pr-to-error">{showErrors && dateErrors.to}</FieldError>
           </div>
         </div>
+        {!dateErrors.from && !dateErrors.to ? <p className="text-sm text-slate-600">{formatDateRange(from, to)}</p> : null}
       </form>
       {state.locked && canRequestAccess(user.role)
         ? <LockedNotice permissionKey="REPORTS_PER_PERSON" role={user.role} />
