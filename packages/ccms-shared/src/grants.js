@@ -43,14 +43,17 @@ const FAILURE_CACHE_MS = 2_000;
 
 /**
  * Asks Identity (over the internal route) which extra permissions a person has right now. Remembered for 10 seconds per person, so a
- * revoke applies on the next request after that. Identity unreachable or unreadable = no grants (deny by default).
+ * revoke applies on the next request after that. Cached decisions also belong to the caller's office, so old and
+ * current office claims cannot share an allow or denial. Identity unreachable or unreadable = no grants (deny by default).
  */
 export function createGrantGate({ env = process.env, fetchImpl = fetch, now = () => Date.now(), ttlMs = GRANT_CACHE_MS, timeoutMs = 3000 } = {}) {
-  const cache = new Map(); // account id -> { at, ttl, keys }
+  const cache = new Map(); // account id + office id -> { at, ttl, keys }
   async function keysFor(user) {
     const id = String(user?.id ?? '').toLowerCase();
     if (!id) return new Set();
-    const hit = cache.get(id);
+    const office = String(user.officeId ?? '').toLowerCase();
+    const cacheKey = `${id}:${office}`;
+    const hit = cache.get(cacheKey);
     if (hit && now() - hit.at < hit.ttl) return hit.keys;
     let keys = new Set(); let ttl = FAILURE_CACHE_MS;
     try {
@@ -59,13 +62,12 @@ export function createGrantGate({ env = process.env, fetchImpl = fetch, now = ()
         const response = await fetchImpl(`${base}/internal/account-grants?account_id=${encodeURIComponent(id)}`, { headers: { accept: 'application/json', 'x-service-key': env.SERVICE_KEY }, signal: AbortSignal.timeout(timeoutMs) });
         if (response.ok) {
           const body = await response.json();
-          const office = String(user.officeId ?? '').toLowerCase();
           keys = new Set((body?.grants ?? []).filter((g) => isGrantable(g.permission_key) && office && String(g.office_id ?? '').toLowerCase() === office).map((g) => g.permission_key));
           ttl = ttlMs;
         }
       }
     } catch { /* deny by default */ }
-    cache.set(id, { at: now(), ttl, keys });
+    cache.set(cacheKey, { at: now(), ttl, keys });
     return keys;
   }
   return { has: async (user, key) => isGrantable(key) && (await keysFor(user)).has(key), reset: () => cache.clear() };
