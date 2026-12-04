@@ -10,9 +10,9 @@ import { ackEmailNotice, acknowledgementSlip } from '../../lib/ui/acknowledgemen
 
 function Row({ label, children, testId }) {
   return (
-    <div className="grid grid-cols-[11rem_1fr] gap-3 border-b border-slate-200 py-2 last:border-b-0">
-      <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</dt>
-      <dd className="text-sm text-slate-900" data-testid={testId}>{children}</dd>
+    <div className="grid grid-cols-[13rem_1fr] border-b border-[#e2d3d3] last:border-b-0">
+      <dt className="bg-[#FBF2F2] px-3.5 py-3 text-sm font-bold uppercase tracking-wide text-[#4A0808]">{label}</dt>
+      <dd className="px-3.5 py-3 text-base text-slate-900" data-testid={testId}>{children}</dd>
     </div>
   );
 }
@@ -62,30 +62,30 @@ export default function AcknowledgementSlip({ id }) {
         <button type="button" className="btn-primary" onClick={() => window.print()}>Print</button>
       </div>
       {mailNotice ? <div className="print:hidden" data-testid="ack-email-notice"><StatusBanner variant={mailNotice.tone} message={mailNotice.text} /></div> : null}
-      <article className="ack-print-area doc-print-area card mx-auto max-w-xl p-8" aria-labelledby="ack-title" data-testid="acknowledgement-slip">
-        <header className="border-b border-slate-300 pb-4">
-          <h1 id="ack-title" className="text-lg">Acknowledgement slip</h1>
+      <article className="ack-print-area doc-print-area card mx-auto max-w-2xl p-8" aria-labelledby="ack-title" data-testid="acknowledgement-slip">
+        <header className="bg-[#800000] px-4 py-2.5">
+          <h1 id="ack-title" className="text-base font-bold uppercase tracking-wider !text-white">Acknowledgement slip</h1>
         </header>
-        <dl className="mt-4">
-          <Row label="Tracking number" testId="ack-tracking"><span className="font-mono text-base font-semibold">{slip.trackingNo}</span></Row>
+        <dl className="border border-t-0 border-[#e2d3d3]">
+          <Row label="Tracking number" testId="ack-tracking"><span className="font-mono text-lg font-bold">{slip.trackingNo}</span></Row>
           <Row label="Office" testId="ack-office">{slip.office}</Row>
           <Row label="Service" testId="ack-service">{slip.service}</Row>
           <Row label="Received by" testId="ack-officer">{slip.officerName}</Row>
           <Row label="Position" testId="ack-position">{slip.officerPosition}</Row>
           <Row label="Date and time received" testId="ack-time">{slip.receivedAt}</Row>
         </dl>
-        <p className="mt-6 text-sm font-semibold text-slate-900" data-testid="ack-quote">{slip.quoteLine}</p>
+        <p className="mt-6 text-base font-semibold text-slate-900" data-testid="ack-quote">{slip.quoteLine}</p>
         <section className="mt-6 border-t border-slate-200 pt-4" aria-label="Service rating" data-testid="ack-rating-block">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-600">Rate this service</p>
+          <p className="text-sm font-bold uppercase tracking-wide text-[#4A0808]">Rate this service</p>
           {state.tx?.status === 'COMPLETED' && rating.code ? (
             rating.used ? (
-              <p className="mt-1 text-xs text-slate-600">This one-time rating code has already been used.</p>
+              <p className="mt-1 text-sm text-slate-600">This one-time rating code has already been used.</p>
             ) : (
               <div className="mt-2 flex flex-wrap items-center gap-4">
                 {typeof window !== 'undefined' ? (
                   <RatingQr value={ratingLink(window.location.origin, rating.code)} size={88} />
                 ) : null}
-                <div className="min-w-0 text-xs text-slate-700">
+                <div className="min-w-0 text-sm text-slate-700">
                   <p>
                     One-time rating code:{' '}
                     <span className="font-mono text-sm font-semibold tracking-widest text-slate-900" data-testid="ack-rating-code">
@@ -99,7 +99,7 @@ export default function AcknowledgementSlip({ id }) {
               </div>
             )
           ) : (
-            <p className="mt-1 text-xs text-slate-600">
+            <p className="mt-1 text-sm text-slate-600">
               Issued once your transaction is completed — ask counter staff for your one-time rating code or check your completion email to rate this service at /rate.
             </p>
           )}

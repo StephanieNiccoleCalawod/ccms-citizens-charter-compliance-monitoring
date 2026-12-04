@@ -120,7 +120,7 @@ describe('buildRatingQrDataUrl', () => {
 });
 
 describe('buildRatingSlipHtml', () => {
-  it('builds a clean single-sheet white slip with the official PUP QC letterhead, landscape @page and zero app chrome', () => {
+  it('builds a clean single-sheet white slip with the official PUP QC letterhead, portrait @page and zero app chrome', () => {
     const html = buildRatingSlipHtml({
       formattedCode: 'N8GU-MRZ8-SZGA',
       plainLink: 'http://localhost:3000/rate',
@@ -130,7 +130,7 @@ describe('buildRatingSlipHtml', () => {
     assert.ok(html.startsWith('<!doctype html>'));
     assert.ok(html.includes('<title></title>'));
     assert.ok(html.includes('@page'));
-    assert.ok(html.includes('size: landscape;'));
+    assert.ok(html.includes('size: portrait;'));
     assert.ok(html.includes('position: static;'));
     assert.ok(html.includes('background: #ffffff;'));
     assert.ok(html.includes('border: 0;'));
@@ -138,7 +138,7 @@ describe('buildRatingSlipHtml', () => {
     assert.ok(html.includes('Tell us how we served you'));
     assert.ok(html.includes('Scan the code, or go to the link below and type your one-time code. It works once. We do not ask for your name or a comment.'));
     assert.ok(html.includes('data-testid="rating-qr"'));
-    assert.ok(html.includes('width="160" height="160"'));
+    assert.ok(html.includes('width="240" height="240"'));
     assert.ok(html.includes('data-testid="rating-slip-code">N8GU-MRZ8-SZGA</p>'));
     assert.ok(html.includes('data-testid="rating-slip-link">http://localhost:3000/rate</p>'));
     // The shared official letterhead (same wording as PrintLetterhead.js) is embedded for every slip.
@@ -155,9 +155,11 @@ describe('buildRatingSlipHtml', () => {
 
   it('has no @page margin and an inset light-gray letterhead divider', () => {
     const html = buildRatingSlipHtml({ formattedCode: 'N8GU-MRZ8-SZGA', plainLink: 'http://localhost:3000/rate', qrDataUrl: 'data:image/png;base64,AAAA' });
-    assert.match(html, /@page\s*\{\s*\n\s*size:\s*landscape;\s*\n\s*margin:\s*0;/);
+    assert.match(html, /@page\s*\{\s*\n\s*size:\s*portrait;\s*\n\s*margin:\s*0;/);
     assert.match(html, /\.print-header::after, \.print-footer::before\s*\{[^}]*left:\s*10mm;[^}]*right:\s*10mm;[^}]*border-bottom:\s*0\.5pt solid #A6A6A6;/s);
-    assert.equal(html.includes('#800000'), false);
+    // The letterhead divider stays light gray; the maroon is only on the slip's own title bar (same look as the other slips).
+    assert.equal(/\.print-header::after[^}]*#800000/s.test(html), false);
+    assert.match(html, /\.rating-slip-heading\s*\{[^}]*background:\s*#800000;/s);
     // The @page margin that used to carry the slip's left/right whitespace now comes from the body padding.
     assert.ok(html.includes('padding: 36mm 10mm 34mm;'));
   });
@@ -190,7 +192,7 @@ describe('printRatingSlip & removeRatingSlipPrintFrame', () => {
 
     await Promise.resolve();
     await Promise.resolve();
-    assert.deepEqual(generateCalls, [{ url: 'http://localhost:3000/rate#N8GUMRZ8SZGA', size: 160 }]);
+    assert.deepEqual(generateCalls, [{ url: 'http://localhost:3000/rate#N8GUMRZ8SZGA', size: 240 }]);
     assert.equal(frames.length, 1);
     assert.equal(frames[0].id, RATING_SLIP_PRINT_FRAME_ID);
     assert.equal(activeFrame._state.printCalls, 0);

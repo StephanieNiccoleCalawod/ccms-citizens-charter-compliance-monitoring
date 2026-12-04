@@ -5,7 +5,7 @@ import QRCode from 'qrcode';
 import { ratingLink, ratingPlainLink, showCode } from './ratings.js';
 
 export const RATING_SLIP_PRINT_FRAME_ID = 'ccms-rating-slip-print-frame';
-export const RATING_SLIP_QR_SIZE = 160;
+export const RATING_SLIP_QR_SIZE = 240;
 export const RATING_QR_OPTIONS = Object.freeze({
   margin: 1,
   errorCorrectionLevel: 'M',
@@ -39,7 +39,7 @@ export function buildRatingSlipHtml({ formattedCode, plainLink, qrDataUrl }) {
          margin leaves Chrome room to draw its own date/title/URL/page-number text, even with the letterhead
          covering the content area. The slip's own visual margins come from the body padding below instead. */
       @page {
-        size: landscape;
+        size: portrait;
         margin: 0;
       }
       *, *::before, *::after {
@@ -125,7 +125,7 @@ export function buildRatingSlipHtml({ formattedCode, plainLink, qrDataUrl }) {
         display: block;
         position: static;
         width: 100%;
-        max-width: 640px;
+        max-width: none;
         margin: 0;
         padding: 0;
         background: #ffffff;
@@ -136,40 +136,49 @@ export function buildRatingSlipHtml({ formattedCode, plainLink, qrDataUrl }) {
       }
       .rating-slip-heading {
         margin: 0;
-        font-size: 18px;
+        padding: 3mm 5mm;
+        background: #800000;
+        color: #ffffff;
+        font-size: 17px;
         font-weight: 700;
-        line-height: 1.35;
-        color: #0f172a;
+        letter-spacing: 0.06em;
+        line-height: 1.3;
+        text-transform: uppercase;
       }
       .rating-slip-instructions {
-        margin: 8px 0 0;
-        font-size: 14px;
-        line-height: 1.5;
+        margin: 6mm 0 0;
+        font-size: 17px;
+        line-height: 1.55;
         color: #1e293b;
       }
       .rating-slip-body {
-        margin-top: 14px;
+        margin-top: 8mm;
         display: flex;
         align-items: center;
-        gap: 16px;
+        gap: 10mm;
+        padding: 8mm;
+        background: #FBF2F2;
+        border: 1px solid #d9c2c2;
       }
       .rating-slip-qr {
         display: block;
-        width: 160px;
-        height: 160px;
+        width: 240px;
+        height: 240px;
         flex-shrink: 0;
+        background: #ffffff;
+        padding: 6px;
       }
       .rating-slip-code {
         margin: 0;
         font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-        font-size: 20px;
-        font-weight: 600;
+        font-size: 30px;
+        font-weight: 700;
         letter-spacing: 0.1em;
         color: #0f172a;
       }
       .rating-slip-link {
-        margin: 4px 0 0;
-        font-size: 14px;
+        margin: 6px 0 0;
+        font-size: 17px;
         line-height: 1.4;
         word-break: break-all;
         color: #1e293b;
@@ -193,7 +202,7 @@ export function buildRatingSlipHtml({ formattedCode, plainLink, qrDataUrl }) {
       <h2 class="rating-slip-heading">Tell us how we served you</h2>
       <p class="rating-slip-instructions">Scan the code, or go to the link below and type your one-time code. It works once. We do not ask for your name or a comment.</p>
       <div class="rating-slip-body">
-        <img class="rating-slip-qr" src="${escapeHtml(qrDataUrl)}" width="160" height="160" alt="QR code that opens the rating page with your code filled in" data-testid="rating-qr" />
+        <img class="rating-slip-qr" src="${escapeHtml(qrDataUrl)}" width="240" height="240" alt="QR code that opens the rating page with your code filled in" data-testid="rating-qr" />
         <div>
           <p class="rating-slip-code" data-testid="rating-slip-code">${escapeHtml(formattedCode)}</p>
           <p class="rating-slip-link" data-testid="rating-slip-link">${escapeHtml(plainLink)}</p>
