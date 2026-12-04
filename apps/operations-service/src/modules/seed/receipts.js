@@ -105,7 +105,22 @@ export async function planReceiptSeed(q, { sourceRun, core, asOf, manifest }) {
 /** Caller has validated demo/allowlist/operator/backups/PM approval. Reservations are durable before object writes.
  * A failed/interrupted run leaves only identified PENDING/DELETED rows for normal storage cleanup; replan before retrying.
  */
-export async function writeReceiptSeed(ds, { plan, core, manifest, operator, backups, expectedDigest, baselineDigest, pmApproval, storage }) {
+export async function writeReceiptSeed(ds, options) {
+  const runner = ds.createQueryRunner(); await runner.connect();
+  let locked = false;
+  try {
+    [{ locked }] = await runner.query('SELECT pg_try_advisory_lock($1,$2) AS locked', SEED_LOCK);
+    if (!locked) throw new Error('Another seed operation is running; retry after it finishes');
+    // Keep the seed mutex across durable reservations AND external storage, without holding a SQL transaction open.
+    // Reuse this connection for short transactions so its nested advisory xact lock is reentrant.
+    return await writeReceiptSeedLocked({ query: (sql,args) => runner.query(sql,args), transaction: (fn) => runner.manager.transaction(fn) }, options);
+  } finally {
+    try { if (locked) await runner.query('SELECT pg_advisory_unlock($1,$2)', SEED_LOCK); }
+    finally { await runner.release(); }
+  }
+}
+
+async function writeReceiptSeedLocked(ds, { plan, core, manifest, operator, backups, expectedDigest, baselineDigest, pmApproval, storage }) {
   if (!storage || storage.kind === 'none' || operator?.role !== 'super_admin' || !backups?.operations || !backups?.oversight || !pmApproval || expectedDigest !== plan.digest || baselineDigest !== plan.baseline.digest) throw new Error('Receipt write requires storage, active verified operator, backups and the reviewed plan/baseline');
   const runId = randomUUID(); let reserved = []; const counts = { inserted: 0, skipped: plan.summary.skipped, failed: 0, bytes: 0 };
   await ds.transaction(async (m) => {

@@ -135,4 +135,23 @@ describe('receipt seed safety and idempotency on PostgreSQL', () => {
     assert.equal(run.counts.state,'REVIEW_REQUIRED'); assert.equal(run.counts.source_unchanged,false);
     assert.equal((await env.ds.query("SELECT count(*)::int n FROM audit_outbox WHERE payload->>'action'='HISTORICAL_RECEIPTS_SEEDED'"))[0].n,1);
   });
+  it('keeps removal serialized across object storage so a late upload cannot recreate a purged object', async () => {
+    const manifest = await manifestFor(); const plan = await planFor(manifest);
+    let reached; let release;
+    const uploading = new Promise((resolve) => { reached=resolve; });
+    const continueUpload = new Promise((resolve) => { release=resolve; });
+    const paused = { ...storage, async put(key,bytes,type) { reached(); await continueUpload; await storage.put(key,bytes,type); } };
+    const writing = seed(plan,manifest,{ storage:paused });
+    await uploading;
+    const contender = env.ds.createQueryRunner(); await contender.connect();
+    try {
+      const [{ locked }] = await contender.query('SELECT pg_try_advisory_lock(43436,700) AS locked');
+      if (locked) await contender.query('SELECT pg_advisory_unlock(43436,700)');
+      assert.equal(locked,false,'the same mutex used by seed removal remains held during the put');
+    } finally { release(); await contender.release(); }
+    await writing;
+    await writeRun(env.ds,{ mode:'REMOVE_RUN',options:{ removeRun:sourceRun },operator:admin(),backups,storage });
+    assert.equal(storage.objects.size,0);
+    assert.equal((await storedDigest(env.ds,{ run:sourceRun })).rows,0);
+  });
 });
