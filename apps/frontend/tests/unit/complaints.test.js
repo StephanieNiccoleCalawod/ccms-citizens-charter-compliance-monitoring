@@ -80,9 +80,9 @@ describe('complaint pages', () => {
     assert.match(text, /Submit complaint/);
   });
   it('the landing page links to the form, PublicHeader stays clean, and the complaint pages have a Back link', () => {
-    assert.match(read('components/public/LandingHero.js'), /href="\/complaint"/);
+    assert.match(read('components/public/LandingHero.js'), /href="\/rate"/);
     assert.doesNotMatch(read('components/layout/PublicHeader.js'), /href="\/complaint"|href="\/queue\/take"/);
-    assert.match(read('components/complaints/ComplaintForm.js'), /<PageBack href="\/"[^>]*>Back to home<\/PageBack>/);
+    assert.match(read('components/public/ServiceFeedback.js'), /<PageBack href="\/"[^>]*>Back to home<\/PageBack>/);
     assert.match(read('components/complaints/ComplaintStatus.js'), /<PageBack href="\/complaint"[^>]*>Back to complaint<\/PageBack>/);
   });
 });

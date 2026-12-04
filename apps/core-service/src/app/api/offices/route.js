@@ -10,8 +10,9 @@ const canWrite = requirePermission([ROLES.SUPER_ADMIN], 'campus');
 // GET /offices — every signed-in user (active offices; Super Admin also sees inactive ones).
 export const GET = route(async (request) => {
   const user = await canRead(request);
-  const q = new URL(request.url).searchParams.get('q');
-  return json({ items: await listOffices(await getDb(), user, { q }) });
+  const params = new URL(request.url).searchParams;
+  const q = params.get('q');
+  return json({ items: await listOffices(await getDb(), user, { q, monitoring: params.get('monitoring') === 'true' }) });
 });
 
 // POST /offices — Super Admin only.

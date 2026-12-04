@@ -51,7 +51,7 @@ export async function setupTestEnv() {
   Object.assign(tokens, {
     superAdmin: await keys.signToken({ sub: USERS.adminId, role: ROLES.SUPER_ADMIN, full_name: 'Sam Admin' }),
     executive: await keys.signToken({ sub: USERS.execId, role: ROLES.EXECUTIVE }),
-    officeHeadA: await keys.signToken({ sub: USERS.headA, role: ROLES.OFFICE_HEAD, office_id: OFFICE_A }),
+    officeHeadA: await keys.signToken({ sub: USERS.headA, role: ROLES.OFFICE_HEAD, office_id: OFFICE_A, full_name: 'Alex Head' }),
     officeStaffA: await keys.signToken({ sub: USERS.staffA, role: ROLES.OFFICE_STAFF, office_id: OFFICE_A }),
     officeHeadB: await keys.signToken({ sub: USERS.headB, role: ROLES.OFFICE_HEAD, office_id: OFFICE_B }),
   });

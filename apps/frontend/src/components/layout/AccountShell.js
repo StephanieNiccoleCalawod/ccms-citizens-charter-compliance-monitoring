@@ -312,7 +312,7 @@ export default function AccountShell({ title, subtitle, eyebrow, breadcrumb, hea
               }
               items={[
                 { label: 'My account', href: '/account', icon: MY_ACCOUNT_ICON, active: activeHref === '/account' },
-                { label: 'Settings', href: defaultSettingsHref(user.role) ?? '/settings', icon: SETTINGS_ICON, active: settingsGroupActive },
+                ...(defaultSettingsHref(user.role) ? [{ label: 'Settings', href: defaultSettingsHref(user.role), icon: SETTINGS_ICON, active: settingsGroupActive }] : []),
                 { label: signOutControl.busy ? 'Signing out…' : 'Sign out', icon: SIGN_OUT_ICON, disabled: signOutControl.busy, onSelect: signOutControl.request },
               ]}
             />

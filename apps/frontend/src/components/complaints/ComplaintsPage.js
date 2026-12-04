@@ -106,7 +106,7 @@ export default function ComplaintsPage({ user, setPageBack }) {
   const openId = useSearchParams().get('open'); // a notice opens its complaint straight away: /complaints?open=<id>
   const ownOffice = user.role === ROLES.OFFICE_HEAD || user.role === ROLES.OFFICE_STAFF;
 
-  useEffect(() => { if (!ownOffice) apiFetch(OFFICES_API).then(({ items }) => setOffices(items ?? [])).catch(() => {}); }, [ownOffice]);
+  useEffect(() => { if (!ownOffice) apiFetch(user.role === ROLES.EXECUTIVE ? `${OFFICES_API}?monitoring=true` : OFFICES_API).then(({ items }) => setOffices(items ?? [])).catch(() => {}); }, [ownOffice, user.role]);
   const officeName = useMemo(() => new Map(offices.map((o) => [o.office_id, o.office_name])), [offices]);
 
   const load = useCallback(() => {

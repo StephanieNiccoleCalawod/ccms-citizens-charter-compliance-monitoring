@@ -25,7 +25,6 @@ import RowActionMenu from '../ui/RowActionMenu.js';
 import NotificationBell from '../notifications/NotificationBell.js';
 import SessionGuard from '../auth/SessionGuard.js';
 import { hasBell } from '../../lib/ui/notifications.js';
-import { hubHasItems } from '../../lib/ui/settings-hub.js';
 import { defaultSettingsHref } from '../../lib/ui/account-nav.js';
 import { MY_ACCOUNT_ICON, SETTINGS_ICON, SIGN_OUT_ICON } from './account-menu-icons.js';
 
@@ -375,7 +374,7 @@ export default function AppShell({ title, subtitle, eyebrow, breadcrumb, headerR
             }
             items={[
               { label: 'My account', href: '/account', icon: MY_ACCOUNT_ICON, active: pathname === '/account' },
-              ...(hubHasItems(user.role)
+              ...(Boolean(defaultSettingsHref(user.role))
                 ? [{ label: 'Settings', href: defaultSettingsHref(user.role) ?? '/settings', icon: SETTINGS_ICON, active: pathname === '/settings' || pathname.startsWith('/settings/') }]
                 : []),
               { label: signOutControl.busy ? 'Signing out…' : 'Sign out', icon: SIGN_OUT_ICON, disabled: signOutControl.busy, onSelect: signOutControl.request },
@@ -393,7 +392,7 @@ export default function AppShell({ title, subtitle, eyebrow, breadcrumb, headerR
           ) : null}
           <PageHeader
             title={title}
-            description={subtitle}
+            description={typeof subtitle === 'function' ? subtitle(user) : subtitle}
             eyebrow={eyebrow}
             titleClassName={titleClassName}
             descriptionClassName={subtitleClassName}

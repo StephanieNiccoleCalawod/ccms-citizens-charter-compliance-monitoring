@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ROLES } from 'ccms-shared/roles';
 import { getCachedOffices, getCachedServices } from '../../lib/api/catalogue.js';
-import { createPersonalReport, deletePersonalReport, deleteReport, generateReport, getPersonalReport, getReport, listPersonalReports, listReports } from '../../lib/api/reports.js';
+import { createPersonalReport, deletePersonalReport, deleteReport, previewOfficeReport, getPersonalReport, getReport, listPersonalReports, listReports } from '../../lib/api/reports.js';
 import { formatDate, formatDateRange, formatDateTime } from '../../lib/ui/date-format.js';
 import {
   PERIOD_ANCHOR_HINT, PERIOD_TYPES_WITH_TERM, STATUS_LABEL, WHOLE_OFFICE, WHOLE_SERVICE, buildGenerateBody, canManageReports,
@@ -14,7 +14,7 @@ import { serviceFilterOptions } from '../../lib/ui/service-performance.js';
 import { setPersistentValue, usePersistentState } from '../../lib/ui/persistent-state.js';
 import { setViewedReport } from '../../lib/ui/report-view-store.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
-import { RequiredMark } from '../forms/Field.js';
+import { FieldError, RequiredMark } from '../forms/Field.js';
 import FilterBar from '../forms/FilterBar.js';
 import SearchableSelect from '../forms/SearchableSelect.js';
 import Button from '../ui/Button.js';
@@ -72,6 +72,8 @@ function ReportsContent({ user, personalOnly }) {
   const [reportFor, setReportFor] = usePersistentState('reports-page:reportFor', 'office'); // which fields the modal shows: 'office' | 'service_detail' | 'my_log' | 'person'
   const [draft, setDraft] = usePersistentState('reports-page:draft', NO_DRAFT); // Office/Period and its date(s), applied only on Generate Report
   const [genError, setGenError] = useState('');
+  const [showFieldErrors, setShowFieldErrors] = useState(false);
+  const generatingRef = useRef(false);
   const reload = useRef(0);
   const termState = useTermsResult();
   const generateButtonRef = useRef(null);
@@ -80,7 +82,7 @@ function ReportsContent({ user, personalOnly }) {
   // Super Admin and Office Head receive exactly the requested Office Report / Report by Person choices.
   // Office Staff generate their own Transaction Report without a report-type selector.
   const reportTypeOptions = manage && canSeePeopleReport(user.role)
-    ? [{ value: 'office', label: 'Office Report' }, { value: 'person', label: 'Report by Person' }]
+    ? [{ value: 'office', label: 'Office Report' }, { value: 'person', label: 'Report by Person' }, { value: 'service_detail', label: 'Service Detail Report' }]
     : staffTransactionReports ? [{ value: 'my_log', label: 'Transaction Report' }] : [];
   const canChooseReportType = reportTypeOptions.length > 1;
   const canGenerateForRole = manage || staffTransactionReports;
@@ -177,6 +179,7 @@ function ReportsContent({ user, personalOnly }) {
 
   function openGenerateModal() {
     setGenError('');
+    setShowFieldErrors(false);
     setReportModalOpen(true);
   }
 
@@ -226,10 +229,17 @@ function ReportsContent({ user, personalOnly }) {
   // Custom dates' From/To, or a term. On success the dialog closes and the new report is shown on the dedicated
   // report page, not inline here.
   async function generate() {
-    if (!canGenerate) { setGenError(Object.values(fieldErrors)[0]); return; }
+    if (generatingRef.current) return;
+    if (!canGenerate) {
+      setShowFieldErrors(true);
+      const ids = { officeId: 'rf-office', periodType: 'rf-period', termValue: 'rf-term', date: 'rf-from', from: 'rf-from', to: 'rf-to' };
+      document.getElementById(ids[Object.keys(fieldErrors)[0]])?.focus();
+      return;
+    }
+    generatingRef.current = true;
     setGenerating(true); setGenError('');
     try {
-      const result = await generateReport(buildGenerateBody({
+      const result = await previewOfficeReport(buildGenerateBody({
         officeId: genOfficeId,
         serviceId: user.role === ROLES.OFFICE_HEAD ? draft.serviceId : undefined,
         periodType: resolvedPeriodType,
@@ -240,10 +250,11 @@ function ReportsContent({ user, personalOnly }) {
       setReportModalOpen(false);
       resetListToFirstPage();
       setViewedReport({ kind: 'office', report: result, generatedBy: user.fullName });
-      router.push(`/reports/view?report=${encodeURIComponent(result.report_id)}`);
+      router.push('/reports/view');
     } catch (failure) {
       setGenError(failureMessage(failure));
     } finally {
+      generatingRef.current = false;
       setGenerating(false);
     }
   }
@@ -274,7 +285,7 @@ function ReportsContent({ user, personalOnly }) {
   }
 
   function actionMenu(report) {
-    const deletable = report.status === 'DRAFT' && (personalOnly || manage);
+    const deletable = ['DRAFT', 'SAVED'].includes(report.status) && (personalOnly || manage);
     const kindLabel = report.kind === 'transaction' ? 'Transaction Report' : 'Report';
     return (
       <RowActionMenu
@@ -291,7 +302,7 @@ function ReportsContent({ user, personalOnly }) {
 
   const officeColumns = [
     ...(manage ? [
-      { key: 'kind', header: 'Report', render: (r) => r.kind === 'transaction' ? 'Transaction Report' : 'Office Report' },
+      { key: 'kind', header: 'Report', render: (r) => r.kind === 'transaction' ? 'Transaction Report' : <div>Office Report<div className="text-xs text-slate-500">{r.generated_by && user.id && String(r.generated_by).toLowerCase() === String(user.id).toLowerCase() ? 'Generated by you' : `Generated by ${r.generated_by_name || 'Unknown'}`}</div></div> },
       { key: 'person', header: 'Staff member', render: (r) => r.kind === 'transaction' ? (r.person_name ?? '—') : '—' },
     ] : []),
     { key: 'office', header: 'Office', render: (r) => <span className="td-primary">{reportScopeLabel({ ...r, office_name: r.office_name ?? officeName.get(r.office_id) })}</span> },
@@ -310,7 +321,7 @@ function ReportsContent({ user, personalOnly }) {
     { key: 'uploaded', header: 'Uploaded', className: 'tabular-nums', render: (r) => (r.published_at ? formatDate(r.published_at.slice(0, 10)) : '-') },
     { key: 'open', header: <span className="sr-only">Actions</span>, align: 'right', render: actionMenu },
   ];
-  const statuses = Object.entries(STATUS_LABEL).filter(([value]) => !personalOnly || value !== 'SUPERSEDED');
+  const statuses = Object.entries(STATUS_LABEL).filter(([value]) => personalOnly ? !['SUPERSEDED', 'SAVED'].includes(value) : true);
 
   return (
     <div className="space-y-4">
@@ -426,7 +437,7 @@ function ReportsContent({ user, personalOnly }) {
             ) : (
               <>
                 <Button variant="secondary" onClick={() => setReportModalOpen(false)} disabled={generating}>Cancel</Button>
-                <Button onClick={generate} loading={generating} loadingLabel="Generating…" disabled={!canGenerate} data-testid="report-generate-confirm">Generate Report</Button>
+                <Button onClick={generate} loading={generating} loadingLabel="Generating…" disabled={generating} data-testid="report-generate-confirm">Generate Report</Button>
               </>
             )
           }
@@ -515,17 +526,21 @@ function ReportsContent({ user, personalOnly }) {
                         noMatchText="No office matches what you typed."
                         clearable={false}
                         required
+                        invalid={showFieldErrors && !!fieldErrors.officeId}
+                        describedBy={showFieldErrors && fieldErrors.officeId ? 'rf-office-error' : undefined}
                         data-testid="rf-office"
-                      /></div>
+                      /><FieldError id="rf-office-error">{showFieldErrors && fieldErrors.officeId}</FieldError></div>
                   )}
                   <div className="w-full sm:w-64"><label htmlFor="rf-period" className="label">Period type<RequiredMark /></label>
-                    <select id="rf-period" className="input select-chevron" value={draft.periodType} onChange={(event) => setPeriodTypeField(event.target.value)}>
+                    <select id="rf-period" className="input select-chevron" value={draft.periodType} onChange={(event) => setPeriodTypeField(event.target.value)} aria-invalid={showFieldErrors && !!fieldErrors.periodType} aria-describedby={showFieldErrors && fieldErrors.periodType ? 'rf-period-error' : undefined}>
                       {PERIOD_TYPES_WITH_TERM.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
                     </select>
+                    <FieldError id="rf-period-error">{showFieldErrors && fieldErrors.periodType}</FieldError>
                   </div>
                   {isAcademicTerm ? (
                     <>
-                      <AcademicTermSelect id="rf-term" terms={termState.terms} loaded={termState.loaded} error={termState.error} value={draft.termValue} onChange={(value) => setDraft((d) => ({ ...d, termValue: value }))} />
+                      <AcademicTermSelect id="rf-term" terms={termState.terms} loaded={termState.loaded} error={termState.error} value={draft.termValue} invalid={showFieldErrors && !!fieldErrors.termValue} describedBy={showFieldErrors && fieldErrors.termValue ? 'rf-term-error' : undefined} onChange={(value) => setDraft((d) => ({ ...d, termValue: value }))} />
+                      <FieldError id="rf-term-error">{showFieldErrors && fieldErrors.termValue}</FieldError>
                       <div className={dateRowClass}>
                         <div className="min-w-0 flex-1"><label htmlFor="rf-term-from" className="label">From<RequiredMark /></label>
                           <input id="rf-term-from" type="date" className="input" value={selectedTerm?.from ?? ''} readOnly aria-readonly="true" aria-describedby="rf-term-from-hint" />
@@ -538,18 +553,18 @@ function ReportsContent({ user, personalOnly }) {
                   ) : (
                     <div className={dateRowClass}>
                       <div className="min-w-0 flex-1"><label htmlFor="rf-from" className="label">From<RequiredMark /></label>
-                        <input id="rf-from" type="date" className="input" aria-describedby="rf-from-hint"
+                        <input id="rf-from" type="date" className="input" aria-describedby={showFieldErrors && (fieldErrors.from || fieldErrors.date) ? 'rf-from-hint rf-from-error' : 'rf-from-hint'} aria-invalid={showFieldErrors && !!(fieldErrors.from || fieldErrors.date)}
                           value={draft.periodType === 'custom' ? draft.from : (bounds?.from ?? '')}
                           max={draft.periodType === 'custom' ? (draft.to || undefined) : undefined}
                           onChange={draft.periodType === 'custom' ? setDraftField('from') : setDraftField('date')} />
-                        <p id="rf-from-hint" className="mt-1 text-xs text-slate-500">{draft.periodType === 'custom' ? 'MM/DD/YYYY' : PERIOD_ANCHOR_HINT[draft.periodType]}</p></div>
+                        <p id="rf-from-hint" className="mt-1 text-xs text-slate-500">{draft.periodType === 'custom' ? 'MM/DD/YYYY' : PERIOD_ANCHOR_HINT[draft.periodType]}</p><FieldError id="rf-from-error">{showFieldErrors && (fieldErrors.from || fieldErrors.date)}</FieldError></div>
                       <div className="min-w-0 flex-1"><label htmlFor="rf-to" className="label">To<RequiredMark /></label>
-                        <input id="rf-to" type="date" className="input" aria-describedby="rf-to-hint"
+                        <input id="rf-to" type="date" className="input" aria-describedby={showFieldErrors && fieldErrors.to ? 'rf-to-hint rf-to-error' : 'rf-to-hint'} aria-invalid={showFieldErrors && !!fieldErrors.to}
                           value={draft.periodType === 'custom' ? draft.to : (bounds?.to ?? '')}
                           min={draft.periodType === 'custom' ? (draft.from || undefined) : undefined}
                           disabled={draft.periodType !== 'custom'}
                           onChange={draft.periodType === 'custom' ? setDraftField('to') : undefined} />
-                        <p id="rf-to-hint" className="mt-1 text-xs text-slate-500">{draft.periodType === 'custom' ? 'MM/DD/YYYY' : 'The end date is automatically calculated based on the selected period.'}</p></div>
+                        <p id="rf-to-hint" className="mt-1 text-xs text-slate-500">{draft.periodType === 'custom' ? 'MM/DD/YYYY' : 'The end date is automatically calculated based on the selected period.'}</p><FieldError id="rf-to-error">{showFieldErrors && fieldErrors.to}</FieldError></div>
                     </div>
                   )}
                 </div>

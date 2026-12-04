@@ -64,7 +64,7 @@ test('UAT-08 Word file is a real docx laid out like the report sheet: seal, titl
   assert.ok(files['[Content_Types].xml'] && files['word/document.xml']);
   assert.ok(Object.keys(files).some((name) => /^word\/media\/.+\.png$/.test(name)), 'the PUP seal is inside the file');
   const xml = files['word/document.xml'];
-  assert.match(xml, /w:orient="landscape"/);
+  assert.match(xml, /w:orient="portrait"/);
   assert.match(xml, /w:fill="800000"/, 'the PUP maroon table header');
   for (const line of ['POLYTECHNIC UNIVERSITY OF THE PHILIPPINES, QUEZON CITY', 'Office Accomplishment Report', 'École =HYPERLINK', 'Monthly, 11/01/2026 – 11/30/2026',
     '2 (Published)', '=1+1 Résumé &amp; &lt;request&gt;', 'Total (all services)', 'On-time rate', '80%', 'Received counts transactions by start date', 'Prepared by', 'Noted by']) {

@@ -2,7 +2,10 @@
 
 import { formatDateRange, formatDateTime } from '../../lib/ui/date-format.js';
 import { myLogNotedByTitle, myLogPreparedByText, myLogResultCounts, myLogRows, myLogShowNotedBy } from '../../lib/ui/my-log.js';
-import Button from '../ui/Button.js';
+import { useState } from 'react';
+import DownloadReportMenu from './DownloadReportMenu.js';
+import ErrorBanner from '../feedback/ErrorBanner.js';
+import { downloadReportFile, transactionExport } from '../../lib/ui/report-download.js';
 import TableShell, { Table, Th } from '../ui/TableShell.js';
 import SignatureLines from './SignatureLines.js';
 
@@ -13,7 +16,9 @@ import SignatureLines from './SignatureLines.js';
  * is no Correct or CSV button (CSV was not asked for this report; only the office report's and the service detail
  * report's CSV/export buttons exist). Rows are identified by transaction number only.
  */
-export default function MyLogSheet({ report, officeName = '', showActions = true }) {
+export default function MyLogSheet({ report, officeName = '', showActions = true, status = null }) {
+  const [error, setError] = useState('');
+  const download = (kind) => downloadReportFile(transactionExport(report, { officeName, status }), kind).catch(() => setError('The report could not be downloaded. Please try again.'));
   const h = report.header;
   const rows = myLogRows(report);
   const totals = report.totals ?? {};
@@ -23,10 +28,11 @@ export default function MyLogSheet({ report, officeName = '', showActions = true
 
   return (
     <div className="space-y-4">
+      <div className="print:hidden"><ErrorBanner message={error} onDismiss={() => setError('')} /></div>
       {showActions ? (
         <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
           <h1 className="title-page">Transaction Report</h1>
-          <Button variant="secondary" onClick={() => window.print()} data-testid="my-log-print">Print / Save as PDF</Button>
+          <DownloadReportMenu testId="my-log-download-menu" onCsv={() => download('csv')} onXlsx={() => download('xlsx')} onDocx={() => download('docx')} />
         </div>
       ) : null}
 
@@ -50,6 +56,7 @@ export default function MyLogSheet({ report, officeName = '', showActions = true
           <div><dt className="inline font-semibold">Still open: </dt><dd className="inline">{totals.open ?? 0}</dd></div>
         </dl>
 
+        {status === 'DRAFT' ? <p className="font-semibold text-amber-800">Draft: this report has not been published.</p> : null}
         <TableShell className="transaction-report-grid">
           <Table
             label="Transaction Report"

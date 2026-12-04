@@ -12,8 +12,13 @@ import EmptyState from '../ui/EmptyState.js';
 import LoadingState from '../ui/LoadingState.js';
 import StatusBadge from '../ui/StatusBadge.js';
 import QueueWorkflowStage from './QueueWorkflowStage.js';
+import QueueSummary from './QueueSummary.js';
+import QueueOfficeSelect from './QueueOfficeSelect.js';
+import QueueTicketCard from './QueueTicketCard.js';
 import TicketRequestedServices from './TicketRequestedServices.js';
 import { listPublicOffices } from '../../lib/api/complaints.js';
+import { apiFetch } from '../../lib/auth/session.js';
+import { OFFICES_API } from '../../lib/api/catalogue.js';
 import { listCounters } from '../../lib/api/operations.js';
 import {
   callNextTicket,
@@ -58,7 +63,9 @@ const QUEUE_DENIED = 'You do not have access to this office queue.';
 
 export default function QueuePanel({ user }) {
   const isSuperAdmin = user.role === ROLES.SUPER_ADMIN;
-  const [officeId, setOfficeId] = useState(isSuperAdmin ? '' : user.officeId ?? '');
+  const readOnly = user.role === ROLES.EXECUTIVE;
+  const campus = isSuperAdmin || readOnly;
+  const [officeId, setOfficeId] = useState(campus ? '' : user.officeId ?? '');
   const [offices, setOffices] = useState([]);
   const [officesLoading, setOfficesLoading] = useState(true);
   const [counters, setCounters] = useState([]);
@@ -66,6 +73,7 @@ export default function QueuePanel({ user }) {
 
   // Live board state from GET /api/operations/queue?office_id=
   const [board, setBoard] = useState({ officeId: null, data: null, message: null });
+  const loadSequence = useRef(0);
   const [busy, setBusy] = useState(null); // 'call' | 'issue' | ticket_id
   const busyRef = useRef(null); // mirrors `busy`, set synchronously so a double click/Enter cannot send two requests before a render
 
@@ -91,7 +99,7 @@ export default function QueuePanel({ user }) {
 
   useEffect(() => {
     let active = true;
-    listPublicOffices()
+    (readOnly ? apiFetch(`${OFFICES_API}?monitoring=true`).then((response) => response.items ?? []) : listPublicOffices())
       .then((items) => {
         if (active) setOffices(Array.isArray(items) ? items : []);
       })
@@ -102,7 +110,7 @@ export default function QueuePanel({ user }) {
         if (active) setOfficesLoading(false);
       });
 
-    listCounters(isSuperAdmin ? undefined : user.officeId)
+    listCounters(campus ? undefined : user.officeId)
       .then((res) => {
         if (active) setCounters(Array.isArray(res?.items) ? res.items : []);
       })
@@ -113,7 +121,7 @@ export default function QueuePanel({ user }) {
     return () => {
       active = false;
     };
-  }, [isSuperAdmin, user.officeId]);
+  }, [campus, readOnly, user.officeId]);
 
   const activeOfficeIndex = useMemo(() => {
     if (!officeId) return 0;
@@ -171,14 +179,17 @@ export default function QueuePanel({ user }) {
 
   const load = useCallback(async () => {
     if (!officeId) return;
+    const request = ++loadSequence.current;
     try {
       const data = await getQueueBoard(officeId);
+      if (request !== loadSequence.current) return;
       setBoard({
         officeId,
         data,
         message: null,
       });
     } catch (err) {
+      if (request !== loadSequence.current) return;
       const message = err?.status === 403
         ? QUEUE_DENIED
         : 'The queue could not be loaded. It will try again shortly.';
@@ -208,6 +219,7 @@ export default function QueuePanel({ user }) {
   }, [officeId, load]);
 
   function selectOffice(nextOfficeId) {
+    if (nextOfficeId !== officeId) loadSequence.current += 1;
     setOfficeId(nextOfficeId);
     setSelectedWindow('');
     setEmptyNote(false);
@@ -391,7 +403,7 @@ export default function QueuePanel({ user }) {
         note: ticketNotes[t.ticket_no]
           || (Array.isArray(t.services) && t.services.length > 0 ? t.services.map((s) => s.service_name).join(' · ') : 'Served at counter'),
       }));
-    const skippedInWaiting = (data?.waiting ?? [])
+    const skippedInWaiting = (readOnly ? [] : (data?.waiting ?? []))
       .filter((t) => Number(t.skip_count) > 0 && !recorded.some((r) => r.ticket_no === t.ticket_no))
       .map((t) => ({
         id: `board-skip-${t.ticket_id}`,
@@ -403,15 +415,12 @@ export default function QueuePanel({ user }) {
         note: ticketNotes[t.ticket_no] || `Skipped ${t.skip_count} time${t.skip_count === 1 ? '' : 's'} (re-queued)`,
       }));
     return [...recorded, ...skippedInWaiting, ...servedFromBoard];
-  }, [officeId, historyByOffice, data?.waiting, data?.served_recent, ticketNotes]);
+  }, [officeId, historyByOffice, data?.waiting, data?.served_recent, ticketNotes, readOnly]);
 
   const cancelledHistory = Array.isArray(data?.cancelled) ? data.cancelled : [];
 
-  const regularWaiting = data
-    ? Math.max(0, Number(data.counts.waiting ?? 0) - Number(data.counts.waiting_priority ?? 0))
-    : 0;
 
-  function renderHistoryRow(item, showReinstate) {
+function renderHistoryRow(item, showReinstate) {
     return (
       <li
         key={item.id}
@@ -454,7 +463,7 @@ export default function QueuePanel({ user }) {
               {formatDateTime(item.timestamp)}
             </span>
           ) : null}
-          {showReinstate && item.action === 'SKIPPED' ? (
+          {!readOnly && showReinstate && item.action === 'SKIPPED' ? (
             <Button
               variant="secondary"
               size="sm"
@@ -484,7 +493,7 @@ export default function QueuePanel({ user }) {
               <span>{activeOffice.office_name}</span>
             </span>
 
-            {isSuperAdmin ? (
+            {campus ? (
               <button
                 type="button"
                 data-testid="queue-back-offices"
@@ -492,7 +501,7 @@ export default function QueuePanel({ user }) {
                 className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1 font-sans text-xs font-semibold text-[#202938] transition-colors hover:border-pup-maroon hover:text-pup-maroon focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon"
               >
                 <span aria-hidden="true">&larr;</span>
-                <span>All Offices</span>
+                <span>{readOnly ? 'Back to All Offices' : 'All Offices'}</span>
               </button>
             ) : null}
 
@@ -534,28 +543,15 @@ export default function QueuePanel({ user }) {
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="w-full lg:max-w-md">
             <label
-              htmlFor={isSuperAdmin ? 'queue-office' : undefined}
+              htmlFor={campus ? 'queue-office' : undefined}
               className="block font-sans text-[11px] font-bold uppercase tracking-wider text-[#55637A]"
             >
               Active Service Counter Office
             </label>
 
-            {isSuperAdmin ? (
+            {campus ? (
               <div className="mt-1.5">
-                <select
-                  id="queue-office"
-                  data-testid="queue-office-select"
-                  className="input select-chevron font-sans text-sm font-medium text-[#202938]"
-                  value={officeId}
-                  onChange={(e) => selectOffice(e.target.value)}
-                >
-                  <option value="">Choose an office...</option>
-                  {offices.map((o) => (
-                    <option key={o.office_id} value={o.office_id}>
-                      {o.office_name}
-                    </option>
-                  ))}
-                </select>
+                <QueueOfficeSelect id="queue-office" value={officeId} offices={offices} onChange={selectOffice} placeholder="Choose an office..." />
               </div>
             ) : (
               <div className="mt-1.5 flex items-center gap-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2">
@@ -620,7 +616,7 @@ export default function QueuePanel({ user }) {
         </div>
 
         {/* Quick Office Selection Shortcuts (Super Admin) */}
-        {isSuperAdmin && offices.length > 0 ? (
+        {campus && offices.length > 0 ? (
           <div
             data-testid="queue-quick-jump"
             className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-[#E2E8F0] pt-3.5"
@@ -669,7 +665,7 @@ export default function QueuePanel({ user }) {
             Choose an office to open its live counter queue
           </h2>
           <p className="mt-1 max-w-2xl font-sans text-sm text-[#55637A]">
-            Select any PUP Quezon City service desk below to view waiting visitors, call the next ticket number, or issue a walk-in queue slip.
+            {readOnly ? 'Select a service desk to view its live queue.' : 'Select any PUP Quezon City service desk below to view waiting visitors, call the next ticket number, or issue a walk-in queue slip.'}
           </p>
 
           <div
@@ -707,7 +703,7 @@ export default function QueuePanel({ user }) {
                   </div>
 
                   <div className="mt-4 flex items-center justify-between border-t border-[#E2E8F0] pt-3 font-sans text-xs font-semibold text-[#202938] group-hover:text-pup-maroon">
-                    <span>Open counter console</span>
+                    <span>{readOnly ? 'View queue' : 'Open counter console'}</span>
                     <span aria-hidden="true">&rarr;</span>
                   </div>
                 </button>
@@ -731,99 +727,7 @@ export default function QueuePanel({ user }) {
       {officeId && data ? (
         <>
           {/* 1. Queue Summary KPI Cards (Waiting, Called, Served) */}
-          <section
-            aria-label="Queue summary"
-            className="grid gap-4 sm:grid-cols-3"
-            data-testid="queue-counts"
-          >
-            {/* Waiting Card */}
-            <div className="card flex items-start justify-between p-5">
-              <div>
-                <span className="block font-sans text-[11px] font-bold uppercase tracking-wider text-[#55637A]">
-                  Waiting
-                </span>
-                <p
-                  data-testid="queue-count-waiting"
-                  className="mt-1 font-sans text-3xl font-bold tabular-nums text-[#202938]"
-                >
-                  {data.counts.waiting}
-                </p>
-                <div className="mt-2 flex flex-wrap items-center gap-1.5 font-sans text-xs">
-                  <span className="inline-flex items-center rounded-md border border-[#E2E8F0] bg-[#F4F5F8] px-2 py-0.5 font-semibold tabular-nums text-[#202938]">
-                    {data.counts.waiting_priority} priority
-                  </span>
-                  <span className="text-[#55637A]">&middot; {regularWaiting} regular</span>
-                </div>
-              </div>
-              <div
-                aria-hidden="true"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#F0DDB0] bg-[#FFFBEB] text-[#D97706]"
-              >
-                <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="7.5" cy="6.5" r="2.5" />
-                  <path d="M3 15.5c0-2.2 2-4 4.5-4s4.5 1.8 4.5 4" />
-                  <circle cx="14" cy="7.5" r="2" />
-                  <path d="M13.5 11.8c2 .2 3.5 1.7 3.5 3.7" />
-                </svg>
-              </div>
-            </div>
-
-            {/* Called Card */}
-            <div className="card flex items-start justify-between p-5">
-              <div>
-                <span className="block font-sans text-[11px] font-bold uppercase tracking-wider text-[#55637A]">
-                  Called
-                </span>
-                <p
-                  data-testid="queue-count-called"
-                  className="mt-1 font-sans text-3xl font-bold tabular-nums text-pup-maroon"
-                >
-                  {data.counts.called}
-                </p>
-                <p className="mt-2 font-sans text-xs text-[#55637A]">
-                  {data.called.length > 0
-                    ? `Now serving ${data.called[0].ticket_no} (${activeWindowLabel})`
-                    : 'Counter currently idle'}
-                </p>
-              </div>
-              <div
-                aria-hidden="true"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#F3C5C5] bg-[#FDF2F2] text-pup-maroon"
-              >
-                <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M3 11V9a1 1 0 0 1 1-1h2.5L12 4.5v11L6.5 12H4a1 1 0 0 1-1-1Z" />
-                  <path d="M14.5 7.5a3.5 3.5 0 0 1 0 5" />
-                </svg>
-              </div>
-            </div>
-
-            {/* Served Card */}
-            <div className="card flex items-start justify-between p-5">
-              <div>
-                <span className="block font-sans text-[11px] font-bold uppercase tracking-wider text-[#55637A]">
-                  Served
-                </span>
-                <p
-                  data-testid="queue-count-served"
-                  className="mt-1 font-sans text-3xl font-bold tabular-nums text-emerald-700"
-                >
-                  {data.counts.served}
-                </p>
-                <p className="mt-2 font-sans text-xs text-[#55637A]">
-                  Completed today ({formatDate(data.queue_date) || '-'})
-                </p>
-              </div>
-              <div
-                aria-hidden="true"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700"
-              >
-                <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                  <circle cx="10" cy="10" r="7" />
-                  <path d="m7 10 2 2 4-4" />
-                </svg>
-              </div>
-            </div>
-          </section>
+          <QueueSummary counts={data.counts} called={data.called} queueDate={data.queue_date} activeWindowLabel={activeWindowLabel} />
 
           {/* Today status line (applies to the whole workflow below, not one stage) */}
           <div className="flex flex-wrap items-center gap-2">
@@ -844,7 +748,7 @@ export default function QueuePanel({ user }) {
                 data-testid="queue-empty"
                 aria-live="polite"
               >
-                No one is waiting in the queue. Issue a walk-in ticket to begin.
+                {readOnly ? 'No one is waiting in the queue.' : 'No one is waiting in the queue. Issue a walk-in ticket to begin.'}
               </span>
             ) : null}
           </div>
@@ -859,6 +763,7 @@ export default function QueuePanel({ user }) {
               {/* Left Column: Stage 1 (Issue Ticket) + Stage 2 (Waiting, in call order) */}
               <div data-testid="queue-workflow-left" className="flex min-w-0 flex-col gap-4">
                 {/* Stage 1: Issue Ticket */}
+                {!readOnly ? (
                 <QueueWorkflowStage
                   stage={1}
                   eyebrow="Stage 1 of 5"
@@ -959,10 +864,12 @@ export default function QueuePanel({ user }) {
                   </div>
                 </QueueWorkflowStage>
 
+                ) : null}
+
                 {/* Stage 2: Waiting */}
                 <QueueWorkflowStage
                   stage={2}
-                  eyebrow="Stage 2 of 5"
+                  eyebrow={readOnly ? null : 'Stage 2 of 5'}
                   title="Waiting, in call order"
                   headingId="queue-waiting-heading"
                   data-testid="queue-stage-2"
@@ -990,18 +897,14 @@ export default function QueuePanel({ user }) {
                         title="No Visitors Waiting"
                         className="flex flex-col justify-center"
                       >
-                        Issue a walk-in ticket using Stage 1, or wait for a visitor to take a ticket.
+                        {readOnly ? 'There are no visitors waiting.' : 'Issue a walk-in ticket using Stage 1, or wait for a visitor to take a ticket.'}
                       </EmptyState>
                     ) : (
                       <ol className="grid gap-2.5">
                         {data.waiting.map((t, i) => {
                           const staffNote = ticketNotes[t.ticket_no] || t.note || null;
                           return (
-                            <li
-                              key={t.ticket_id}
-                              data-testid="waiting-ticket"
-                              className="rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-3 transition-colors hover:border-slate-300"
-                            >
+                            <QueueTicketCard key={t.ticket_id} kind="waiting">
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <div className="flex flex-wrap items-center gap-2">
                                   <span className="inline-flex h-5 min-w-5 items-center justify-center rounded bg-[#F4F5F8] px-1.5 font-sans text-xs font-bold tabular-nums text-[#55637A]">
@@ -1029,6 +932,7 @@ export default function QueuePanel({ user }) {
                                 </p>
                               ) : null}
 
+                              {!readOnly ? (
                               <div className="mt-2.5 flex justify-end">
                                 <button
                                   type="button"
@@ -1041,7 +945,8 @@ export default function QueuePanel({ user }) {
                                   Cancel / Remove
                                 </button>
                               </div>
-                            </li>
+                              ) : null}
+                            </QueueTicketCard>
                           );
                         })}
                       </ol>
@@ -1055,8 +960,8 @@ export default function QueuePanel({ user }) {
                 {/* Stage 3: Call Next */}
                 <QueueWorkflowStage
                   stage={3}
-                  eyebrow="Stage 3 of 5"
-                  title="Call Next"
+                  eyebrow={readOnly ? null : 'Stage 3 of 5'}
+                  title={readOnly ? 'Next eligible ticket' : 'Call Next'}
                   headingId="queue-call-next-heading"
                   tone={data.queue_empty ? 'muted' : 'default'}
                   data-testid="queue-stage-3"
@@ -1088,7 +993,7 @@ export default function QueuePanel({ user }) {
                       )}
                     </div>
 
-                    {data.waiting[0] ? (
+                    {!readOnly ? (data.waiting[0] ? (
                       <Button
                         data-testid="queue-call-next"
                         onClick={callNext}
@@ -1111,14 +1016,14 @@ export default function QueuePanel({ user }) {
                       >
                         Call Next Ticket
                       </Button>
-                    )}
+                    )) : null}
                   </div>
                 </QueueWorkflowStage>
 
                 {/* Stage 4: Now Serving */}
                 <QueueWorkflowStage
                   stage={4}
-                  eyebrow="Stage 4 of 5"
+                  eyebrow={readOnly ? null : 'Stage 4 of 5'}
                   title="Called / Now Serving"
                   headingId="queue-called-heading"
                   data-testid="queue-stage-4"
@@ -1155,18 +1060,14 @@ export default function QueuePanel({ user }) {
                       >
                         {data.waiting.length === 0
                           ? 'The waiting queue is currently empty.'
-                          : 'Use Stage 3 to call the next waiting visitor.'}
+                          : (readOnly ? 'No ticket is currently being served.' : 'Use Stage 3 to call the next waiting visitor.')}
                       </EmptyState>
                     ) : (
                       <ul className="space-y-3">
                         {data.called.map((t) => {
                           const staffNote = ticketNotes[t.ticket_no] || t.note || null;
                           return (
-                            <li
-                              key={t.ticket_id}
-                              data-testid="called-ticket"
-                              className="rounded-xl border border-[#F3C5C5] bg-[#FDF2F2]/40 p-4"
-                            >
+                            <QueueTicketCard key={t.ticket_id} kind="called">
                               <div className="flex flex-col gap-3">
                                 <div>
                                   <div className="flex flex-wrap items-center gap-2">
@@ -1194,6 +1095,7 @@ export default function QueuePanel({ user }) {
                                   </p>
                                 </div>
 
+                                {!readOnly ? (
                                 <div className="flex flex-wrap items-center gap-2">
                                   <Button
                                     variant="secondary"
@@ -1214,8 +1116,9 @@ export default function QueuePanel({ user }) {
                                     Start Transaction
                                   </Link>
                                 </div>
+                                ) : null}
                               </div>
-                            </li>
+                            </QueueTicketCard>
                           );
                         })}
                       </ul>
@@ -1227,7 +1130,7 @@ export default function QueuePanel({ user }) {
               {/* Stage 5: Recently Served (Full-Width Bottom Section) */}
               <QueueWorkflowStage
                 stage={5}
-                eyebrow="Stage 5 of 5"
+                eyebrow={readOnly ? null : 'Stage 5 of 5'}
                 title="Recently Served"
                 headingId="queue-recently-served-heading"
                 data-testid="queue-stage-5"
@@ -1256,11 +1159,12 @@ export default function QueuePanel({ user }) {
                           : 'font-medium text-[#55637A] hover:text-[#202938]'
                       }`}
                     >
-                      <span>Served &amp; Skipped</span>
+                      <span>{readOnly ? 'Recently served' : 'Served & Skipped'}</span>
                       <span className="rounded-full bg-[#F4F5F8] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#55637A]">
                         {officeHistory.length}
                       </span>
                     </button>
+                    {!readOnly ? (
                     <button
                       type="button"
                       role="tab"
@@ -1278,6 +1182,7 @@ export default function QueuePanel({ user }) {
                         {cancelledHistory.length}
                       </span>
                     </button>
+                    ) : null}
                   </div>
 
                   {historyTab === 'CANCELLED' ? (
@@ -1356,7 +1261,7 @@ export default function QueuePanel({ user }) {
                         className="mt-3 flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 text-left font-sans text-xs font-semibold text-[#202938] transition-colors hover:bg-[#F4F5F8] focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon"
                       >
                         <span>
-                          Recently served and skipped tickets ({officeHistory.length})
+                          {readOnly ? 'Recently served tickets' : 'Recently served and skipped tickets'} ({officeHistory.length})
                         </span>
                         <svg
                           aria-hidden="true"
@@ -1378,11 +1283,11 @@ export default function QueuePanel({ user }) {
                           className="mt-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 sm:p-4"
                         >
                           <p className="mb-2.5 font-sans text-[11px] text-[#55637A]">
-                            Reinstate skipped visitors if they return.
+                            {readOnly ? 'Tickets served today.' : 'Reinstate skipped visitors if they return.'}
                           </p>
                           {officeHistory.length === 0 ? (
                             <EmptyState surface="plain" size="compact" icon="clock" title="No Queue Activity Yet">
-                              No served or skipped tickets have been logged today yet.
+                              {readOnly ? 'No served tickets have been logged today.' : 'No served or skipped tickets have been logged today yet.'}
                             </EmptyState>
                           ) : (
                             <ul className="divide-y divide-[#E2E8F0] rounded-xl border border-[#E2E8F0] bg-white">

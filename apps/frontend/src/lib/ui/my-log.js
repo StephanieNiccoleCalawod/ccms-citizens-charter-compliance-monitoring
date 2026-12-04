@@ -26,9 +26,13 @@ const MY_PART_LABEL = Object.freeze({ STARTED: 'Started', ENDED: 'Ended', STARTE
 /** Display label for the Transaction Report's Result column. */
 function rowOutcome(row) {
   if (row.status !== 'COMPLETED') return '—';
-  if (row.result === 'EARLY') return 'Early';
+  if (row.result === 'EARLY' || row.result === 'LATE') {
+    const label = row.result === 'EARLY' ? 'Early' : 'Late';
+    if (row.standard_unit === 'days' && row.variance_days != null) return `${label} (${row.variance_days} ${row.variance_days === 1 ? 'day' : 'days'})`;
+    if (Number.isFinite(row.variance_minutes)) return `${label} (${minutesText(Math.abs(row.variance_minutes))})`;
+    return label;
+  }
   if (row.result === 'ON_TIME') return 'On time';
-  if (row.result === 'LATE') return 'Late';
   return '—';
 }
 

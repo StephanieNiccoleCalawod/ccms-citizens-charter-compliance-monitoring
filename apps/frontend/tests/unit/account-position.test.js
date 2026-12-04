@@ -90,10 +90,12 @@ describe('Add Account and Edit Account', () => {
 
   it('a position over the limit is refused before sending, and the service\'s own message is shown under the field', () => {
     assert.match(accounts, /const tooLong = positionError\(form\.position\);/);
-    assert.match(accounts, /setFieldErrors\(\{ position: tooLong \}\)/);
+    assert.match(accounts, /position: tooLong/);
+    assert.match(accounts, /setFieldErrors\(clientErrors\)/);
     assert.match(accounts, /<FieldError id="position-error">\{fieldErrors\.position\}<\/FieldError>/);
     assert.match(accounts, /aria-invalid=\{fieldErrors\.position/);
-    assert.match(accounts, /setFieldErrors\(err\.details && typeof err\.details === 'object' \? err\.details : \{\}\)/, 'Identity\'s field problems still map to their fields');
+    assert.match(accounts, /setFieldErrors\(serverErrors\)/, 'Identity\'s field problems still map to their fields');
+    assert.match(accounts, /accountServerFieldErrors\(err\)/, 'Identity\'s duplicate-email and field errors map cleanly');
     assert.match(accounts, /positionError\(form\.position\) \? 'font-semibold text-red-700'/, 'the counter turns red over the limit');
   });
 

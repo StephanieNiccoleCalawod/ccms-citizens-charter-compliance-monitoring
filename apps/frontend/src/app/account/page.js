@@ -75,7 +75,7 @@ function MyAccount() {
           signIn={me.sign_in}
           headerRight={showPasswordForm(me.sign_in) ? (
             <>
-              <Button ref={changePasswordBtnRef} variant="secondary" onClick={() => setPasswordModalOpen(true)} data-testid="change-password-open">
+              <Button ref={changePasswordBtnRef} variant="primary" onClick={() => setPasswordModalOpen(true)} data-testid="change-password-open">
                 Change password
               </Button>
               <ChangePasswordModal open={passwordModalOpen} onClose={() => setPasswordModalOpen(false)} returnFocusRef={changePasswordBtnRef} />

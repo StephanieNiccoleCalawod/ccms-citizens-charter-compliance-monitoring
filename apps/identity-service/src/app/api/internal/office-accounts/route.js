@@ -11,13 +11,14 @@ export const GET = route(async (request) => {
   requireServiceKey(request);
   const params = new URL(request.url).searchParams;
   const officeId = params.get('office_id');
-  if (!isUuid(officeId) || [...params.keys()].some((key) => key !== 'office_id')) {
+  const allOffices = params.get('all_offices') === 'true';
+  if ((!isUuid(officeId) && !allOffices) || (allOffices && (officeId !== null || params.getAll('all_offices').length !== 1)) || [...params.keys()].some((key) => !['office_id', 'all_offices'].includes(key)) || (params.has('all_offices') && !allOffices)) {
     throw Errors.validation('Give one office_id', { office_id: 'office_id must be a valid id' });
   }
   const items = await (await getDb()).query(
     `SELECT account_id, role_key AS role, full_name, position
        FROM accounts
-      WHERE office_id = $1 AND is_active = true AND role_key IN ($2, $3)
+      WHERE ($1::uuid IS NULL OR office_id = $1) AND is_active = true AND role_key IN ($2, $3)
       ORDER BY account_id`,
     [officeId, ROLES.OFFICE_HEAD, ROLES.OFFICE_STAFF],
   );

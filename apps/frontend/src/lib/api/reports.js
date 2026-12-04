@@ -25,6 +25,10 @@ const PERSONAL_REPORTS_API = `${REPORTS_API}/personal`;
 export const SERVICE_DETAIL_API = `${REPORTS_API}/service-detail`;
 
 export const generateReport = (body, fetcher = apiFetch) => fetcher(REPORTS_API, { method: 'POST', body });
+export const previewOfficeReport = (body, fetcher = apiFetch) => generateReport({ ...body, preview: true }, fetcher);
+export const publishOfficePreview = (publishPreviewToken, fetcher = apiFetch) => generateReport({ publishPreviewToken }, fetcher);
+export const saveOfficeReport = (previewToken, fetcher = apiFetch) => generateReport({ previewToken }, fetcher);
+export const saveExistingOfficeReport = (saveReportId, fetcher = apiFetch) => generateReport({ saveReportId }, fetcher);
 export const listReports = ({ officeId, periodType, status, page, pageSize } = {}, fetcher = apiFetch) =>
   fetcher(`${REPORTS_API}${toQuery({ office_id: officeId, period_type: periodType, status, page, page_size: pageSize })}`);
 export const getReport = (id, fetcher = apiFetch) => fetcher(one(id));
@@ -55,6 +59,15 @@ export async function downloadReportFile(id, format = 'csv', { fetchImpl = fetch
   const disposition = response.headers?.get?.('content-disposition') ?? '';
   const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? `report.${format}`;
   return { blob: await response.blob(), filename };
+}
+
+export async function downloadOfficePreview(previewToken, format, { fetchImpl = fetch, token } = {}) {
+  if (!Object.hasOwn(EXPORT_FORMAT_LABEL, format)) throw new Error('Unsupported report export format');
+  const bearer = token ?? (await getAccessToken());
+  const response = await fetchImpl(`${REPORTS_API}/preview-export`, { method: 'POST', headers: { authorization: `Bearer ${bearer}`, 'content-type': 'application/json' }, body: JSON.stringify({ previewToken, format }) });
+  if (!response.ok) { const err = new Error('The report could not be downloaded. Please try again.'); err.status = response.status; throw err; }
+  const disposition = response.headers?.get?.('content-disposition') ?? '';
+  return { blob: await response.blob(), filename: /filename="([^"]+)"/.exec(disposition)?.[1] ?? `report.${format}` };
 }
 
 export const downloadReportCsv = (id, options) => downloadReportFile(id, 'csv', options);

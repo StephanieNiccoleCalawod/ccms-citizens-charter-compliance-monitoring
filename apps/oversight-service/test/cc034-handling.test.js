@@ -50,7 +50,11 @@ describe('access', () => {
     assert.equal((await list(tokens.officeHeadA, `?office_id=${OFFICE_B}`)).status, 403);
   });
   it('Super Admin and Executive see every office; the Executive cannot act', async () => {
-    await insert(OFFICE_A); const b = await insert(OFFICE_B);
+    const a = await insert(OFFICE_A); const b = await insert(OFFICE_B);
+    assert.equal((await get(tokens.executive, a)).status, 200);
+    assert.equal((await get(tokens.executive, b)).status, 200);
+    assert.deepEqual((await list(tokens.executive, `?office_id=${OFFICE_A}`)).body.items.map((c) => c.complaint_id), [a]);
+    assert.deepEqual((await list(tokens.executive, `?office_id=${OFFICE_B}`)).body.items.map((c) => c.complaint_id), [b]);
     assert.equal((await list(tokens.superAdmin)).body.total, 2);
     assert.equal((await list(tokens.executive)).body.total, 2);
     assert.equal((await ack(tokens.executive, b)).status, 403);

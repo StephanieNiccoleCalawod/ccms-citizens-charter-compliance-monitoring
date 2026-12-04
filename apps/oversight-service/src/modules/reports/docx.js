@@ -104,7 +104,7 @@ export async function reportToDocx(report) {
     title: `${REPORT_TITLE} - ${report.office_name ?? ''}`.trim(),
     styles: { default: { document: { run: { font: BODY, size: 20 } } } },
     sections: [{
-      properties: { page: { size: { orientation: PageOrientation.LANDSCAPE }, margin: { top: 720, bottom: 720, left: 900, right: 900 } } },
+      properties: { page: { size: { orientation: PageOrientation.PORTRAIT }, margin: { top: 720, bottom: 720, left: 900, right: 900 } } },
       children,
     }],
   });

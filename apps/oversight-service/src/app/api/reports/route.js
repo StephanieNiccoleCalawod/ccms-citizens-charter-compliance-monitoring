@@ -1,7 +1,7 @@
 import { ROLES, json, readJson, requirePermission, route } from 'ccms-shared';
 import { requireReportRead } from '../../../lib/switches.js';
 import { getDb } from '../../../lib/data-source.js';
-import { generateReport, listReports } from '../../../modules/reports/reports.js';
+import { generateReport, listReports, publishReportPreview, saveExistingReport, saveReportPreview } from '../../../modules/reports/reports.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,6 +20,12 @@ export const GET = route(async (request) => {
 
 export const POST = route(async (request) => {
   const user = await canGenerate(request);
-  const report = await generateReport(await getDb(), user, await readJson(request), { authorization: request.headers.get('authorization') });
+  const body = await readJson(request);
+  const report = body.publishPreviewToken
+    ? await publishReportPreview(await getDb(), user, body.publishPreviewToken)
+    : body.previewToken
+    ? await saveReportPreview(await getDb(), user, body.previewToken)
+    : body.saveReportId ? await saveExistingReport(await getDb(), user, body.saveReportId)
+      : await generateReport(await getDb(), user, body, { authorization: request.headers.get('authorization'), preview: body.preview === true });
   return json(report, 200, { 'cache-control': 'no-store' });
 });

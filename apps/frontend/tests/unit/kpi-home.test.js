@@ -160,9 +160,9 @@ describe('CC036 / CC037 KPI home rules', () => {
 
 describe('Office Home redirect and Campus Home pages', () => {
   const home = read('components/home/KpiHome.js');
-  it('Campus Home uses KpiHome and Office Home redirects to the Dashboard', () => {
+  it('Campus Home and Office Home redirect to the Dashboard', () => {
     const campus = read('app/campus/page.js');
-    assert.match(campus, /KpiHome/);
+    assert.match(campus, /router\.replace\('\/'\)/);
     assert.doesNotMatch(campus, /coming in a later sprint/);
     const office = read('app/office/page.js');
     assert.match(office, /router\.replace\('\/'\)/);

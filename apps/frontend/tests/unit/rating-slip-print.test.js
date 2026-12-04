@@ -144,7 +144,7 @@ describe('buildRatingSlipHtml', () => {
     // The shared official letterhead (same wording as PrintLetterhead.js) is embedded for every slip.
     assert.ok(html.includes('data-testid="print-letterhead-header"'));
     assert.ok(html.includes('data-testid="print-letterhead-footer"'));
-    assert.ok(html.includes('Polytechnic University of the Philippines'));
+    assert.ok(html.includes('OLYTECHNIC <span class="initial">U</span>NIVERSITY'));
     assert.ok(html.includes('/pup-logo.png'));
     assert.ok(html.includes('/1280px-Bagong_Pilipinas_Logo.svg.png'));
     assert.ok(html.includes('/pup-accreditation-marks.png'));
@@ -159,7 +159,7 @@ describe('buildRatingSlipHtml', () => {
     assert.match(html, /\.print-header::after, \.print-footer::before\s*\{[^}]*left:\s*10mm;[^}]*right:\s*10mm;[^}]*border-bottom:\s*0\.5pt solid #A6A6A6;/s);
     assert.equal(html.includes('#800000'), false);
     // The @page margin that used to carry the slip's left/right whitespace now comes from the body padding.
-    assert.ok(html.includes('padding: 30mm 10mm 26mm;'));
+    assert.ok(html.includes('padding: 36mm 10mm 34mm;'));
   });
 });
 

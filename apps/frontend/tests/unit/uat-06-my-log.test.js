@@ -63,6 +63,13 @@ describe('myLogRow / myLogRows (UAT-06)', () => {
     assert.equal(myLogRow({ ...row, result: 'EARLY' }).outcome, 'Early');
   });
 
+  it('shows the working-time variance for new results while keeping old snapshots readable', () => {
+    assert.equal(myLogRow({ ...row, result: 'EARLY', variance_minutes: -10 }).outcome, 'Early (10 min)');
+    assert.equal(myLogRow({ ...row, result: 'LATE', variance_minutes: 75 }).outcome, 'Late (1 h 15 min)');
+    assert.equal(myLogRow({ ...row, result: 'LATE', variance_minutes: 960, standard_unit: 'days', variance_days: 2 }).outcome, 'Late (2 days)');
+    assert.equal(myLogRow({ ...row, result: 'ON_TIME', variance_minutes: 0 }).outcome, 'On time');
+  });
+
   it('uses an em dash when there is no completed timing result', () => {
     for (const status of ['IN_PROGRESS', 'ON_HOLD', 'CANCELLED']) {
       assert.equal(myLogRow({ ...row, status }).outcome, '—');
@@ -198,5 +205,11 @@ describe('wiring: MyLogReport and MyLogSheet (UAT-06)', () => {
 
   it('never prints a client name, e-mail or student number column', () => {
     assert.doesNotMatch(sheet, /client_name|client_email|student_no/);
+  });
+
+  it('offers the shared download menu for transaction reports', () => {
+    const reportView = read('src/components/reports/ReportView.js');
+    assert.match(sheet, /<DownloadReportMenu[^>]*my-log-download-menu/);
+    assert.match(reportView, /<DownloadReportMenu[^>]*transaction-report-download-menu/);
   });
 });

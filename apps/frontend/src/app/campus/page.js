@@ -1,14 +1,13 @@
-'use client';
-
+﻿'use client';
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import { ROLES } from 'ccms-shared/roles';
 import AppShell from '../../components/layout/AppShell.js';
-import KpiHome from '../../components/home/KpiHome.js';
-
-// Campus Home (CC037): campus-wide tiles for a period and one row per office. No per-staff figures for the Executive.
+function Redirect() {
+  const router = useRouter();
+  useEffect(() => { router.replace('/'); }, [router]);
+  return <p role="status">Opening Dashboard…</p>;
+}
 export default function CampusHome() {
-  return (
-    <AppShell title="Campus Home" subtitle="Campus-wide compliance with the Citizen's Charter." allowedRoles={[ROLES.EXECUTIVE]}>
-      {(user) => <KpiHome user={user} />}
-    </AppShell>
-  );
+  return <AppShell title="Dashboard" allowedRoles={[ROLES.EXECUTIVE]}><Redirect /></AppShell>;
 }

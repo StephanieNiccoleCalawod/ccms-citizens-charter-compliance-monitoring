@@ -383,6 +383,28 @@ describe('CC039 AC3: Call next and Skip', () => {
     assert.equal((await callNextTicket(env.ds, { now }, staff(USERS.staffA), {})).queue_empty, true, "yesterday's tickets are not called");
   });
 
+  it('Executive reads waiting and called tickets in two offices', async () => {
+    await takePublic({ office_id: OFFICE_A }, 1);
+    await takePublic({ office_id: OFFICE_B }, 2);
+    await callNext({}, tokens.officeStaffA);
+    const a = await board(`?office_id=${OFFICE_A}`, tokens.executive);
+    const b = await board(`?office_id=${OFFICE_B}`, tokens.executive);
+    assert.equal(a.status, 200); assert.equal(b.status, 200);
+    assert.equal(a.body.counts.called, 1); assert.equal(a.body.counts.waiting, 0);
+    assert.equal(b.body.counts.waiting, 1); assert.equal(b.body.counts.called, 0);
+    assert.equal(a.body.called[0].office_id, OFFICE_A);
+    assert.equal(b.body.waiting[0].office_id, OFFICE_B);
+    assert.equal(a.body.queue_empty, true);
+    assert.ok(Array.isArray(a.body.served_recent));
+    assert.equal(Object.hasOwn(a.body.called[0], 'cancel_reason'), false);
+    assert.equal((await callNext({}, tokens.officeStaffB)).status, 200);
+    const refreshed = await board(`?office_id=${OFFICE_B}`, tokens.executive);
+    assert.equal(refreshed.body.counts.waiting, 0);
+    assert.equal(refreshed.body.counts.called, 1);
+    assert.equal(refreshed.body.called[0].office_id, OFFICE_B);
+    assert.equal((await board(`?office_id=${OFFICE_A}`, tokens.executive)).body.counts.called, 1);
+  });
+
   it('unauthorised and cross-office actions are refused on the server', async () => {
     await takePublic({ office_id: OFFICE_A });
     const called = (await callNext()).body.ticket;
@@ -392,8 +414,8 @@ describe('CC039 AC3: Call next and Skip', () => {
     assert.equal((await call(callNextRoute, req('POST', '/queue/call-next', { body: {} }))).status, 401);
     assert.equal((await call(staffIssueRoute, req('POST', '/queue/tickets', { body: {} }))).status, 401);
     assert.equal((await call(skipRoute, req('POST', `/queue/tickets/${called.ticket_id}/skip`, { body: {} }), ctx(called.ticket_id))).status, 401);
-    // Executive: no queue access at all.
-    assert.equal((await board(`?office_id=${OFFICE_A}`, tokens.executive)).status, 403);
+    // Executive can read queues but cannot change them.
+    assert.equal((await board(`?office_id=${OFFICE_A}`, tokens.executive)).status, 200);
     assert.equal((await callNext({ office_id: OFFICE_A }, tokens.executive)).status, 403);
     assert.equal((await takeStaff({ office_id: OFFICE_A }, tokens.executive)).status, 403);
     assert.equal((await skip(called.ticket_id, {}, tokens.executive)).status, 403);

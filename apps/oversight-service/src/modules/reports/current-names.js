@@ -3,7 +3,7 @@ export async function withCurrentPublisherNames(rows, { env = process.env, fetch
   const base = String(env.IDENTITY_URL ?? '').trim().replace(/\/+$/, '');
   if (!base || !env.SERVICE_KEY) return rows;
   const names = new Map();
-  const ids = [...new Set(rows.filter((r) => Object.hasOwn(r, 'published_by_name')).map((r) => r.published_by).filter(Boolean))];
+  const ids = [...new Set(rows.flatMap((r) => [r.published_by, r.generated_by]).filter(Boolean))];
   for (let offset = 0; offset < ids.length; offset += 8) {
     await Promise.all(ids.slice(offset, offset + 8).map(async (id) => {
       try {
@@ -17,6 +17,8 @@ export async function withCurrentPublisherNames(rows, { env = process.env, fetch
       } catch { /* Stored copy remains available during Identity outages. */ }
     }));
   }
-  return rows.map((r) => Object.hasOwn(r, 'published_by_name') && names.has(r.published_by)
-    ? { ...r, published_by_name: names.get(r.published_by) } : r);
+  return rows.map((r) => ({ ...r,
+    ...(Object.hasOwn(r, 'published_by_name') && names.has(r.published_by) ? { published_by_name: names.get(r.published_by) } : {}),
+    ...(r.generated_by && names.has(r.generated_by) ? { generated_by_name: names.get(r.generated_by) } : {}),
+  }));
 }

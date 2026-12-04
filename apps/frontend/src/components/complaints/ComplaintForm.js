@@ -3,9 +3,6 @@
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import ErrorBanner from '../feedback/ErrorBanner.js';
-import PublicHeader from '../layout/PublicHeader.js';
-import PageBack from '../ui/PageBack.js';
-import PublicFooter from '../layout/PublicFooter.js';
 import { checkTrackingNumber, fileComplaint } from '../../lib/api/complaints.js';
 import { CATEGORIES, EMPTY_FORM, LIMITS, TRACKING_NOT_FOUND, TRACKING_REQUIRED, describeFailure, formErrors, foundLine, privacyNoticeUrl, remaining } from '../../lib/ui/complaints.js';
 
@@ -75,15 +72,10 @@ export default function ComplaintForm({ initialTracking = '' }) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50">
-      <PublicHeader />
-      <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8">
-        <div className="mb-4">
-          <PageBack href="/" data-testid="complaint-back-link">Back to home</PageBack>
-        </div>
+    <div>
         {done ? (
-          <section className="card space-y-3 p-6" role="status" data-testid="complaint-done">
-            <h1 className="text-xl font-bold text-maroon-950">Your complaint was received</h1>
+          <section className="space-y-3" role="status" data-testid="complaint-done">
+            <h2 className="text-xl font-bold text-maroon-950">Your complaint was received</h2>
             <p className="text-sm text-slate-700">Your reference number is:</p>
             <p className="text-2xl font-bold tracking-wide text-maroon-900" data-testid="complaint-reference">{done.reference}</p>
             <p className="text-sm text-slate-700">Keep this number. You need it to check the status of your complaint.</p>
@@ -93,9 +85,9 @@ export default function ComplaintForm({ initialTracking = '' }) {
           </section>
         ) : (
           <div className="space-y-4">
-            <form className="card space-y-4 p-6" onSubmit={runCheck} noValidate data-testid="complaint-step-1">
+            <form className="space-y-4" onSubmit={runCheck} noValidate data-testid="complaint-step-1">
               <div>
-                <h1 className="text-xl font-bold text-maroon-950">File a complaint</h1>
+                <h2 className="text-xl font-bold text-maroon-950">File a complaint</h2>
                 <p className="mt-1 text-sm text-slate-600">You do not need an account. First, confirm the transaction your complaint is about.</p>
               </div>
               <div>
@@ -116,7 +108,7 @@ export default function ComplaintForm({ initialTracking = '' }) {
             </form>
 
             {check.status === 'found' ? (
-              <form className="card space-y-4 p-6" onSubmit={submit} noValidate data-testid="complaint-form">
+              <form className="space-y-4" onSubmit={submit} noValidate data-testid="complaint-form">
                 <ErrorBanner message={banner} onDismiss={() => setBanner('')} />
                 <div>
                   <p className="label">Office and service</p>
@@ -163,8 +155,6 @@ export default function ComplaintForm({ initialTracking = '' }) {
             <p className="text-sm"><Link href="/complaint/status" className="btn-link">Already filed? Check the status</Link></p>
           </div>
         )}
-      </main>
-      <PublicFooter />
     </div>
   );
 }

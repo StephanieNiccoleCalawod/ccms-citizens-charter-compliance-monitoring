@@ -94,12 +94,14 @@ describe('CC001 create account', () => {
     assert.notEqual(rows[0].password_hash, rows[1].password_hash);
   });
 
-  it('AC2: a duplicate email (any letter case) is rejected with 409 "Email already in use"', async () => {
+  it('AC2: a duplicate email (any letter case or outer spaces) is rejected with 409 EMAIL_TAKEN "An account already uses this email address."', async () => {
     await create(valid({ email: 'dupe@pup.edu.ph' }));
-    for (const email of ['dupe@pup.edu.ph', 'DUPE@pup.edu.ph']) {
+    for (const email of ['dupe@pup.edu.ph', 'DUPE@pup.edu.ph', '  DUPE@PUP.EDU.PH  ']) {
       const { response, body } = await create(valid({ email }));
       assert.equal(response.status, 409);
-      assert.equal(body.error.message, 'Email already in use');
+      assert.equal(body.error.code, 'EMAIL_TAKEN');
+      assert.equal(body.error.message, 'An account already uses this email address.');
+      assert.equal(body.error.details.email, 'An account already uses this email address.');
     }
   });
 
@@ -224,7 +226,49 @@ describe('CC001 create account', () => {
     assert.equal(response.status, 400);
     const fields = Object.keys(body.error.details);
     for (const f of ['full_name', 'email', 'password']) assert.ok(fields.includes(f), `${f} should be reported`);
+    assert.equal(body.error.details.email, 'Enter a valid email address.');
     assert.ok(!fields.includes('employee_no'), 'DEF-19 / F6: the employee number is optional');
+
+    for (const blank of ['', '   ', null, undefined]) {
+      const res = await create(valid({ email: blank }));
+      assert.equal(res.response.status, 400, `blank email ${JSON.stringify(blank)} should return 400`);
+      assert.equal(res.body.error.details.email, 'Enter an email address.');
+    }
+
+    const malformed = [
+      'nope',
+      'ana@',
+      '@pup.edu.ph',
+      'ana@pup',
+      'ana@.pup.edu.ph',
+      'ana@pup..edu.ph',
+      '.ana@pup.edu.ph',
+      'ana.@pup.edu.ph',
+      'ana..cruz@pup.edu.ph',
+      'ana@-pup.edu.ph',
+      'ana@pup.c',
+      'ana cruz@pup.edu.ph',
+      `${'a'.repeat(65)}@pup.edu.ph`,
+      `${'a'.repeat(64)}@${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(63)}.com`,
+      123,
+    ];
+    for (const bad of malformed) {
+      const res = await create(valid({ email: bad }));
+      assert.equal(res.response.status, 400, `malformed email ${JSON.stringify(bad)} should return 400`);
+      assert.equal(res.body.error.details.email, 'Enter a valid email address.');
+    }
+  });
+
+  it('trims outer spaces, normalizes email case, allows external domains, and preserves password sign-in', async () => {
+    const pup = await create(valid({ email: '  New.Staff+1@pup.edu.ph  ' }));
+    assert.equal(pup.response.status, 201);
+    assert.equal(pup.body.account.email, 'new.staff+1@pup.edu.ph');
+    assert.equal((await login('new.staff+1@pup.edu.ph', PASSWORD)).status, 200);
+    assert.equal((await login('  NEW.STAFF+1@PUP.EDU.PH  ', PASSWORD)).status, 200);
+
+    const ext = await create(valid({ email: 'external.user@gmail.com' }));
+    assert.equal(ext.response.status, 201);
+    assert.equal(ext.body.account.email, 'external.user@gmail.com');
   });
 
   it('records ACCOUNT_CREATED with the after-value and never the password hash', async () => {
@@ -277,7 +321,9 @@ describe('CC002 edit, deactivate and reset', () => {
     }
     const clash = await update(a.account.account_id, { employee_no: a.account.employee_no, full_name: 'X', email: b.account.email, role: a.account.role, office_id: a.account.office_id });
     assert.equal(clash.response.status, 409);
-    assert.equal(clash.body.error.message, 'Email already in use');
+    assert.equal(clash.body.error.code, 'EMAIL_TAKEN');
+    assert.equal(clash.body.error.message, 'An account already uses this email address.');
+    assert.equal(clash.body.error.details.email, 'An account already uses this email address.');
   });
 
   it('AC3: a deactivated account cannot sign in and its session cannot be refreshed', async () => {

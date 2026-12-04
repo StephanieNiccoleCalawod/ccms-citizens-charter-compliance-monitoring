@@ -1,0 +1,14 @@
+﻿'use client';
+
+import RowActionMenu from '../ui/RowActionMenu.js';
+
+export default function DownloadReportMenu({ onCsv, onXlsx, onDocx, onPrint = () => window.print(), disabled = false, testId = 'report-download-menu' }) {
+  const items = [
+    { label: 'Download CSV (.csv)', onSelect: onCsv },
+    { label: 'Download Excel (.xlsx)', onSelect: onXlsx },
+    { label: 'Download Word (.docx)', onSelect: onDocx },
+    { label: 'Print / Save as PDF', onSelect: onPrint },
+  ].filter((item) => item.onSelect);
+  return <RowActionMenu label="Download report" triggerClassName="btn-outline inline-flex items-center gap-2 bg-white" disabled={disabled}
+    data-testid={testId} trigger={<><span>Download report</span><svg aria-hidden="true" className="h-4 w-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2"><path d="m5 7 5 5 5-5" /></svg></>} items={items} />;
+}

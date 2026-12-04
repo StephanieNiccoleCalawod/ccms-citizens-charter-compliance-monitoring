@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { ROLES } from 'ccms-shared/roles';
 import AccountShell from '../../../components/layout/AccountShell.js';
 import ConfirmDialog from '../../../components/dialogs/ConfirmDialog.js';
 import StatusBanner from '../../../components/feedback/StatusBanner.js';
@@ -238,6 +239,7 @@ export function SettingsManager({ user }) {
 export default function TransactionSettingsPage() {
   return (
     <AccountShell
+      allowedRoles={[ROLES.SUPER_ADMIN, ROLES.OFFICE_HEAD, ROLES.OFFICE_STAFF]}
       title="Transaction settings"
       subtitle="How transactions behave: hold, counters and automatic closing."
       breadcrumb={[{ label: 'Settings', href: '/settings' }, { label: 'Transaction Settings' }]}

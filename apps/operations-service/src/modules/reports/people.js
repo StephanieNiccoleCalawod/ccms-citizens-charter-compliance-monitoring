@@ -68,7 +68,7 @@ export async function fetchOfficePeople(officeId, { fetcher = fetch } = {}) {
   try {
     const base = identityBaseUrl();
     if (!base || !process.env.SERVICE_KEY) throw new Error('Identity not configured');
-    const r = await fetcher(`${base}/internal/office-accounts?office_id=${encodeURIComponent(officeId)}`, {
+    const r = await fetcher(`${base}/internal/office-accounts?${officeId ? `office_id=${encodeURIComponent(officeId)}` : 'all_offices=true'}`, {
       headers: { accept: 'application/json', 'x-service-key': process.env.SERVICE_KEY }, signal: AbortSignal.timeout(5000),
     });
     if (!r.ok) throw new Error('Identity unavailable');
@@ -106,7 +106,7 @@ export const PEOPLE_COMPLAINT_SQL = `SELECT t.started_by, upper(t.tracking_no) A
 // office_id ($1) is null only for a Super Admin's all-offices "Whole office" report (S8-6x): every office's
 // transactions count then, instead of just one.
 export const PEOPLE_REPORT_SQL = `WITH scoped AS (
-  SELECT t.started_by, t.status, t.is_compliant, t.elapsed_working_minutes, t.held_minutes, r.stars,
+  SELECT t.started_by, t.status, t.is_compliant, t.variance_minutes, t.elapsed_working_minutes, t.held_minutes, r.stars,
     (EXISTS (SELECT 1 FROM seeded_transactions s WHERE s.transaction_id=t.transaction_id)
       OR (t.tracking_no ~ '-9[0-9]{3}$' AND right(t.tracking_no,4) <> '9000')) AS seeded
   FROM transactions t LEFT JOIN service_ratings r ON r.transaction_id=t.transaction_id
@@ -121,6 +121,7 @@ SELECT GROUPING(person_key)=1 AS is_total, person_key AS person_id,
   count(*) FILTER (WHERE status='COMPLETED')::int AS completed,
   count(*) FILTER (WHERE status='COMPLETED' AND is_compliant IS NOT NULL)::int AS measured_completed,
   count(*) FILTER (WHERE status='COMPLETED' AND is_compliant=true)::int AS on_time,
+  count(*) FILTER (WHERE status='COMPLETED' AND is_compliant=true AND variance_minutes < 0)::int AS early,
   count(*) FILTER (WHERE status='COMPLETED' AND is_compliant=false)::int AS late,
   count(*) FILTER (WHERE status='AUTO_CLOSED')::int AS auto_closed,
   count(*) FILTER (WHERE status='CANCELLED')::int AS cancelled,
@@ -133,9 +134,10 @@ SELECT GROUPING(person_key)=1 AS is_total, person_key AS person_id,
 FROM eligible GROUP BY GROUPING SETS ((),(person_key))`;
 
 function metrics(row = {}, linkedComplaints = null) {
-  const counts = ['handled', 'completed', 'measured_completed', 'on_time', 'late', 'auto_closed', 'cancelled', 'open', 'paused_minutes', 'rating_count'];
+  const counts = ['handled', 'completed', 'measured_completed', 'on_time', 'early', 'late', 'auto_closed', 'cancelled', 'open', 'paused_minutes', 'rating_count'];
   const result = Object.fromEntries(counts.map((k) => [k, Number(row[k] ?? 0)]));
   return { ...result, on_time_percent: result.measured_completed ? Math.round(10000 * result.on_time / result.measured_completed) / 100 : null,
+    early_percent: result.measured_completed ? Math.round(1000 * result.early / result.measured_completed) / 10 : null,
     median_working_minutes: row.median_working_minutes == null ? null : Number(row.median_working_minutes),
     rating_average: result.rating_count ? Number(row.rating_sum) / result.rating_count : null, linked_complaints: linkedComplaints };
 }
@@ -143,11 +145,9 @@ function metrics(row = {}, linkedComplaints = null) {
 // BE Dev 1 source data. Oversight owns composing, publishing and freezing the final reports.
 export async function readPeopleReport(db, user, params, { now = new Date(), roster = fetchOfficePeople, complaintCounts = fetchComplaintCounts, identity } = {}) {
   const q = parsePeopleReport(params, user, now);
-  // Super Admin "office" scope (Whole office or single office) never lists people - items stays empty below -
-  // so no roster is needed; Office Head still verifies current office membership via roster().
   const people = user.role === ROLES.OFFICE_STAFF
     ? [{ account_id: user.id, full_name: user.fullName ?? null }]
-    : (user.role === ROLES.SUPER_ADMIN && q.scope === 'office' ? [] : await roster(q.officeId));
+    : await roster(q.officeId);
   const names = new Map(people.map((p) => [lower(p.account_id), p.full_name]));
   if (user.role === ROLES.OFFICE_HEAD && q.scope === 'person' && q.personId !== lower(user.id) && !names.has(q.personId)) throw Errors.forbidden();
   if (user.role === ROLES.OFFICE_HEAD && !names.has(lower(user.id))) names.set(lower(user.id), user.fullName ?? null);
@@ -171,15 +171,15 @@ export async function readPeopleReport(db, user, params, { now = new Date(), ros
     }
   }
   const complaintsOf = (id) => (byPerson ? byPerson.get(id ?? null) ?? 0 : null);
-  const items = rows.filter((r) => !r.is_total).map((r) => ({ person_id: r.person_id,
+  const items = rows.filter((r) => !r.is_total && r.person_id && (q.scope === 'person' ? lower(r.person_id) === q.personId : names.has(lower(r.person_id)))).map((r) => ({ person_id: r.person_id,
     person_name: r.person_id ? names.get(lower(r.person_id)) ?? null : 'Other or former handlers', ...metrics(r, complaintsOf(r.person_id ? lower(r.person_id) : null)) }));
-  if (q.scope === 'all_staff') for (const [id, name] of names) {
+  if (q.scope !== 'person') for (const [id, name] of names) {
     if (!items.some((p) => lower(p.person_id) === id)) items.push({ person_id: id, person_name: name, ...metrics({}, complaintsOf(id)) });
   }
   if (q.scope === 'person' && !items.length) items.push({ person_id: q.personId, person_name: names.get(q.personId) ?? null, ...metrics({}, complaintsOf(q.personId)) });
   items.sort((a, b) => String(a.person_name ?? '').localeCompare(String(b.person_name ?? '')) || String(a.person_id ?? '').localeCompare(String(b.person_id ?? '')));
   return { scope: q.scope, office_id: q.officeId, person_id: q.personId, from: q.from, to: q.to, generated_at: now.toISOString(),
-    totals: metrics(total, totalComplaints), items: q.scope === 'office' ? [] : await withCurrentAccountNames(items, { identity, idField: 'person_id', nameField: 'person_name' }), excluded_seed_count: Number(total.excluded_seed_count ?? 0),
+    totals: metrics(total, totalComplaints), items: await withCurrentAccountNames(items, { identity, idField: 'person_id', nameField: 'person_name' }), excluded_seed_count: Number(total.excluded_seed_count ?? 0),
     note: 'Sample transactions are excluded from these figures.',
     basis: 'Transactions received in the selected Manila start-date period, attributed to the person who started them. Paused minutes are recorded periods spent waiting for the client that have ended.',
     attribution: { person: 'started_by', ratings: 'Service ratings linked to handled transactions; not a rating of the staff member.',

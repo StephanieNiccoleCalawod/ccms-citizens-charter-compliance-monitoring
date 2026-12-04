@@ -69,7 +69,7 @@ describe('counters (TT5-T3)', () => {
     assert.equal((await env.ds.query(`SELECT 1 FROM counters WHERE label = 'Window 2'`)).length, 0, 'nothing saved on any failure');
   });
 
-  it('GET: Super Admin sees every office or one; Office Head and Staff only their own; another office is 403; Executive is refused', async () => {
+  it('GET: Super Admin sees every office or one; Office Head and Staff only their own; another office is 403; Executive can monitor counters', async () => {
     assert.equal((await list()).body.items.length, 3);
     assert.equal((await list(`?officeId=${OFFICE_B}`)).body.items.length, 1);
     const own = await list('', tokens.officeStaffA);
@@ -79,7 +79,11 @@ describe('counters (TT5-T3)', () => {
     const other = await list(`?officeId=${OFFICE_B}`, tokens.officeHeadA);
     assert.equal(other.status, 403);
     assert.ok(!JSON.stringify(other.body).includes('Window'), 'no data leaks in the 403');
-    assert.equal((await list('', tokens.executive)).status, 403);
+    const executive = await list('', tokens.executive);
+    assert.equal(executive.status, 200);
+    assert.equal(executive.body.items.length, 3);
+    assert.equal((await list(`?officeId=${OFFICE_B}`, tokens.executive)).body.items.length, 1);
+    assert.equal((await add({ office_id: OFFICE_A, label: 'Forbidden' }, tokens.executive)).status, 403);
     assert.equal((await list('?officeId=nope')).status, 400);
     assert.equal((await call(listRoute, req('GET', '/counters'))).status, 401);
   });

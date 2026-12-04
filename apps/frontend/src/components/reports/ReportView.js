@@ -4,10 +4,11 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { notify } from '../../lib/ui/notify.js';
 import { ROLES } from 'ccms-shared/roles';
-import { createPersonalReport, getMyLog, getPersonalReport, getReport, getSubmissionWindow, publishPersonalReport } from '../../lib/api/reports.js';
+import { createPersonalReport, getMyLog, getPersonalReport, getReport, getSubmissionWindow, publishPersonalReport, publishOfficePreview, publishReport, saveExistingOfficeReport, saveOfficeReport } from '../../lib/api/reports.js';
 import { getCachedOffices } from '../../lib/api/catalogue.js';
 import { failureMessage, submissionWindowStatus } from '../../lib/ui/reports.js';
-import { peopleCsv, reportCsvName } from '../../lib/ui/people-report.js';
+import { downloadReportFile, personExport, transactionExport } from '../../lib/ui/report-download.js';
+import DownloadReportMenu from './DownloadReportMenu.js';
 import { getViewedReport, setViewedReport } from '../../lib/ui/report-view-store.js';
 import { setPersistentValue } from '../../lib/ui/persistent-state.js';
 import Button from '../ui/Button.js';
@@ -26,6 +27,38 @@ function resetReportsListToFirstPage(personal = false) {
 function OfficeReportView({ user, entry, router }) {
   const [report, setReport] = useState(entry.report);
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
+
+  async function save() {
+    if (savingRef.current) return;
+    savingRef.current = true; setSaving(true);
+    try {
+      const saved = report.preview_token ? await saveOfficeReport(report.preview_token) : await saveExistingOfficeReport(report.report_id);
+      resetReportsListToFirstPage();
+      setViewedReport({ kind: 'office', report: saved, generatedBy: entry.generatedBy });
+      setReport(saved);
+      router.replace(`/reports/view?report=${encodeURIComponent(saved.report_id)}`);
+      notify.result({ variant: 'success', title: 'Report saved', message: 'The Office Report was saved.' });
+    } catch (failure) {
+      notify.result({ variant: 'error', title: 'Couldn’t save report', message: failureMessage(failure) });
+    } finally { savingRef.current = false; setSaving(false); }
+  }
+
+  async function publish() {
+    if (savingRef.current) return;
+    savingRef.current = true; setSaving(true);
+    try {
+      const published = report.preview_token ? await publishOfficePreview(report.preview_token) : await publishReport(report.report_id);
+      resetReportsListToFirstPage();
+      setViewedReport({ kind: 'office', report: published, generatedBy: entry.generatedBy });
+      setReport(published);
+      router.replace(`/reports/view?report=${encodeURIComponent(published.report_id)}`);
+      notify.result({ variant: 'success', title: 'Report published', message: 'The Office Report was published.' });
+    } catch (failure) {
+      notify.result({ variant: 'error', title: 'Could not publish report', message: failureMessage(failure) });
+    } finally { savingRef.current = false; setSaving(false); }
+  }
 
   // "Open that version" (the superseded/correction banner) and "Correct with a new version" both hand this a
   // report to show next; this stays on the same page (/reports/view) instead of navigating again.
@@ -50,7 +83,10 @@ function OfficeReportView({ user, entry, router }) {
         role={user.role}
         generatedBy={entry.generatedBy}
         onOpen={onOpen}
-        onChanged={(r) => { resetReportsListToFirstPage(); setViewedReport({ kind: 'office', report: r, generatedBy: entry.generatedBy }); setReport(r); }}
+        onSave={save}
+        onPublish={publish}
+        saving={saving}
+        onCancel={() => { setViewedReport(null); router.push('/reports'); }}
       />
     </div>
   );
@@ -65,14 +101,8 @@ function PeopleReportView({ user, entry }) {
   const [uploading, setUploading] = useState(false);
   const { officeName, personName, generatedBy } = entry;
 
-  function download() {
-    const blob = new Blob([peopleCsv(report)], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = reportCsvName(officeName, report.generated_at?.slice(0, 10) ?? '');
-    link.click();
-    URL.revokeObjectURL(url);
+  function download(kind) {
+    downloadReportFile(personExport(report, { officeName, personName, generatedBy, status: saved?.status }), kind).catch(() => setError('The report could not be downloaded. Please try again.'));
   }
 
   async function upload() {
@@ -99,11 +129,10 @@ function PeopleReportView({ user, entry }) {
     <div className="space-y-4">
       <ErrorBanner message={error} onDismiss={() => setError('')} />
       {notice ? <StatusBanner variant="success" message={notice} onDismiss={() => setNotice('')} dismissAriaLabel="Dismiss message" /> : null}
-      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
+      <div className="flex flex-wrap items-center justify-end gap-3 print:hidden">
         <div className="flex flex-wrap gap-2">
           {saved?.status === 'DRAFT' && user.role === ROLES.OFFICE_STAFF ? <Button disabled={uploading} onClick={() => setConfirmUpload(true)} data-testid="personal-report-upload">Upload</Button> : null}
-          <Button variant="secondary" onClick={download} data-testid="people-csv">Download CSV</Button>
-          <Button variant="secondary" onClick={() => window.print()} data-testid="people-print">Print / Save as PDF</Button>
+          <DownloadReportMenu testId="people-download-menu" onCsv={() => download('csv')} onXlsx={() => download('xlsx')} onDocx={() => download('docx')} />
         </div>
       </div>
       <PeopleReportSheet report={report} officeName={officeName} personName={personName} generatedBy={generatedBy} status={saved?.status} publishedAt={saved?.publishedAt} />
@@ -127,7 +156,7 @@ function ServiceDetailReportView({ entry }) {
 function MyLogReportView({ entry }) {
   return (
     <div className="space-y-4">
-      <MyLogSheet report={entry.report} officeName={entry.officeName} />
+      <MyLogSheet report={entry.report} officeName={entry.officeName} status={entry.persisted?.status} />
     </div>
   );
 }
@@ -139,6 +168,7 @@ function StaffTransactionReportView({ entry, router, onPersisted }) {
   const [saved, setSaved] = useState(entry.persisted ?? null);
   const [submissionWindow, setSubmissionWindow] = useState(null);
   const [windowLoading, setWindowLoading] = useState(() => Boolean(entry.report?.header?.office_id));
+  const [downloadError, setDownloadError] = useState('');
   const [windowError, setWindowError] = useState('');
   const [conflictDraftId, setConflictDraftId] = useState('');
   const [conflictMessage, setConflictMessage] = useState('');
@@ -241,6 +271,7 @@ function StaffTransactionReportView({ entry, router, onPersisted }) {
 
   return (
     <div className="space-y-4">
+      <ErrorBanner message={downloadError} onDismiss={() => setDownloadError('')} />
       {conflictMessage ? (
         <div className="space-y-2 print:hidden" data-testid="transaction-report-draft-conflict">
           <ErrorBanner message={conflictMessage} onDismiss={() => { setConflictMessage(''); setConflictDraftId(''); }} />
@@ -260,9 +291,9 @@ function StaffTransactionReportView({ entry, router, onPersisted }) {
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <h1 className="title-page">Transaction Report</h1>
-        <Button variant="secondary" onClick={() => window.print()} disabled={busy} data-testid="transaction-report-print">Print / Save as PDF</Button>
+        <DownloadReportMenu testId="transaction-report-download-menu" disabled={busy} {...Object.fromEntries(['csv', 'xlsx', 'docx'].map((kind) => [`on${kind === 'csv' ? 'Csv' : kind === 'xlsx' ? 'Xlsx' : 'Docx'}`, () => downloadReportFile(transactionExport(report, { officeName: entry.officeName, status: saved?.status }), kind).catch(() => setDownloadError('The report could not be downloaded. Please try again.'))]))} />
       </div>
-      <MyLogSheet report={report} officeName={entry.officeName} showActions={false} />
+      <MyLogSheet report={report} officeName={entry.officeName} status={saved?.status} showActions={false} />
       <div className="flex flex-wrap items-center justify-end gap-2 print:hidden">
         <Button variant="secondary" onClick={() => router.push('/reports')} disabled={busy} data-testid="transaction-report-cancel">Cancel</Button>
         {!alreadyPublished ? <>
@@ -323,7 +354,7 @@ export default function ReportView({ user }) {
     () => resolveViewTarget({ personalId, reportId, kindParam, fromParam, toParam }),
     [personalId, reportId, kindParam, fromParam, toParam],
   );
-  const matchedMemory = target && matchesTarget(memoryEntry, target) ? memoryEntry : null;
+  const matchedMemory = user.role !== ROLES.EXECUTIVE && target && matchesTarget(memoryEntry, target) ? memoryEntry : null;
   const entry = target ? (matchedMemory ?? (remote.key === target.key ? remote.entry : null)) : memoryEntry;
   const needsFetch = Boolean(target && target.type !== 'invalid' && !matchedMemory);
   const loading = needsFetch && remote.key !== target.key;
@@ -381,7 +412,7 @@ export default function ReportView({ user }) {
   if (loadError) return <ErrorBanner message={loadError} />;
   if (loading) return <p role="status" data-testid="report-loading">Loading report…</p>;
 
-  if (!entry) {
+  if (!entry || (user.role === ROLES.EXECUTIVE && (!target || entry.kind !== 'office' || entry.report?.status !== 'PUBLISHED'))) {
     return (
       <div className="card space-y-3 p-6 text-sm text-slate-600">
         <p>There is no report to show. Generate or open one from the Reports page.</p>

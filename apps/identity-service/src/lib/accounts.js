@@ -10,7 +10,9 @@ import { hashPassword, passwordProblem } from './passwords.js';
 import { hashToken, newOpaqueToken } from './tokens.js';
 
 export const MESSAGES = {
-  emailTaken: 'Email already in use',
+  emailRequired: 'Enter an email address.',
+  emailInvalid: 'Enter a valid email address.',
+  emailTaken: 'An account already uses this email address.',
   employeeNoTaken: 'Employee number already in use',
   officeRequired: 'Office is required for Office Head and Office Staff',
   officeForbidden: 'Executive and Super Admin accounts cannot have an office',
@@ -22,7 +24,11 @@ export const MESSAGES = {
   positionLong: 'Position must be 100 characters or fewer',
 };
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ACCOUNT_EMAIL_MAX = 254;
+const ACCOUNT_EMAIL_LOCAL_MAX = 64;
+const LOCAL_PART_RE = /^[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Za-z0-9!#$%&'*+/=?^_`{|}~-]+)*$/;
+const DOMAIN_LABEL_RE = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$/;
+const TLD_RE = /^[A-Za-z]{2,63}$/;
 
 // Clerk sign-in (Landas 1): while Clerk sign-in is on, the Super Admin may create an account without a password; the person
 // signs in with Clerk instead. password_hash is NOT NULL, so such an account stores this marker. It is not an scrypt hash, so
@@ -47,16 +53,34 @@ export function toAccountDto(account) {
 
 const text = (value) => (typeof value === 'string' ? value.trim() : '');
 
+export const normalizeAccountEmail = (value) => text(value).toLowerCase();
+
+export function isValidAccountEmail(value) {
+  if (typeof value !== 'string') return false;
+  const email = value.trim();
+  if (!email || email.length > ACCOUNT_EMAIL_MAX) return false;
+  const at = email.indexOf('@');
+  if (at <= 0 || at !== email.lastIndexOf('@') || at === email.length - 1) return false;
+  const local = email.slice(0, at);
+  const domain = email.slice(at + 1);
+  if (local.length > ACCOUNT_EMAIL_LOCAL_MAX || !LOCAL_PART_RE.test(local)) return false;
+  const labels = domain.split('.');
+  if (labels.length < 2) return false;
+  if (!labels.every((label) => DOMAIN_LABEL_RE.test(label))) return false;
+  return TLD_RE.test(labels[labels.length - 1]);
+}
+
 /**
  * Field and role/office rules shared by create (CC001) and edit (CC002).
  * Returns normalised values or throws a 400.
  */
-export function parseAccountInput(body, { withPassword, passwordOptional = false }) {
+export function parseAccountInput(body = {}, { withPassword, passwordOptional = false }) {
   const details = {};
   // DEF-19 / F6: optional. Empty text = none (cleared); left out of the body = unchanged on edit (none on create).
   const employeeNo = body.employee_no === undefined ? undefined : text(body.employee_no) || null;
   const fullName = text(body.full_name);
-  const email = text(body.email).toLowerCase();
+  const rawEmail = body.email;
+  const email = normalizeAccountEmail(rawEmail);
   const role = body.role;
   const officeId = text(body.office_id) || null;
   // CC046: optional label. Left out of the body = unchanged on edit; empty text = cleared.
@@ -70,8 +94,11 @@ export function parseAccountInput(body, { withPassword, passwordOptional = false
   if (employeeNo && employeeNo.length > 50) details.employee_no = 'Employee number must be 50 characters or fewer';
   if (!fullName) details.full_name = 'Full name is required';
   else if (fullName.length > 200) details.full_name = 'Full name must be 200 characters or fewer';
-  if (!email) details.email = 'Email is required';
-  else if (!EMAIL_RE.test(email) || email.length > 254) details.email = 'Enter a valid email address';
+  if (rawEmail === undefined || rawEmail === null || (typeof rawEmail === 'string' && !email)) {
+    details.email = MESSAGES.emailRequired;
+  } else if (typeof rawEmail !== 'string' || !isValidAccountEmail(email)) {
+    details.email = MESSAGES.emailInvalid;
+  }
   if (!role) details.role = 'Role is required';
   else if (!isValidRole(role)) details.role = `Role must be one of: ${ROLE_LIST.join(', ')}`;
 
@@ -108,7 +135,7 @@ async function assertUnique(manager, { email, employeeNo }, exceptId = null) {
       WHERE (lower(email) = $1 OR ($2::text IS NOT NULL AND employee_no = $2::text)) AND ($3::uuid IS NULL OR account_id <> $3::uuid)`,
     [email, employeeNo ?? null, exceptId],
   );
-  if (rows.some((r) => r.email.toLowerCase() === email)) {
+  if (rows.some((r) => normalizeAccountEmail(r.email) === email)) {
     throw Errors.conflict(MESSAGES.emailTaken, 'EMAIL_TAKEN', { email: MESSAGES.emailTaken });
   }
   if (rows.length) {

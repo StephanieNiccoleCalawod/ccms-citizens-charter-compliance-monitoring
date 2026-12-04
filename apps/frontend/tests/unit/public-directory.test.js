@@ -80,7 +80,7 @@ describe('the split-screen directory (source checks, not a browser)', () => {
     assert.ok(hero.includes('<em className="text-[#FFDF00]">what to bring</em>'));
     assert.ok(hero.includes('Every service shows its requirements, steps, and processing time.'));
     // Primary "Take a Queue Number" (/queue/take) precedes "Browse all services" (/directory). Public feedback
-    // is one hero control which opens a chooser; complaint status remains a separate direct link.
+    // is one direct link; complaint status remains a separate direct link.
     const actions = hero.slice(hero.indexOf('data-testid="hero-actions"'));
     assert.ok(actions.indexOf('href="/queue/take"') !== -1 && actions.indexOf('href="/queue/take"') < actions.indexOf('href={DIRECTORY_PATH}'), 'Take a Queue Number precedes Browse all services');
     assert.ok(actions.includes('Take a Queue Number') && hero.includes('flex flex-wrap items-center gap-3'));
@@ -89,7 +89,7 @@ describe('the split-screen directory (source checks, not a browser)', () => {
     assert.ok(actions.includes('Check complaint status'));
     assert.ok(!actions.includes('hero-file-complaint') && !actions.includes('hero-rate-service'));
     const complaintPage = read('src/app/complaint/page.js');
-    assert.ok(complaintPage.includes('ComplaintForm') && !complaintPage.includes('AppShell'), '/complaint is the public form');
+    assert.ok(complaintPage.includes('ServiceFeedback') && !complaintPage.includes('AppShell'), '/complaint is the public form');
     assert.ok(read('src/app/directory/page.js').includes("useSearchParams().get('q')"));
     assert.ok(read('src/lib/ui/use-catalogue.js').includes('useCatalogue(initialSearch'));
     assert.ok(read('src/app/public/[id]/page.js').includes('router.push(DIRECTORY_PATH)'));

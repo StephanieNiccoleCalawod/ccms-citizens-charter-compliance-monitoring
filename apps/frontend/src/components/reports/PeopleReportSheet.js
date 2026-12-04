@@ -1,14 +1,14 @@
 'use client';
 
 import { formatDateRange, formatDateTime } from '../../lib/ui/date-format.js';
-import { PEOPLE_HEADINGS, SEED_NOTE, complaintsNote, peopleRows, peopleScopeText } from '../../lib/ui/people-report.js';
+import { PEOPLE_SCREEN_HEADINGS, PEOPLE_PRINT_HEADINGS, SEED_NOTE, complaintsNote, peopleDisplayRows, peopleScopeText } from '../../lib/ui/people-report.js';
 import TableShell, { Table, Th } from '../ui/TableShell.js';
 import SignatureLines from './SignatureLines.js';
 
 /** The "report by person" sheet (S8-54 / S8-55), shown on the dedicated report page the same way as the office
  * report. Presentational only: PeopleReport.js runs the query and hands off the already-fetched report. */
 export default function PeopleReportSheet({ report, officeName, personName, generatedBy, status, publishedAt }) {
-  const rows = peopleRows(report);
+  const rows = peopleDisplayRows(report);
   return (
     <article className="report-print-area card space-y-3 p-6" data-testid="people-sheet">
       <header className="border-b border-slate-200 pb-3">
@@ -22,16 +22,16 @@ export default function PeopleReportSheet({ report, officeName, personName, gene
         {publishedAt ? <div><dt className="inline font-semibold">Uploaded: </dt><dd className="inline">{formatDateTime(publishedAt)}</dd></div> : null}
       </dl>
       {status === 'DRAFT' ? <p className="font-semibold text-amber-800">Draft: upload this report when it is ready.</p> : null}
-      <TableShell>
-        <Table label="Report by person" minWidth="56rem" head={<tr><Th>Person</Th>{PEOPLE_HEADINGS.map((h) => <Th key={h} align="right">{h}</Th>)}</tr>}>
+      {[false, true].map((printable) => <div key={String(printable)} className={printable ? 'hidden print:block' : 'print:hidden'}><TableShell>
+        <Table label="Report by person" minWidth="56rem" head={<tr><Th>Person</Th>{(printable ? PEOPLE_PRINT_HEADINGS : PEOPLE_SCREEN_HEADINGS).map((h) => <Th key={h} align="right">{h}</Th>)}</tr>}>
           {rows.map((r) => (
             <tr key={r.key} className={r.key === 'total' ? 'tr-summary font-bold' : 'tr-row'}>
               <td className={`td ${r.key === 'total' ? 'font-bold' : 'td-primary'}`}>{r.label}</td>
-              {[r.handled, r.onTime, r.late, r.typical, r.paused, r.autoClosed, r.cancelled, r.open, r.rating, r.complaints].map((v, i) => <td key={i} className="td text-right tabular-nums">{v}</td>)}
+              {(printable ? [r.handled, r.onTime, r.early, r.late, r.rating, r.complaints] : [r.handled, r.onTime, r.late, r.typical, r.paused, r.autoClosed, r.cancelled, r.open, r.rating, r.complaints]).map((v, i) => <td key={i} className="td text-right tabular-nums">{v}</td>)}
             </tr>
           ))}
         </Table>
-      </TableShell>
+      </TableShell></div>)}
       <p className="text-xs text-ink-muted">{SEED_NOTE}{report.excluded_seed_count > 0 ? ` (${report.excluded_seed_count.toLocaleString('en-PH')} left out.)` : ''}</p>
       <p className="text-xs text-ink-muted">{report.basis}</p>
       <p className="text-xs text-ink-muted">{complaintsNote(report)}</p>

@@ -19,9 +19,6 @@ export default function PublicHeader({ overlay = false }) {
             <Link href="/directory" className="rounded px-1.5 py-1 text-white/90 transition hover:text-gold-400 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400">
               Browse services
             </Link>
-            <Link href="/rate" className="rounded px-1.5 py-1 text-white/90 transition hover:text-gold-400 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400">
-              Rate a service
-            </Link>
           </nav>
           <Link href="/login" className="rounded-md border border-gold-500 px-4 py-2 text-sm font-semibold text-gold-400 transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400">
             Staff Login

@@ -39,6 +39,6 @@ describe('S8-16 public footer and privacy notice', () => {
     assert.doesNotMatch(page, /\b5 years\b/);
   });
   it('the public pages use the footer', () => {
-    for (const f of ['components/public/LandingHero.js', 'components/public/PublicDirectory.js', 'components/ratings/RatePage.js', 'components/complaints/ComplaintForm.js']) assert.match(read(f), /<PublicFooter \/>/, f);
+    for (const f of ['components/public/LandingHero.js', 'components/public/PublicDirectory.js', 'components/public/ServiceFeedback.js']) assert.match(read(f), /<PublicFooter \/>/, f);
   });
 });

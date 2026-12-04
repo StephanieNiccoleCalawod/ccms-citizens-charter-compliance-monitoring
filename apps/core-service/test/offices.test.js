@@ -130,6 +130,10 @@ describe('office registry (CC006)', () => {
 
     const asStaff = await (await listRoute(req('GET', '/offices', { token: tokens.officeStaffA }))).json();
     assert.ok(!asStaff.items.some((o) => o.office_id === id), 'inactive office must not be offered to normal users');
+    const executiveMonitoring = await (await listRoute(req('GET', '/offices?monitoring=true', { token: tokens.executive }))).json();
+    const staffMonitoring = await (await listRoute(req('GET', '/offices?monitoring=true', { token: tokens.officeStaffA }))).json();
+    assert.ok(executiveMonitoring.items.some((o) => o.office_id === id));
+    assert.ok(!staffMonitoring.items.some((o) => o.office_id === id));
     const asAdmin = await (await listRoute(req('GET', '/offices', { token: tokens.superAdmin }))).json();
     assert.ok(asAdmin.items.some((o) => o.office_id === id && o.is_active === false));
 

@@ -38,6 +38,7 @@ import { accountPasswordMode } from '../../lib/ui/clerk-access.js';
 import { useFormDirty } from '../../lib/ui/useFormDirty.js';
 import { useDiscardGuard } from '../../lib/ui/useDiscardGuard.js';
 import { POSITION_MAX, accountBody, accountToForm, accountsParams, positionCounter, positionError, positionLabel } from '../../lib/ui/account-position.js';
+import { accountEmailError, accountServerFieldErrors, firstInvalidAccountField, nextEmailErrorsOnBlur, nextEmailErrorsOnChange } from '../../lib/ui/account-email.js';
 import { FieldError } from '../../components/forms/Field.js';
 
 const ACCOUNTS_TABS = [{ id: 'accounts', label: 'Accounts' }, { id: 'clerk', label: 'Clerk Sign-in Access' }];
@@ -75,6 +76,7 @@ function AccountsManager() {
   // user has moved elsewhere is never taken.
   const pendingTrigger = useRef(null);
   const addButtonRef = useRef(null);
+  const emailInteractedRef = useRef(false);
   function rememberTrigger() {
     const active = document.activeElement;
     pendingTrigger.current = active && active !== document.body ? active : null;
@@ -154,6 +156,7 @@ function AccountsManager() {
 
   function openForm(account) {
     rememberTrigger();
+    emailInteractedRef.current = false;
     setFieldErrors({});
     setForm(
       account ? accountToForm(account) : { ...EMPTY_FORM },
@@ -164,22 +167,30 @@ function AccountsManager() {
     setForm((current) => ({ ...current, role, office_id: isOfficeBound(role) ? current.office_id : '' }));
   }
 
+  function focusFirstInvalid(errors) {
+    const first = firstInvalidAccountField(errors);
+    if (first) document.getElementById(first)?.focus();
+  }
+
   async function save(event) {
     event.preventDefault();
     if (busy) return; // one request at a time
-    if (!form.id && !(clerkMode.passwordOptional && !form.password)) {
-      // Only what Identity itself would refuse stops the request here (see lib/ui/password-guidance.js).
-      // While Clerk sign-in is on, an empty password is allowed: the person signs in with their PUP account (Identity agrees).
-      const password = passwordStatus(form.password);
-      if (password.blocking) {
-        setFieldErrors({ password: password.message });
-        notify.error(MESSAGES.validation);
-        return;
-      }
-    }
+    emailInteractedRef.current = true;
+    const emailProblem = accountEmailError(form.email);
     const tooLong = positionError(form.position);
-    if (tooLong) {
-      setFieldErrors({ position: tooLong });
+    // Only what Identity itself would refuse stops the request here (see lib/ui/password-guidance.js).
+    // While Clerk sign-in is on, an empty password is allowed: the person signs in with their PUP account (Identity agrees).
+    const password = !form.id && !(clerkMode.passwordOptional && !form.password)
+      ? passwordStatus(form.password)
+      : { blocking: false, message: '' };
+    const clientErrors = {
+      ...(emailProblem ? { email: emailProblem } : {}),
+      ...(tooLong ? { position: tooLong } : {}),
+      ...(password.blocking ? { password: password.message } : {}),
+    };
+    if (Object.keys(clientErrors).length > 0) {
+      setFieldErrors(clientErrors);
+      focusFirstInvalid(clientErrors);
       notify.error(MESSAGES.validation);
       return;
     }
@@ -193,7 +204,9 @@ function AccountsManager() {
       notify.success(savedMessage('Account', form.id ? 'updated' : 'created')); // only after the server confirmed
       await load();
     } catch (err) {
-      setFieldErrors(err.details && typeof err.details === 'object' ? err.details : {});
+      const serverErrors = accountServerFieldErrors(err);
+      setFieldErrors(serverErrors);
+      focusFirstInvalid(serverErrors);
       // The modal stays open with what was typed; field problems show under their fields, and one notification says it failed.
       notify.error(saveFailureMessage(err, err.message));
     } finally {
@@ -406,8 +419,25 @@ function AccountsManager() {
             </div>
             <div>
               <label className="label" htmlFor="email">Email<RequiredMark /></label>
-              <input id="email" type="email" className="input" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
-              {fieldErrors.email ? <p className="mt-1 text-xs text-red-700">{fieldErrors.email}</p> : null}
+              <input
+                id="email"
+                type="email"
+                className="input"
+                value={form.email}
+                onFocus={() => { emailInteractedRef.current = true; }}
+                onChange={(e) => {
+                  const email = e.target.value;
+                  emailInteractedRef.current = true;
+                  setForm((current) => (current ? { ...current, email } : current));
+                  setFieldErrors((current) => nextEmailErrorsOnChange(current, email));
+                }}
+                onBlur={(e) => setFieldErrors((current) => nextEmailErrorsOnBlur(current, e.target.value, emailInteractedRef.current))}
+                aria-required="true"
+                aria-invalid={fieldErrors.email ? 'true' : undefined}
+                aria-describedby={fieldErrors.email ? 'email-error' : undefined}
+                required
+              />
+              <FieldError id="email-error">{fieldErrors.email}</FieldError>
             </div>
             <div>
               <div className="flex items-baseline justify-between gap-2">

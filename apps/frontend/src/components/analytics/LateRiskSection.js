@@ -22,6 +22,7 @@ import {
   minutesText,
 } from '../../lib/ui/insights.js';
 import { mainReasonText } from '../../lib/ui/late-risk-reason.js';
+import { combineCampusRisk } from '../../lib/ui/campus-risk.js';
 import { useSingleSubmit } from '../../lib/ui/useSingleSubmit.js';
 import RiskLevelDropdown from './RiskLevelDropdown.js';
 
@@ -467,6 +468,7 @@ export function LateRiskTable({
             <span className="block td-id">{row.tracking_no}</span>
           )}
           <p className="td-secondary">{row.service_name}</p>
+          {row.office_name ? <p className="td-secondary">{row.office_name}</p> : null}
           <p className="td-secondary" data-testid="late-risk-main-reason">{mainReasonText(row.main_reason_code)}</p>
         </div>
       ),
@@ -616,7 +618,8 @@ export default function LateRiskSection({
   const once = useSingleSubmit();
 
   const [offices, setOffices] = useState([]);
-  const [officeId, setOfficeId] = useState(user?.officeId ?? '');
+  const [officesLoaded, setOfficesLoaded] = useState(false);
+  const [officeId, setOfficeId] = useState(isExecutive ? 'ALL' : (user?.officeId ?? ''));
   const [scores, setScores] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -630,22 +633,28 @@ export default function LateRiskSection({
   useEffect(() => {
     if (embedded || !campus) return undefined;
     let active = true;
-    apiFetch(OFFICES_API).then(({ items }) => {
+    apiFetch(isExecutive ? `${OFFICES_API}?monitoring=true` : OFFICES_API).then(({ items }) => {
       if (!active) return;
-      const available = (items ?? []).filter((office) => office.is_active !== false);
+      const available = isExecutive ? (items ?? []) : (items ?? []).filter((office) => office.is_active !== false);
       setOffices(available);
-      setOfficeId((current) => current || available[0]?.office_id || '');
+      setOfficesLoaded(true);
+      if (!isExecutive) setOfficeId((current) => current || available[0]?.office_id || '');
     }).catch((failure) => { if (active) setError(failure.message); });
     return () => { active = false; };
-  }, [embedded, campus]);
+  }, [embedded, campus, isExecutive]);
 
   useEffect(() => {
-    if (embedded || !officeId) return undefined;
+    if (embedded || !officeId || (officeId === 'ALL' && !officesLoaded)) return undefined;
     let active = true;
-    const url = `${API}?officeId=${encodeURIComponent(officeId)}`;
-    const refresh = () => apiFetch(url).then((data) => {
+    const selected = officeId === 'ALL' ? offices : offices.filter((o) => o.office_id === officeId);
+    const requests = officeId === 'ALL' ? selected : [{ office_id: officeId, office_name: selected[0]?.office_name }];
+    const refresh = () => Promise.all(requests.map(async (office) => {
+      const result = await apiFetch(`${API}?officeId=${encodeURIComponent(office.office_id)}`);
+      return { ...result, items: (result.items ?? []).map((item) => ({ ...item, office_id: office.office_id, office_name: office.office_name })) };
+    })).then((results) => {
+      const data = officeId === 'ALL' ? combineCampusRisk(results) : results[0];
       if (active) { setScores({ officeId, data }); setError(''); }
-    }).catch((failure) => { if (active) setError(failure.message); });
+    }).catch((failure) => { if (active) { setScores(null); setError(failure.message || 'Scores could not be loaded for all selected offices.'); } });
     // A hidden tab does not poll; coming back refreshes at once when the scores are older than one interval.
     const visible = () => document.visibilityState !== 'hidden';
     let lastLoad = Date.now();
@@ -655,7 +664,7 @@ export default function LateRiskSection({
     const onVisible = () => { if (visible() && Date.now() - lastLoad >= 60_000) run(); };
     document.addEventListener('visibilitychange', onVisible);
     return () => { active = false; clearInterval(timer); document.removeEventListener('visibilitychange', onVisible); };
-  }, [embedded, officeId, revision]);
+  }, [embedded, officeId, revision, offices, officesLoaded]);
 
   async function retrain() {
     await once(async () => {
@@ -750,7 +759,7 @@ export default function LateRiskSection({
               }}
               className="input select-chevron font-medium"
             >
-              <option value="" disabled>Select an office</option>
+              {isExecutive ? <option value="ALL">All offices</option> : <option value="" disabled>Select an office</option>}
               {offices.map((office) => (
                 <option key={office.office_id} value={office.office_id}>
                   {office.office_name}
@@ -829,7 +838,7 @@ export default function LateRiskSection({
       <LateRiskDetailDrawer
         item={detailTarget?.item ?? null}
         mode={detailTarget?.mode ?? 'inspect'}
-        officeName={activeOfficeName}
+        officeName={detailTarget?.item?.office_name || activeOfficeName}
         asOf={data?.as_of ?? null}
         showProbability={isAdmin}
         isExecutive={isExecutive}

@@ -41,7 +41,7 @@ describe('Settings sidebar order and per-page routes', () => {
     assert.equal(defaultSettingsHref(ROLES.SUPER_ADMIN), '/settings/institution-code');
     assert.equal(defaultSettingsHref(ROLES.OFFICE_HEAD), '/settings/transactions');
     assert.equal(defaultSettingsHref(ROLES.OFFICE_STAFF), '/settings/transactions');
-    assert.equal(defaultSettingsHref(ROLES.EXECUTIVE), '/settings/transactions');
+    assert.equal(defaultSettingsHref(ROLES.EXECUTIVE), null);
   });
 
   it('a role without Roles and permissions (Office Head) still gets Transaction settings and Access requests next to each other', () => {

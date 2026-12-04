@@ -29,7 +29,7 @@ describe('S8-04 My Account knows how you sign in', () => {
   it('the page uses them and keeps the "Change password" button + modal for password accounts', () => {
     const page = read('src/app/account/page.js');
     assert.match(page, /showPasswordForm\(me\.sign_in\)/);
-    assert.match(page, /data-testid="change-password-open"/);
+    assert.match(page, /<Button[^<]*variant="primary"[^<]*data-testid="change-password-open"/);
     assert.match(page, /<ChangePasswordModal/);
   });
 });

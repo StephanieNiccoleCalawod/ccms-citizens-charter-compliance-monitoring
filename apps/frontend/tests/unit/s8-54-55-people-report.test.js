@@ -1,7 +1,7 @@
-import assert from 'node:assert/strict';
+﻿import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ROLES } from 'ccms-shared/roles';
-import { buildPeopleQuery, peopleCsv, peopleRows, peopleScopeText, reportCsvName, scopesFor } from '../../src/lib/ui/people-report.js';
+import { buildPeopleQuery, peopleCsv, peopleRows, peopleDisplayRows, peopleScopeText, reportCsvName, scopesFor } from '../../src/lib/ui/people-report.js';
 import { getPeopleReport } from '../../src/lib/api/reports.js';
 
 const report = {
@@ -37,13 +37,27 @@ describe('S8-54 reports by person', () => {
     assert.equal(urls[0], '/api/operations/reports/people?scope=office&whole_office=true&from=2026-11-01&to=2026-11-30');
     assert.equal(urls[1], '/api/operations/reports/people?scope=person&office_id=o1&person_id=p1&from=2026-11-01&to=2026-11-30');
   });
+  it('shows dashes for no records and preserves measured zeroes without changing CSV', () => {
+    const data = { ...report, items: [
+      { person_id: 'empty', person_name: 'Empty Staff', handled: 0, on_time: 0, on_time_percent: null, late: 0, paused_minutes: 0, auto_closed: 0, cancelled: 0, open: 0 },
+      { person_id: 'zero', person_name: 'Measured Staff', handled: 1, on_time: 0, on_time_percent: 0, late: 1, median_working_minutes: 0, paused_minutes: 0, auto_closed: 0, cancelled: 0, open: 0 },
+    ] };
+    const [empty, measured] = peopleDisplayRows(data);
+    for (const key of ['handled', 'onTime', 'late', 'typical', 'paused', 'autoClosed', 'cancelled', 'open', 'rating', 'complaints']) assert.equal(empty[key], '-');
+    assert.equal(measured.onTime, '0 (0%)');
+    assert.equal(measured.typical, '0 min');
+    assert.equal(measured.paused, '0 min');
+    assert.equal(measured.rating, '-');
+    assert.ok(peopleCsv(data).includes('Empty Staff,0,0 (?)'));
+  });
   it('S8-6x says "All offices" only for a Whole office report with no office_id, never a named office', () => {
     assert.equal(peopleScopeText({ scope: 'office', office_id: null }, '', ''), 'All offices');
     assert.equal(peopleScopeText({ scope: 'office', office_id: 'o1' }, 'Registrar', ''), 'Registrar');
   });
-  it('rows end with the total and say "No rate yet" without a rate', () => {
+  it('rows contain only individual people', () => {
     const rows = peopleRows(report);
-    assert.equal(rows.at(-1).label, 'All together');
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].label, 'Ana, Cruz');
     assert.equal(peopleRows({ ...report, items: [{ person_id: 'b', person_name: null, on_time_percent: null }] })[0].label, 'Name not available');
   });
 });
@@ -51,9 +65,18 @@ describe('S8-54 reports by person', () => {
 describe('S8-55 CSV', () => {
   it('has a byte-order mark, one header row, MM/DD/YYYY dates and quotes commas', () => {
     const csv = peopleCsv(report);
-    assert.ok(csv.startsWith('﻿Person,'));
+    assert.ok(csv.startsWith('\uFEFFPerson,'));
     assert.match(csv, /"Ana, Cruz"/);
     assert.match(csv, /11\/01\/2026,11\/30\/2026/);
+  });
+  it('exports distinct person rows with their own figures', () => {
+    const data = { ...report, scope: 'office', items: [report.items[0], { person_id: 'b', person_name: 'Ben', handled: 1, on_time: 0, late: 0, cancelled: 1 }] };
+    const rows = peopleRows(data);
+    assert.deepEqual(rows.map((r) => [r.label, r.handled, r.cancelled]), [['Ana, Cruz', '4', '-'], ['Ben', '1', '1']]);
+    const csv = peopleCsv(data);
+    assert.match(csv, /"Ana, Cruz",4,/);
+    assert.match(csv, /Ben,1,/);
+    assert.doesNotMatch(csv, /All together/);
   });
   it('names the file CCCMS_Report_<Office>_<MMDDYYYY>.csv', () => {
     assert.equal(reportCsvName("Registrar's Office", '2026-11-25'), 'CCCMS_Report_Registrar_s_Office_11252026.csv');

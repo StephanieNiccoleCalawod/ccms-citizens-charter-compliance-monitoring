@@ -1,5 +1,6 @@
 // CC046: staff position or designation. A label only: it is shown on screens and in a transaction's "Started by", and it grants nothing.
 // Identity checks every rule again; these helpers only keep what the form sends and shows tidy and give the same messages early.
+import { trimAccountEmail } from './account-email.js';
 
 export const POSITION_MAX = 100;
 export const POSITION_TOO_LONG = `Position must be ${POSITION_MAX} characters or fewer`;
@@ -44,7 +45,7 @@ export function accountBody(form, { officeBound }) {
   return {
     employee_no: form.employee_no,
     full_name: form.full_name,
-    email: form.email,
+    email: trimAccountEmail(form.email),
     role: form.role,
     office_id: officeBound ? form.office_id || null : null,
     position: normalizePosition(form.position) || null,

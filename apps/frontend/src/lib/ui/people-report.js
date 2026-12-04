@@ -56,7 +56,7 @@ export function peopleFailureMessage(failure) {
 }
 
 const count = (n) => (Number.isFinite(Number(n)) ? Number(n).toLocaleString('en-PH') : '-');
-const percent = (p) => (p === null || p === undefined ? 'No rate yet' : `${Number(p).toLocaleString('en-PH', { maximumFractionDigits: 1 })}%`);
+const percent = (p) => (p === null || p === undefined ? '?' : `${Number(p).toLocaleString('en-PH', { maximumFractionDigits: 1 })}%`);
 
 /** One table row from an item or from the totals. */
 export function peopleRow(item, { total = false } = {}) {
@@ -66,13 +66,14 @@ export function peopleRow(item, { total = false } = {}) {
     label: total ? 'All together' : (m.person_name || 'Name not available'),
     handled: count(m.handled),
     onTime: `${count(m.on_time)} (${percent(m.on_time_percent)})`,
+    early: m.early == null || m.early_percent == null ? '-' : `${count(m.early)} (${percent(m.early_percent)})`,
     late: count(m.late),
-    typical: m.median_working_minutes == null ? '-' : minutesText(m.median_working_minutes),
-    paused: Number(m.paused_minutes) > 0 ? minutesText(m.paused_minutes) : '-',
+    typical: m.median_working_minutes == null ? '?' : minutesText(m.median_working_minutes),
+    paused: Number(m.paused_minutes) > 0 ? minutesText(m.paused_minutes) : '?',
     autoClosed: count(m.auto_closed),
     cancelled: count(m.cancelled),
     open: count(m.open),
-    rating: m.rating_average == null ? '-' : `${Number(m.rating_average).toFixed(1)} (${count(m.rating_count)})`,
+    rating: m.rating_average == null ? '?' : `${Number(m.rating_average).toFixed(1)} (${count(m.rating_count)})`,
     complaints: m.linked_complaints == null ? '-' : count(m.linked_complaints),
   };
 }
@@ -81,8 +82,24 @@ export function peopleRows(report) {
   if (!report) return [];
   const people = Array.isArray(report.items) ? report.items : [];
   const rows = people.map((p) => peopleRow(p));
-  if (report.scope === 'all_staff' || report.scope === 'office') rows.push(peopleRow(report.totals, { total: true }));
   return rows;
+}
+
+/** Presentation only: CSV retains its existing values. The print sheet uses these same rows. */
+export function peopleDisplayRows(report) {
+  return (report?.items ?? []).map((item) => {
+    const row = peopleRow(item);
+    const fields = ['handled', 'onTime', 'early', 'late', 'typical', 'paused', 'autoClosed', 'cancelled', 'open', 'rating', 'complaints'];
+    if (Number(item.handled) === 0 && item.handled != null) {
+      for (const field of fields) row[field] = '-';
+      return row;
+    }
+    row.onTime = item.on_time_percent == null ? '-' : row.onTime;
+    row.typical = item.median_working_minutes == null ? '-' : minutesText(item.median_working_minutes);
+    row.paused = item.paused_minutes == null ? '-' : minutesText(item.paused_minutes);
+    row.rating = item.rating_average == null ? '-' : row.rating;
+    return row;
+  });
 }
 
 export const peopleScopeText = (report, officeName, personName) => {
@@ -92,7 +109,9 @@ export const peopleScopeText = (report, officeName, personName) => {
   return officeName || 'Office';
 };
 
-export const PEOPLE_HEADINGS = ['Handled', 'Finished on time', 'Finished late', 'Typical processing time', 'Paused time', 'Closed automatically', 'Cancelled', 'Open now', 'Rating (answers)', 'Complaints'];
+export const PEOPLE_HEADINGS = ['Handled', 'Finished on time', 'Finished early', 'Finished late', 'Typical processing time', 'Paused time', 'Closed automatically', 'Cancelled', 'Open now', 'Rating (answers)', 'Complaints'];
+export const PEOPLE_SCREEN_HEADINGS = PEOPLE_HEADINGS.filter((heading) => heading !== 'Finished early');
+export const PEOPLE_PRINT_HEADINGS = ['Handled', 'Finished on time', 'Finished early', 'Finished late', 'Rating (answers)', 'Complaints'];
 
 const csvCell = (value) => {
   const text = value == null ? '' : String(value);
@@ -102,7 +121,7 @@ const csvCell = (value) => {
 /** The same rows as the table: plain headings, one header row, MM/DD/YYYY dates, UTF-8 with a byte-order mark. */
 export function peopleCsv(report) {
   const header = ['Person', ...PEOPLE_HEADINGS, 'From', 'To'];
-  const lines = peopleRows(report).map((r) => [r.label, r.handled, r.onTime, r.late, r.typical, r.paused, r.autoClosed, r.cancelled, r.open, r.rating, r.complaints, formatDate(report.from), formatDate(report.to)]);
+  const lines = peopleRows(report).map((r) => [r.label, r.handled, r.onTime, r.early, r.late, r.typical, r.paused, r.autoClosed, r.cancelled, r.open, r.rating, r.complaints, formatDate(report.from), formatDate(report.to)]);
   return `﻿${[header, ...lines].map((line) => line.map(csvCell).join(',')).join('\r\n')}\r\n`;
 }
 

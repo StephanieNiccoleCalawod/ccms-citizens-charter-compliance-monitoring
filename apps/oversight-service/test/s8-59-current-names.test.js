@@ -24,11 +24,14 @@ test('report list and published/superseded detail resolve names while preserving
       assert.equal((await fetchReport(db, { role: ROLES.SUPER_ADMIN }, row.report_id)).published_by_name, 'Current mock');
     }
     assert.equal((await listReports(db, { role: ROLES.SUPER_ADMIN }, new URLSearchParams())).items[0].published_by_name, 'Current mock');
-    for (const role of [ROLES.EXECUTIVE, ROLES.OFFICE_STAFF]) {
-      const report = await fetchReport(db, { role, officeId: 'o' }, row.report_id);
-      assert.equal(Object.hasOwn(report, 'published_by_name'), false);
-      assert.equal(Object.hasOwn(report, 'published_by'), false);
-    }
+    await assert.rejects(fetchReport(db, { role: ROLES.EXECUTIVE }, row.report_id), (error) => error.status === 404);
+    row.status = 'PUBLISHED';
+    const executive = await fetchReport(db, { role: ROLES.EXECUTIVE }, row.report_id);
+    assert.equal(executive.published_by_name, 'Current mock');
+    assert.equal(Object.hasOwn(executive, 'published_by'), false);
+    const staff = await fetchReport(db, { role: ROLES.OFFICE_STAFF, officeId: 'o' }, row.report_id);
+    assert.equal(Object.hasOwn(staff, 'published_by_name'), false);
+    assert.equal(Object.hasOwn(staff, 'published_by'), false);
     assert.equal(row.published_by_name, 'Stored mock');
   } finally {
     globalThis.fetch = original.fetch;

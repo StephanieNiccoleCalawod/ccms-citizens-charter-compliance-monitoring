@@ -157,13 +157,13 @@ describe('serviceDetailMonthlyRows (UAT-05)', () => {
   });
 });
 
-describe('wiring: Service detail remains separate from the Reports type selector', () => {
+describe('wiring: Service detail is available from the Reports type selector', () => {
   const reportsPage = read('src/components/reports/ReportsPage.js');
   const reportView = read('src/components/reports/ReportView.js');
 
-  it('keeps the reusable service-detail view but does not offer it in the Reports type selector', () => {
+  it('offers the reusable service-detail view in the Reports type selector', () => {
     assert.match(reportsPage, /import ServiceDetailReport from '\.\/ServiceDetailReport\.js';/);
-    assert.doesNotMatch(reportsPage, /\{ value: 'service_detail', label: 'Service detail' \}/);
+    assert.match(reportsPage, /\{ value: 'service_detail', label: 'Service Detail Report' \}/);
     assert.match(reportsPage, /\{ value: 'office', label: 'Office Report' \}, \{ value: 'person', label: 'Report by Person' \}/);
   });
 

@@ -2,14 +2,15 @@
 
 import AppShell from '../../components/layout/AppShell.js';
 import QueuePanel from '../../components/queue/QueuePanel.js';
+import { ROLES } from 'ccms-shared/roles';
 import { QUEUE_PAGE_ROLES } from '../../lib/ui/queue.js';
 
-// CC039 staff queue: Office Head and Office Staff (their office) and Super Admin (any office). Executive has no queue access.
+// The Executive monitors queues; operators retain the queue console.
 export default function Queue() {
   return (
     <AppShell
       title="Queue"
-      subtitle="Call the next ticket, skip a no-show, or issue a walk-in ticket for any campus service counter."
+      subtitle={(user) => user.role === ROLES.EXECUTIVE ? 'Monitor service counter queues across all offices.' : 'View and manage service counter queues.'}
       allowedRoles={QUEUE_PAGE_ROLES}
     >
       {(user) => <QueuePanel user={user} />}

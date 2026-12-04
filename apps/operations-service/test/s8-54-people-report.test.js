@@ -48,21 +48,18 @@ test('Super Admin requires explicit scope targets and never silently broadens ac
   assert.equal(parsePeopleReport(new URLSearchParams({ from: '2026-10-01', to: '2026-10-31', scope: 'office' }), { ...user, role: ROLES.OFFICE_HEAD }).officeId, office);
   assert.equal(parsePeopleReport(new URLSearchParams({ from: '2026-10-01', to: '2026-10-31' }), user).officeId, office);
 });
-test('Super Admin office-scope reads pass explicit office filter (or null for Whole office) without calling roster', async () => {
-  const seen = [];
-  const db = { query: async (_sql, args) => { seen.push(args); return [{ is_total: true, handled: 3 }]; } };
-  const whole = await readPeopleReport(db, adminUser, new URLSearchParams({ scope: 'office', whole_office: 'true', from: '2026-10-01', to: '2026-10-31' }), {
-    roster: () => assert.fail('Super Admin office scope must not request office roster'),
+test('All offices returns separate eligible staff rows including zero activity', async () => {
+  const a = person, b = other;
+  const db = { query: async (_sql, args) => {
+    assert.equal(args[0], null);
+    return [{ is_total: true, handled: 3 }, { is_total: false, person_id: a, handled: 2, on_time: 1 },
+      { is_total: false, person_id: b, handled: 1, cancelled: 1 }];
+  } };
+  const out = await readPeopleReport(db, adminUser, new URLSearchParams({ scope: 'office', whole_office: 'true', from: '2026-10-01', to: '2026-10-31' }), {
+    roster: async (id) => { assert.equal(id, null); return [{ account_id: a, full_name: 'Same Name' }, { account_id: b, full_name: 'Same Name' }]; },
+    complaintCounts: async () => null,
   });
-  const named = await readPeopleReport(db, adminUser, new URLSearchParams({ scope: 'office', office_id: other, from: '2026-10-01', to: '2026-10-31' }), {
-    roster: () => assert.fail('Super Admin single-office summary must not request office roster'),
-  });
-  assert.equal(seen[0][0], null);
-  assert.equal(seen[1][0], other);
-  assert.equal(whole.office_id, null);
-  assert.deepEqual(whole.items, []);
-  assert.equal(named.office_id, other);
-  assert.deepEqual(named.items, []);
+  assert.deepEqual(out.items.map((p) => [p.person_id, p.handled, p.on_time, p.cancelled]), [[b, 1, 0, 1], [a, 2, 1, 0]]);
 });
 test('S8-54 strict real dates and scope prevent silently broader filters', () => {
   for (const over of [{ from: '2026-02-30' }, { from: '0000-01-01' }, { from: '2026-11-01' }, { scope: 'everyone' }, { seeded: 'true' }]) {

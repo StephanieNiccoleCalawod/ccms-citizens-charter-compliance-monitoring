@@ -5,7 +5,6 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import BrandMark from '../ui/BrandMark.js';
-import Modal from '../modals/Modal.js';
 import { BRAND } from '../../lib/constants/brand.js';
 import { DIRECTORY_PATH, directoryHref } from '../../lib/ui/public-directory.js';
 
@@ -14,7 +13,6 @@ import { DIRECTORY_PATH, directoryHref } from '../../lib/ui/public-directory.js'
 export default function LandingHero() {
   const router = useRouter();
   const [query, setQuery] = useState('');
-  const [feedbackOpen, setFeedbackOpen] = useState(false);
 
   function onSubmit(event) {
     event.preventDefault();
@@ -102,9 +100,7 @@ export default function LandingHero() {
 
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-white/80 sm:text-[13px]">
             <p>Every service shows its requirements, steps, and processing time.</p>
-            <button
-              type="button"
-              onClick={() => setFeedbackOpen(true)}
+            <Link href="/rate"
               data-testid="hero-service-feedback"
               className="inline-flex items-center gap-1.5 font-semibold text-[#F5C518] transition hover:text-[#FFDF00] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFDF00] focus-visible:ring-offset-2 focus-visible:ring-offset-[#570D12]"
             >
@@ -114,7 +110,7 @@ export default function LandingHero() {
                 <path d="M12 15h.01" />
               </svg>
               Share service feedback <span aria-hidden="true">&rarr;</span>
-            </button>
+            </Link>
             <Link
               href="/complaint/status"
               data-testid="hero-complaint-status"
@@ -126,34 +122,6 @@ export default function LandingHero() {
         </div>
       </main>
 
-      <Modal
-        open={feedbackOpen}
-        title="Service feedback"
-        onClose={() => setFeedbackOpen(false)}
-        showClose
-        widthClass="max-w-lg"
-        fullScreenOnMobile
-      >
-        <p className="text-sm text-ink-muted">Choose the option that best fits your experience. You do not need an account.</p>
-        <div className="mt-4 grid gap-3">
-          <Link
-            href="/rate"
-            data-testid="feedback-rate-service"
-            className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-pup-maroon hover:bg-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon"
-          >
-            <span className="block font-semibold text-ink">Rate a service</span>
-            <span className="mt-1 block text-sm text-ink-muted">Use the one-time rating code from your QR-enabled receipt or completion email.</span>
-          </Link>
-          <Link
-            href="/complaint"
-            data-testid="feedback-file-complaint"
-            className="rounded-xl border border-line bg-surface p-4 transition-colors hover:border-pup-maroon hover:bg-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon"
-          >
-            <span className="block font-semibold text-ink">File a complaint</span>
-            <span className="mt-1 block text-sm text-ink-muted">Tell us about a concern. We will confirm the transaction before you can submit it.</span>
-          </Link>
-        </div>
-      </Modal>
       </div>
       <PublicFooter />
     </div>

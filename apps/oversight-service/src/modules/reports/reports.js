@@ -1,9 +1,9 @@
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { AppError, Errors, ROLES, assertOfficeAccess, isUuid } from 'ccms-shared';
 import { loadKpis } from '../analytics/kpi.js';
 import { resolvePeriod } from '../analytics/period.js';
 import { resolveTermQuery } from '../analytics/term-period.js';
-import { loadNames } from './names.js';
+import { fetchHistoricalNames, loadNames } from './names.js';
 import { withCurrentPublisherNames } from './current-names.js';
 import { listPersonalReports } from './personal-reports.js';
 
@@ -27,23 +27,39 @@ const rowsOf = (result) => (Array.isArray(result) && Array.isArray(result[0]) ? 
 const iso = (value) => (value ? new Date(value).toISOString() : null);
 const lower = (value) => (value ? String(value).toLowerCase() : value);
 
-/** The report as the browser gets it. The Executive does not get who generated or published it. */
+/** The report as the browser gets it. Executive sees the publisher name but no account IDs. */
 export function reportDto(row, viewer, { withFigures = true } = {}) {
-  const executive = viewer.role === ROLES.EXECUTIVE || viewer.role === ROLES.OFFICE_STAFF; // neither sees who published (no names of people)
+  const executive = viewer.role === ROLES.EXECUTIVE || viewer.role === ROLES.OFFICE_STAFF; // omit staff identifiers
   const dto = {
     report_id: row.report_id, office_id: row.office_id, office_name: row.office_name,
     service_id: row.service_id, service_name: row.service_name, period_type: row.period_type,
-    from: row.period_from, to: row.period_to, version: row.version, status: row.status,
+    from: row.period_from, to: row.period_to, version: row.version, status: row.status === 'DRAFT' && row.figures?.saved_flow === true ? 'SAVED' : row.status,
     generated_at: iso(row.generated_at), published_at: iso(row.published_at),
     supersede_reason: row.supersede_reason, supersedes_report_id: row.supersedes_report_id,
     replaced_by_report_id: row.replaced_by_report_id ?? null, replaced_by_version: row.replaced_by_version ?? null,
   };
+  if (viewer.role === ROLES.EXECUTIVE && row.status === 'PUBLISHED') dto.published_by_name = row.published_by_name;
   if (!executive) {
+    dto.generated_by = row.generated_by;
+    dto.generated_by_name = row.figures?.generated_by_name ?? null;
     dto.published_by = row.published_by;
     dto.published_by_name = row.published_by_name;
   }
-  if (withFigures) dto.figures = row.figures;
+  if (withFigures) {
+    if (executive && row.figures) {
+      dto.figures = { ...row.figures };
+      delete dto.figures.generated_by_name;
+    } else dto.figures = row.figures;
+  }
   return dto;
+}
+
+async function reportDtos(rows, actor, options) {
+  const executive = actor.role === ROLES.EXECUTIVE;
+  const values = rows.map((row) => ({ ...reportDto(row, actor, options), ...(executive ? { published_by: row.published_by } : {}) }));
+  const resolved = await withCurrentPublisherNames(values);
+  if (executive) for (const report of resolved) delete report.published_by;
+  return resolved;
 }
 
 // generate (Office Report, Whole Office/named office, Super Admin or Office Head) and publish (Office Head only,
@@ -58,25 +74,49 @@ function assertMayManage(actor, officeId, { allowSuperAdmin = false } = {}) {
 
 // serviceId narrows an Office Head's report to one named service in their office ("Whole Service" is serviceId
 // null); never offered to Super Admin, whose own scoping is the office itself (Whole Office / a named office).
-async function buildFigures(db, { officeId, serviceId = null, period, now, authorization }) {
-  const [total, byService, names] = await Promise.all([
+async function buildFigures(db, { officeId, serviceId = null, period, now, authorization, env, fetchImpl, actor }) {
+  const [total, byService] = await Promise.all([
     loadKpis(db, { officeId, serviceId, groupBy: 'total', period, now }),
     loadKpis(db, { officeId, serviceId, groupBy: 'service', period, now }),
-    loadNames({ officeId, authorization }),
   ]);
+  // Open requests from earlier periods are included in the KPI's current pending count, but do not make an
+  // otherwise empty period eligible. A completion in the period qualifies even if it started earlier.
+  if (!officeId && total.totals.received === 0 && total.totals.outcomes.completed === 0) {
+    throw Errors.badRequest('No transactions found for the selected period.', null, 'NO_TRANSACTIONS');
+  }
+  const names = await loadNames({ officeId, authorization, includeInactive: actor?.role === ROLES.SUPER_ADMIN, env, fetchImpl });
+  const pairs = byService.groups.length ? rowsOf(await db.query(`SELECT DISTINCT service_id, office_id FROM analytics_transactions
+    WHERE service_id = ANY($3::uuid[]) AND ($4::uuid IS NULL OR office_id = $4::uuid)
+      AND ((started_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Manila') AND started_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Manila'))
+        OR (status = 'COMPLETED' AND ended_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Manila') AND ended_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Manila'))
+        OR status IN ('IN_PROGRESS', 'ON_HOLD'))`, [period.from, period.to, byService.groups.map((g) => g.service_id), officeId])) : [];
+  const byId = new Map(pairs.map((p) => [String(p.service_id).toLowerCase(), p]));
+  const missing = pairs.filter((p) => {
+    const id = String(p.service_id).toLowerCase();
+    const info = names.serviceOffices?.get(id);
+    return !names.services.get(id) || !info?.office_name;
+  });
+  const historical = await fetchHistoricalNames(missing, { env, fetchImpl });
   // A named service must actually belong to the office the report is scoped to - never trusted from the client as-is.
   if (serviceId && officeId && ![...names.services.keys()].some((id) => String(id).toLowerCase() === serviceId)) {
     throw Errors.validation('Choose a service in your office.', { serviceId: 'Choose a service in your office.' });
   }
   return {
-    office_name: names.officeName,
+    office_name: names.officeName || (officeId ? ([...historical.values()].find((item) => String(item.office_id).toLowerCase() === officeId)?.office_name || `Unknown office (${officeId})`) : null),
     service_name: serviceId ? (names.services.get(serviceId) ?? null) : null,
     figures: {
       basis: 'Received counts by start date; results by end date. Auto-closed transactions count as late.',
       generated_for: { from: period.from, to: period.to },
       total: total.totals,
       services: byService.groups
-        .map(({ service_id: id, ...rest }) => ({ service_id: id, service_name: names.services.get(id) ?? null, ...rest }))
+        .map(({ service_id: id, ...rest }) => {
+          const key = String(id).toLowerCase();
+          const pair = byId.get(key);
+          const info = names.serviceOffices?.get(key);
+          const old = pair && historical.get(`${String(pair.office_id).toLowerCase()}:${key}`);
+          const oid = pair?.office_id ?? info?.office_id;
+          return { service_id: id, service_name: names.services.get(key) || old?.service_name || `Unknown service (${id})`, office_id: oid, office_name: info?.office_name || old?.office_name || (oid ? `Unknown office (${oid})` : 'Unknown office'), ...rest };
+        })
         .sort((a, b) => String(a.service_name ?? '~').localeCompare(String(b.service_name ?? '~')) || a.service_id.localeCompare(b.service_id)),
     },
   };
@@ -103,7 +143,7 @@ function parseGenerate(body) {
 }
 
 /** POST /reports: creates the draft for the office and period, or refreshes the one that exists. */
-export async function generateReport(db, actor, body, { authorization, now = new Date(), env, fetchImpl } = {}) {
+export async function generateReport(db, actor, body, { authorization, now = new Date(), env, fetchImpl, preview = false } = {}) {
   // S8-64: a term or a school year becomes custom dates plus a label that is kept inside the report's figures.
   let periodLabel = null;
   const termChoice = body?.term ?? body?.term_code ?? body?.schoolYear ?? body?.school_year;
@@ -126,8 +166,63 @@ export async function generateReport(db, actor, body, { authorization, now = new
   assertMayManage(actor, officeId, { allowSuperAdmin: true });
   if (serviceId && actor.role === ROLES.SUPER_ADMIN) throw Errors.validation('Only an Office Head narrows a report to one service.', { serviceId: 'Only an Office Head narrows a report to one service.' });
   const period = resolvePeriod(query, now);
-  const generated = await buildFigures(db, { officeId, serviceId, period, now, authorization });
+  const generated = await buildFigures(db, { officeId, serviceId, period, now, authorization, env, fetchImpl, actor });
   if (periodLabel) generated.figures = { ...generated.figures, period_label: periodLabel };
+  if (preview) {
+    const report = { report_id: null, office_id: officeId, office_name: generated.office_name, service_id: serviceId, service_name: generated.service_name, period_type: period.type, from: period.from, to: period.to, version: null, status: 'PREVIEW', figures: generated.figures, generated_by: actor.id, generated_at: now.toISOString(), published_at: null };
+    const key = (env ?? process.env).SERVICE_KEY;
+    if (!key) throw Errors.unavailable('Report preview is unavailable.');
+    const payload = Buffer.from(JSON.stringify({ actor: actor.id, report, exp: Date.now() + 3600000 })).toString('base64url');
+    const signature = createHmac('sha256', key).update(payload).digest('base64url');
+    return { ...report, preview_token: `${payload}.${signature}` };
+  }
+  return persistReport(db, actor, { officeId, serviceId, period, generated, now });
+}
+
+export function readReportPreview(token, actor, env = process.env) {
+  const [payload, signature, extra] = String(token ?? '').split('.');
+  const key = env.SERVICE_KEY;
+  if (!key || !payload || !signature || extra) throw Errors.validation('This preview is invalid. Generate it again.');
+  const expected = createHmac('sha256', key).update(payload).digest();
+  let actual;
+  try { actual = Buffer.from(signature, 'base64url'); } catch { throw Errors.validation('This preview is invalid. Generate it again.'); }
+  if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) throw Errors.validation('This preview is invalid. Generate it again.');
+  let data;
+  try { data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')); } catch { throw Errors.validation('This preview is invalid. Generate it again.'); }
+  if (data.actor !== actor.id || data.exp < Date.now() || !data.report) throw Errors.validation('This preview has expired. Generate it again.');
+  assertMayManage(actor, data.report.office_id, { allowSuperAdmin: true });
+  return data.report;
+}
+
+export async function saveReportPreview(db, actor, token, env = process.env) {
+  const report = readReportPreview(token, actor, env);
+  return persistReport(db, actor, { officeId: report.office_id, serviceId: report.service_id, period: { type: report.period_type, from: report.from, to: report.to }, generated: { office_name: report.office_name, service_name: report.service_name, figures: { ...report.figures, saved_flow: true, generated_by_name: actor.fullName ?? null } }, now: new Date(report.generated_at) });
+}
+
+/** Persist the signed preview and publish it in the same transaction. */
+export async function publishReportPreview(db, actor, token, env = process.env) {
+  if (actor.role !== ROLES.OFFICE_HEAD) throw Errors.forbidden();
+  const preview = readReportPreview(token, actor, env);
+  assertMayManage(actor, preview.office_id);
+  return db.transaction(async (manager) => {
+    const transaction = { transaction: (fn) => fn(manager) };
+    const draft = await saveReportPreview(transaction, actor, token, env);
+    return publishReport(transaction, actor, draft.report_id, { confirm: true });
+  });
+}
+
+export async function saveExistingReport(db, actor, id) {
+  return db.transaction(async (manager) => {
+    const row = await loadRow(manager, id, { forUpdate: true });
+    assertMayManage(actor, row.office_id, { allowSuperAdmin: true });
+    if (!canRead(actor, row)) throw Errors.notFound('Report not found', 'REPORT_NOT_FOUND');
+    if (row.status !== 'DRAFT') throw Errors.conflict('Only an unpublished report can be saved.', 'REPORT_NOT_A_DRAFT');
+    await manager.query("UPDATE reports SET figures = jsonb_set(figures, '{saved_flow}', 'true'::jsonb) WHERE report_id = $1 AND status = 'DRAFT'", [row.report_id]);
+    return fetchReport(manager, actor, id);
+  });
+}
+
+async function persistReport(db, actor, { officeId, serviceId, period, generated, now }) {
   return db.transaction(async (manager) => {
     // office_id/service_id are null-safe here (IS NOT DISTINCT FROM, not =) so a Whole Office/Whole Service report
     // matches its own null key instead of matching nothing - see the Reports-module plan, decision 4.
@@ -177,8 +272,8 @@ async function loadRow(db, id, { forUpdate = false } = {}) {
 export function canRead(actor, row) {
   // Super Admin reads every published report, plus a still-draft one they generated themselves (so they can reopen
   // it) - never another office's or another admin's draft. See the Reports-module plan, decision 6.
-  if (actor.role === ROLES.SUPER_ADMIN) return row.status !== 'DRAFT' || lower(row.generated_by) === lower(actor.id);
-  if (actor.role === ROLES.EXECUTIVE) return row.status !== 'DRAFT';
+  if (actor.role === ROLES.SUPER_ADMIN) return row.status !== 'DRAFT' || row.figures?.saved_flow === true || lower(row.generated_by) === lower(actor.id);
+  if (actor.role === ROLES.EXECUTIVE) return row.status === 'PUBLISHED';
   if (actor.role === ROLES.OFFICE_HEAD) return lower(row.office_id) === lower(actor.officeId);
   if (actor.role === ROLES.OFFICE_STAFF) return row.status !== 'DRAFT' && lower(row.office_id) === lower(actor.officeId); // the route has already checked the switch
   return false;
@@ -187,7 +282,7 @@ export function canRead(actor, row) {
 export async function fetchReport(db, actor, id) {
   const row = await loadRow(db, id);
   if (!canRead(actor, row)) throw Errors.notFound('Report not found', 'REPORT_NOT_FOUND');
-  const [report] = await withCurrentPublisherNames([reportDto(row, actor)]);
+  const [report] = await reportDtos([row], actor);
   return report;
 }
 
@@ -220,10 +315,10 @@ export async function listReports(db, actor, params) {
   const where = [];
   const values = [];
   const add = (sql, value) => { values.push(value); where.push(sql.replaceAll('?', `$${values.length}`)); };
-  if (actor.role === ROLES.EXECUTIVE) where.push(`status <> 'DRAFT'`);
+  if (actor.role === ROLES.EXECUTIVE) where.push(`status = 'PUBLISHED'`);
   else if (actor.role === ROLES.OFFICE_HEAD) add('office_id = ?::uuid', actor.officeId);
   else if (actor.role === ROLES.OFFICE_STAFF) { where.push(`status <> 'DRAFT'`); add('office_id = ?::uuid', actor.officeId); }
-  else if (actor.role === ROLES.SUPER_ADMIN) add(`(status <> 'DRAFT' OR generated_by = ?::uuid)`, actor.id); // + their own still-draft reports
+  else if (actor.role === ROLES.SUPER_ADMIN) add(`(status <> 'DRAFT' OR figures->>'saved_flow' = 'true' OR generated_by = ?::uuid)`, actor.id);
   else throw Errors.forbidden();
   const officeId = params.get('office_id');
   const periodType = params.get('period_type');
@@ -231,7 +326,7 @@ export async function listReports(db, actor, params) {
   const details = {};
   if (officeId && !isUuid(officeId)) details.office_id = 'Choose a valid office.';
   if (periodType && !PERIOD_TYPES.includes(periodType)) details.period_type = 'Choose a valid period.';
-  if (status && !['DRAFT', 'PUBLISHED', 'SUPERSEDED'].includes(status)) details.status = 'Choose a valid status.';
+  if (status && !['DRAFT', 'SAVED', 'PUBLISHED', 'SUPERSEDED'].includes(status)) details.status = 'Choose a valid status.';
   const num = (name, fallback, max) => {
     const raw = params.get(name);
     if (raw === null || raw === '') return fallback;
@@ -247,7 +342,9 @@ export async function listReports(db, actor, params) {
     add('office_id = ?::uuid', officeId);
   }
   if (periodType) add('period_type = ?', periodType);
-  if (status) add('status = ?', status);
+  if (status === 'SAVED') where.push("status = 'DRAFT' AND figures->>'saved_flow' = 'true'");
+  else if (status === 'DRAFT') where.push("status = 'DRAFT' AND COALESCE(figures->>'saved_flow', 'false') <> 'true'");
+  else if (status) add('status = ?', status);
   const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
   if ((actor.role === ROLES.OFFICE_HEAD || actor.role === ROLES.SUPER_ADMIN) && !officeId && !periodType) {
     const personalParams = new URLSearchParams({ page: '1', page_size: '1' });
@@ -273,7 +370,7 @@ export async function listReports(db, actor, params) {
     const personalRows = personalIds.length ? rowsOf(await db.query(
       `SELECT report_id, office_id, person_name, status, to_char(period_from, 'YYYY-MM-DD') AS period_from,
         to_char(period_to, 'YYYY-MM-DD') AS period_to, generated_at, published_at FROM personal_reports WHERE report_id = ANY($1::uuid[])`, [personalIds])) : [];
-    const officeDtos = await withCurrentPublisherNames(officeRows.map((row) => reportDto(row, actor, { withFigures: false })));
+    const officeDtos = await reportDtos(officeRows, actor, { withFigures: false });
     const byId = new Map(officeDtos.map((row) => [row.report_id, row]));
     for (const row of personalRows) byId.set(row.report_id, { report_id: row.report_id, office_id: row.office_id,
       person_name: row.person_name, kind: 'transaction', status: row.status, from: row.period_from, to: row.period_to,
@@ -285,7 +382,7 @@ export async function listReports(db, actor, params) {
     `SELECT ${SELECT} FROM reports r ${clause} ORDER BY generated_at DESC NULLS LAST, report_id DESC LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
     values,
   ));
-  const items = await withCurrentPublisherNames(rows.map((row) => reportDto(row, actor, { withFigures: false })));
+  const items = await reportDtos(rows, actor, { withFigures: false });
   return { items, total, page, page_size: pageSize };
 }
 

@@ -72,6 +72,8 @@ function finish(bucket, nowMs, from, to) {
   r.on_time_rate = divisor > 0 ? oneDecimal((r.on_time / divisor) * 100) : null;
   figures.time = { average_minutes: average(_times), median_minutes: median(sorted), p90_minutes: percentile(sorted, 90) };
   figures.early = { count: _margins.length, average_margin_minutes: average(_margins) };
+  const measuredCompleted = r.on_time + r.late;
+  figures.finished_early = { count: _margins.length, percent: measuredCompleted ? oneDecimal(100 * _margins.length / measuredCompleted) : null };
   figures.queue_wait = { measured: _waits.length, average_minutes: average(_waits) };
   if (_oldest !== null) {
     figures.pending.oldest_started_at = new Date(_oldest).toISOString();

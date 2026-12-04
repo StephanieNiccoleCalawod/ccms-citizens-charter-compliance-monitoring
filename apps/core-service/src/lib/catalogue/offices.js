@@ -164,9 +164,9 @@ export async function setOfficeActive(dataSource, actor, id, isActive, { ipAddre
 }
 
 /** Any signed-in user sees active offices; Super Admin also sees inactive ones. */
-export async function listOffices(dataSource, user, { q } = {}) {
+export async function listOffices(dataSource, user, { q, monitoring = false } = {}) {
   const qb = dataSource.getRepository(Office).createQueryBuilder('o').orderBy('lower(o.officeCode)', 'ASC');
-  if (user.role !== ROLES.SUPER_ADMIN) qb.andWhere('o.isActive = true');
+  if (user.role !== ROLES.SUPER_ADMIN && !(user.role === ROLES.EXECUTIVE && monitoring)) qb.andWhere('o.isActive = true');
   if (q?.trim()) {
     qb.andWhere('(o.officeCode ILIKE :q OR o.officeName ILIKE :q)', { q: `%${q.trim().replace(/[%_\\]/g, '\\$&')}%` });
   }

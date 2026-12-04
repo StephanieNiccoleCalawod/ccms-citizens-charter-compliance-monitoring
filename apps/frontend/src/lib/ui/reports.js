@@ -26,7 +26,7 @@ export const PERIOD_ANCHOR_HINT = Object.freeze({
   half_year: 'Pick any date in the half-year; Jan–Jun or Jul–Dec is used.',
   annual: 'Pick any date in the year; the whole year is used.',
 });
-export const STATUS_LABEL = Object.freeze({ DRAFT: 'Draft', PUBLISHED: 'Published', SUPERSEDED: 'Superseded' });
+export const STATUS_LABEL = Object.freeze({ DRAFT: 'Draft', SAVED: 'Saved', PUBLISHED: 'Published', SUPERSEDED: 'Superseded' });
 export const REASON_MAX = 500;
 
 /** AC-10: printed signature titles under each blank line on a report sheet. No printed names - one place to change
@@ -211,6 +211,7 @@ export function figureRows(report) {
     late: num(b.results?.late_total),
     closedAutomatically: num(b.results?.late_auto_closed),
     rate: b.results?.on_time_rate === null || b.results?.on_time_rate === undefined ? 'No rate yet' : `${b.results.on_time_rate}%`,
+    early: b.finished_early?.percent == null ? '-' : `${b.finished_early.count} (${b.finished_early.percent}%)`,
     cancelled: num(b.cancelled),
     autoClosed: num(b.auto_closed),
     pending: num(b.pending?.count),
@@ -219,7 +220,9 @@ export function figureRows(report) {
     queueWait: queueWaitFigure(b),
   });
   const f = report?.figures ?? {};
-  return [...(f.services ?? []).map((s) => toRow(s.service_name ?? 'Service (name not available)', s)), toRow('Total (all services)', f.total ?? {}, true)];
+  return [...(f.services ?? []).map((s) => toRow(
+    [!report?.office_id && s.office_name, s.service_name ?? 'Service (name not available)'].filter(Boolean).join(' — '), s,
+  )), toRow('Total (all services)', f.total ?? {}, true)];
 }
 
 export function failureMessage(error) {
@@ -232,6 +235,7 @@ export function failureMessage(error) {
   if (code === 'REPORT_DRAFT_EXISTS') return 'A new version is already being prepared for this period.';
   if (code === 'SUBMISSION_WINDOW_CLOSED') return 'Submissions have closed. Your draft has been kept so you can reopen it later.';
   if (code === 'CORE_UNAVAILABLE') return 'The office and service names could not be loaded right now. Nothing was saved. Please try again in a few minutes.';
+  if (code === 'NO_TRANSACTIONS') return 'No transactions found for the selected period.';
   if (error?.status === 403) return 'You do not have permission to do this.';
   if (error?.status === 404) return 'This report could not be found.';
   return error?.message || 'Something went wrong. Please try again in a few minutes.';

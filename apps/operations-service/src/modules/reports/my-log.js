@@ -59,7 +59,9 @@ export async function readMyLog(db, user, params, { now = new Date(), env = proc
     status: r.status, started_manila: stamp(r.started_at), ended_manila: stamp(r.ended_at),
     working_minutes: r.is_compliant === null || r.is_compliant === undefined ? null : r.elapsed_working_minutes ?? null,
     working_hours_minutes: r.is_compliant === null || r.is_compliant === undefined ? null : hoursAndMinutes(r.elapsed_working_minutes),
-    standard_unit: unitOf(r), result: resultOf(r),
+    standard_unit: unitOf(r), result: resultOf(r), variance_minutes: r.variance_minutes ?? null,
+    variance_days: Number(r.standard_duration_days) > 0 && Number.isFinite(r.variance_minutes) && Number.isFinite(r.elapsed_working_minutes) && r.elapsed_working_minutes - r.variance_minutes > 0
+      ? Math.round(10 * Math.abs(r.variance_minutes) / ((r.elapsed_working_minutes - r.variance_minutes) / Number(r.standard_duration_days))) / 10 : null,
   }));
   const count = (fn) => transactions.filter(fn).length;
   return {

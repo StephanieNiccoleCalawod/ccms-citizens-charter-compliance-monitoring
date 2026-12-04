@@ -7,7 +7,7 @@ export const LANDING_BY_ROLE = Object.freeze({
   // Office Home was retired for Office Head and Office Staff; both land on the Dashboard (/).
   [ROLES.OFFICE_HEAD]: '/',
   [ROLES.OFFICE_STAFF]: '/',
-  [ROLES.EXECUTIVE]: '/campus',
+  [ROLES.EXECUTIVE]: '/',
 });
 
 // Home is the public landing page (the page citizens see); it is reachable from every signed-in role.
@@ -28,7 +28,7 @@ export const NAV_BY_ROLE = Object.freeze({
   // Office Home is retired for Office Head and Office Staff; both use Dashboard (HOME, relabeled "Dashboard" by AppShell).
   [ROLES.OFFICE_HEAD]: [HOME, SERVICES, CALENDAR],
   [ROLES.OFFICE_STAFF]: [HOME, SERVICES, CALENDAR],
-  [ROLES.EXECUTIVE]: [HOME, { section: 'Main', label: 'Campus Home', href: '/campus' }, SERVICES, CALENDAR],
+  [ROLES.EXECUTIVE]: [HOME, SERVICES, CALENDAR],
 });
 
 export function navForRole(role) {

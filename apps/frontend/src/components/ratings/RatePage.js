@@ -1,14 +1,11 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { submitRating } from '../../lib/api/ratings.js';
 import { STAR_LABEL, STAR_VALUES, cleanCode, codeFromHash, ratingErrors, ratingFailure, showCode } from '../../lib/ui/ratings.js';
-import PublicHeader from '../layout/PublicHeader.js';
-import PublicFooter from '../layout/PublicFooter.js';
 
 // Public rating page (CC057): no sign-in, a code from the receipt, 1 to 5 stars, once per code. No name, no comment, nothing about the person.
-export default function RatePage() {
+export default function RatePage({ onComplaint }) {
   const [code, setCode] = useState('');
   const [stars, setStars] = useState(0);
   const [errors, setErrors] = useState({});
@@ -19,11 +16,16 @@ export default function RatePage() {
   // The receipt link carries the code after the # ("/rate#CODE"). Read it once, fill the field, and take it out of the address bar so it
   // is not kept in the history or copied by mistake. The hash is never sent to the server.
   useEffect(() => {
-    const fromLink = codeFromHash(window.location.hash);
-    if (!fromLink) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time read of the address on first load
-    setCode(fromLink);
-    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    function readCode() {
+      const fromLink = codeFromHash(window.location.hash);
+      if (!fromLink) return;
+      setCode(fromLink);
+      setDone(null);
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    }
+    readCode();
+    window.addEventListener('hashchange', readCode);
+    return () => window.removeEventListener('hashchange', readCode);
   }, []);
 
   async function submit(event) {
@@ -40,30 +42,27 @@ export default function RatePage() {
   }
 
   return (
-    <>
-      <PublicHeader />
-      <main className="mx-auto max-w-lg px-4 py-10" data-testid="rate-page">
+    <div data-testid="rate-page">
         {done ? (
-          <div className="card space-y-2 p-6 text-center" role="status" data-testid="rate-thanks">
-            <h1 className="text-xl font-bold text-maroon-950">Thank you!</h1>
+          <div className="space-y-2 text-center" role="status" data-testid="rate-thanks">
+            <h2 className="text-xl font-bold text-maroon-950">Thank you!</h2>
             <p className="text-sm text-slate-700">Your rating of {done.service_name ? `“${done.service_name}”` : 'the service'} was received. The code cannot be used again.</p>
             {Number(done.stars) <= 2 ? (
               <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-left" data-testid="rate-complaint-follow-up">
                 <h2 className="font-semibold text-ink">Would you like to file a complaint?</h2>
                 <p className="mt-1 text-sm text-ink-muted">This is optional. We will verify the same transaction before a complaint can be submitted.</p>
-                <Link
-                  href={done.tracking_no ? `/complaint?tracking=${encodeURIComponent(done.tracking_no)}` : '/complaint'}
+                <button type="button" onClick={() => onComplaint(done.tracking_no ?? '')}
                   className="mt-3 inline-flex rounded-lg border border-pup-maroon px-3 py-2 text-sm font-semibold text-pup-maroon transition-colors hover:bg-pup-maroon hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon"
                 >
                   File a complaint
-                </Link>
+                </button>
               </div>
             ) : null}
           </div>
         ) : (
-          <form className="card space-y-5 p-6" onSubmit={submit} noValidate>
+          <form className="space-y-5" onSubmit={submit} noValidate>
             <div>
-              <h1 className="text-xl font-bold text-maroon-950">Rate the service you received</h1>
+              <h2 className="text-xl font-bold text-maroon-950">Rate the service you received</h2>
               <p className="mt-1 text-sm text-slate-600">Enter the one-time rating code from your slip or completion email and choose a number of stars. We do not ask for your name or a comment.</p>
             </div>
             {problem ? <p className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800" role="alert" data-testid="rate-problem">{problem}</p> : null}
@@ -87,8 +86,6 @@ export default function RatePage() {
             <button type="submit" className="btn-primary w-full" disabled={busy} data-testid="rate-submit">{busy ? 'Sending…' : 'Send my rating'}</button>
           </form>
         )}
-      </main>
-      <PublicFooter />
-    </>
+    </div>
   );
 }

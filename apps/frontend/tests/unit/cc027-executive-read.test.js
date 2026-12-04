@@ -18,7 +18,8 @@ describe('navigation and page roles', () => {
     const nav = appNavForRole(ROLES.EXECUTIVE);
     assert.ok(nav.some((i) => i.href === '/transactions'));
     assert.ok(!nav.some((i) => i.href === '/transactions/new'));
-    assert.ok(nav.some((i) => i.href === '/campus'), 'Campus Home is still there');
+    assert.ok(!nav.some((i) => i.href === '/campus'));
+    assert.ok(nav.some((i) => i.href === '/queue'));
     assert.ok(!nav.some((i) => i.href === '/settings'), 'Settings is not a sidebar item: it is in the account dropdown');
     assert.equal(new Set(nav.map((i) => i.href)).size, nav.length, 'no duplicated entries');
   });

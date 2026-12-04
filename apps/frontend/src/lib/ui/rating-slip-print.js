@@ -59,7 +59,7 @@ export function buildRatingSlipHtml({ formattedCode, plainLink, qrDataUrl }) {
          margin - the margin only offsets the page's content box from the physical edge, it does not also leave
          room between the fixed header/footer (which live inside that content box) and the slip itself. */
       body {
-        padding: 30mm 10mm 26mm;
+        padding: 36mm 10mm 34mm;
       }
       .print-header, .print-footer {
         position: fixed;
@@ -94,54 +94,31 @@ export function buildRatingSlipHtml({ formattedCode, plainLink, qrDataUrl }) {
         gap: 8pt;
       }
       .print-header-seal {
-        height: 15mm;
-        width: 15mm;
+        height: 23mm; width: 23mm;
         object-fit: contain;
       }
       .print-header-text p {
         margin: 0;
-        line-height: 1.25;
-        color: #0f172a;
+        line-height: 1.05; color: #000; font-family: Cambria, Georgia, serif;
       }
-      .print-header-republic {
-        font-size: 7.5pt;
-        font-weight: 600;
-        letter-spacing: 0.02em;
-      }
-      .print-header-university {
-        font-size: 11pt;
-        font-weight: 800;
-        text-transform: uppercase;
-      }
-      .print-header-office {
-        font-size: 8pt;
-        font-weight: 600;
-        text-transform: uppercase;
-      }
-      .print-header-campus {
-        font-size: 8.5pt;
-        font-weight: 800;
-        text-transform: uppercase;
-      }
+      .print-header-republic { font-size: 9pt; font-weight: 400; }
+      .print-header-university { font-size: 10pt; font-weight: 700; }
+  .print-header-university .initial { font-size: 13pt; }
+      .print-header-office { font-size: 10pt; font-weight: 400; }
+      .print-header-campus { font-size: 13pt; font-weight: 700; }
       .print-header-bagong {
-        height: 15mm;
-        width: auto;
+        height: 22mm; width: auto;
         object-fit: contain;
       }
       .print-footer-left p {
         margin: 0;
         line-height: 1.3;
-        font-size: 7pt;
-        color: #1e293b;
+        font-family: Arial, sans-serif; font-size: 7pt; color: #000;
       }
-      .print-footer-tagline {
-        font-weight: 700;
-        text-transform: uppercase;
-        margin-top: 1pt;
-      }
+      .print-footer-left .print-footer-tagline { font-family: "Times New Roman", serif; font-size: 12pt; line-height: 1.1; margin-top: 2pt; }
+  .print-footer-tagline .initial { font-size: 14pt; }
       .print-footer-marks {
-        height: 12mm;
-        width: auto;
+        height: auto; width: 85mm;
         object-fit: contain;
       }
       .rating-slip-sheet {
@@ -204,10 +181,10 @@ export function buildRatingSlipHtml({ formattedCode, plainLink, qrDataUrl }) {
       <div class="print-header-left">
         <img class="print-header-seal" src="/pup-logo.png" alt="" />
         <div class="print-header-text">
-          <p class="print-header-republic">Republic of the Philippines</p>
-          <p class="print-header-university">Polytechnic University of the Philippines</p>
-          <p class="print-header-office">Office of the Vice President for Campuses</p>
-          <p class="print-header-campus">Quezon City Campus</p>
+          <p class="print-header-republic">REPUBLIC OF THE PHILIPPINES</p>
+          <p class="print-header-university"><span class="initial">P</span>OLYTECHNIC <span class="initial">U</span>NIVERSITY OF THE <span class="initial">P</span>HILIPPINES</p>
+          <p class="print-header-office">OFFICE OF THE VICE PRESIDENT FOR CAMPUSES</p>
+          <p class="print-header-campus">QUEZON CITY CAMPUS</p>
         </div>
       </div>
       <img class="print-header-bagong" src="/1280px-Bagong_Pilipinas_Logo.svg.png" alt="" />
@@ -228,7 +205,7 @@ export function buildRatingSlipHtml({ formattedCode, plainLink, qrDataUrl }) {
         <p>PUP Quezon City Campus, Don Fabian, Commonwealth, Quezon City 1121</p>
         <p>Land Line: 632 89527818 Email: quezoncity@pup.edu.ph</p>
         <p>Website: www.pup.edu.ph | Inquiries: https://bit.ly/PUPSINTA</p>
-        <p class="print-footer-tagline">A Leading Comprehensive Polytechnic University in Asia</p>
+        <p class="print-footer-tagline"><span class="initial">A</span> <span class="initial">L</span>EADING <span class="initial">C</span>OMPREHENSIVE<br /><span class="initial">P</span>OLYTECHNIC <span class="initial">U</span>NIVERSITY <span class="initial">I</span>N <span class="initial">A</span>SIA</p>
       </div>
       <img class="print-footer-marks" src="/pup-accreditation-marks.png" alt="" />
     </div>

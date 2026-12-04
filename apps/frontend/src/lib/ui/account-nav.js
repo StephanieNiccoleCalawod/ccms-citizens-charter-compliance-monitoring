@@ -29,7 +29,7 @@ export const ACCOUNT_NAV_GROUPS = Object.freeze([
       // Transaction settings, Roles and permissions, and Access requests are consecutive and share `group:
       // 'workflow'`, so AccountShell draws one subtle connector beside the three - they stay full, separate
       // pages/routes; this only changes how the sidebar visually relates them to each other.
-      { id: 'transactions', label: 'Transaction settings', href: '/settings/transactions', roles: ALL, enabled: true, group: 'workflow' },
+      { id: 'transactions', label: 'Transaction settings', href: '/settings/transactions', roles: ACCESS_ROLES, enabled: true, group: 'workflow' },
       { id: 'roles', label: 'Roles and permissions', href: '/settings/roles', roles: ADMIN, enabled: true, group: 'workflow' },
       { id: 'access', label: 'Access requests', href: '/access', roles: ACCESS_ROLES, enabled: true, group: 'workflow' },
       { id: 'notifications', label: 'Notification Center', href: '/settings/notifications', roles: BELL, enabled: true },

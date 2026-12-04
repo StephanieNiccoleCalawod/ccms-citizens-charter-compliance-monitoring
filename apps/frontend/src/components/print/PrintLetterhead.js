@@ -11,10 +11,10 @@ export function PrintHeader() {
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/pup-logo.png" alt="" className="print-header-seal" />
         <div className="print-header-text">
-          <p className="print-header-republic">Republic of the Philippines</p>
-          <p className="print-header-university">Polytechnic University of the Philippines</p>
-          <p className="print-header-office">Office of the Vice President for Campuses</p>
-          <p className="print-header-campus">Quezon City Campus</p>
+          <p className="print-header-republic">REPUBLIC OF THE PHILIPPINES</p>
+          <p className="print-header-university"><span className="initial">P</span>OLYTECHNIC <span className="initial">U</span>NIVERSITY OF THE <span className="initial">P</span>HILIPPINES</p>
+          <p className="print-header-office">OFFICE OF THE VICE PRESIDENT FOR CAMPUSES</p>
+          <p className="print-header-campus">QUEZON CITY CAMPUS</p>
         </div>
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -30,7 +30,7 @@ export function PrintFooter() {
         <p>PUP Quezon City Campus, Don Fabian, Commonwealth, Quezon City 1121</p>
         <p>Land Line: 632 89527818 Email: quezoncity@pup.edu.ph</p>
         <p>Website: www.pup.edu.ph | Inquiries: https://bit.ly/PUPSINTA</p>
-        <p className="print-footer-tagline">A Leading Comprehensive Polytechnic University in Asia</p>
+        <p className="print-footer-tagline"><span className="initial">A</span> <span className="initial">L</span>EADING <span className="initial">C</span>OMPREHENSIVE<br /><span className="initial">P</span>OLYTECHNIC <span className="initial">U</span>NIVERSITY <span className="initial">I</span>N <span className="initial">A</span>SIA</p>
       </div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/pup-accreditation-marks.png" alt="" className="print-footer-marks" />

@@ -69,10 +69,11 @@ describe('reportActions (UAT-08)', () => {
 describe('wiring: Download Excel and Download Word buttons on ReportDetail (UAT-08)', () => {
   const detail = read('src/components/reports/ReportDetail.js');
 
-  it('renders CSV, Excel, and Word export buttons in the action bar', () => {
-    assert.match(detail, /data-testid="report-csv"[^>]*>Download CSV<\/Button>/);
-    assert.match(detail, /data-testid="report-xlsx"[^>]*>Download Excel<\/Button>/);
-    assert.match(detail, /data-testid="report-docx"[^>]*>Download Word<\/Button>/);
+  it('offers CSV, Excel, and Word through the shared download menu', () => {
+    assert.match(detail, /<DownloadReportMenu/);
+    assert.match(detail, /onCsv=\{actions\.csv \? doCsv : null\}/);
+    assert.match(detail, /onXlsx=\{actions\.xlsx \? doXlsx : null\}/);
+    assert.match(detail, /onDocx=\{actions\.docx \? doDocx : null\}/);
   });
 
   it('reuses EXPORT_CSV LockedNotice when any of the three exports returns 403', () => {

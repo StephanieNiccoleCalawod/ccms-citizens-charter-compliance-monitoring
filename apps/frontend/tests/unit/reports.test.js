@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
 import { ROLES } from 'ccms-shared/roles';
-import { REPORTS_API, createPersonalReport, deletePersonalReport, deleteReport, downloadReportCsv, generateReport, getPersonalReport, getSubmissionWindow, listPersonalReports, listReports, publishPersonalReport, publishReport, setSubmissionWindow, startNewVersion } from '../../src/lib/api/reports.js';
+import { REPORTS_API, createPersonalReport, deletePersonalReport, deleteReport, downloadReportCsv, downloadReportDocx, downloadReportXlsx, generateReport, getPersonalReport, getSubmissionWindow, listPersonalReports, listReports, publishPersonalReport, publishReport, setSubmissionWindow, startNewVersion } from '../../src/lib/api/reports.js';
 import { appNavForRole } from '../../src/lib/auth/permissions.js';
 import { DEFAULT_PERIOD_TYPE, PERIOD_TYPES_WITH_TERM, WHOLE_OFFICE, WHOLE_OFFICE_WINDOW_HINT, WHOLE_SERVICE, buildGenerateBody, canManageReports, failureMessage, figureRows, generateErrors, periodBounds, periodText, reasonError, reportActions, submissionWindowErrors, submissionWindowStatus, versionBanner } from '../../src/lib/ui/reports.js';
 import { staffAccessFrom } from '../../src/lib/ui/account.js';
@@ -56,6 +56,16 @@ describe('reports calls', () => {
     assert.deepEqual(seen, ['/api/logs/reports/r1/export.csv', 'Bearer tok']);
     assert.equal(out.filename, 'report-x.csv');
     await assert.rejects(downloadReportCsv('r1', { fetchImpl: async () => ({ ok: false }), token: 't' }));
+  });
+  it('downloads each format from its matching export endpoint', async () => {
+    for (const [format, download] of [['csv', downloadReportCsv], ['xlsx', downloadReportXlsx], ['docx', downloadReportDocx]]) {
+      let requested;
+      const fetchImpl = async (url) => { requested = url; return { ok: true, headers: new Headers(), blob: async () => new Blob([format]) }; };
+      const result = await download('report-id', { fetchImpl, token: 'token' });
+      assert.equal(requested, `${REPORTS_API}/report-id/export.${format}`);
+      assert.equal(result.filename, `report.${format}`);
+      assert.equal(await result.blob.text(), format);
+    }
   });
 });
 
@@ -117,7 +127,21 @@ describe('reports rules', () => {
   it('server codes become plain sentences', () => {
     assert.match(failureMessage({ code: 'REPORT_ALREADY_PUBLISHED' }), /new version/);
     assert.match(failureMessage({ code: 'CORE_UNAVAILABLE' }), /Nothing was saved/);
+    assert.equal(failureMessage({ code: 'NO_TRANSACTIONS' }), 'No transactions found for the selected period.');
+    const combined = figureRows({ office_id: null, figures: { services: [{ service_id: 's', office_name: 'Office A', service_name: 'Certificate', received: 1 }], total: { received: 1 } } });
+    assert.equal(combined[0].label, 'Office A — Certificate');
+    assert.equal(combined[0].received, combined[1].received);
     assert.match(failureMessage({ status: 403 }), /permission/);
+  });
+
+  it('keeps office selection explicit and exposes inline validation on submit', () => {
+    const page = read('src/components/reports/ReportsPage.js');
+    assert.equal(generateErrors({ officeId: '', periodType: 'weekly', dateRequired: true }).officeId, 'Choose an office.');
+    assert.equal(generateErrors({ officeId: WHOLE_OFFICE, periodType: 'weekly', from: '2026-11-30', to: '2026-12-06', dateRequired: true }).officeId, undefined);
+    assert.match(page, /setShowFieldErrors\(true\)/);
+    assert.match(page, /document\.getElementById\(ids\[Object\.keys\(fieldErrors\)\[0\]\]\)\?\.focus\(\)/);
+    assert.match(page, /FieldError id="rf-office-error"/);
+    assert.match(page, /disabled=\{generating\} data-testid="report-generate-confirm"/);
   });
   it('states why a Transaction Report cannot publish until its Manila submission window is open', () => {
     assert.match(submissionWindowStatus(null), /No submission window/);
@@ -161,7 +185,7 @@ describe('reports menu and screens', () => {
     const detail = read('src/components/reports/ReportDetail.js');
     assert.ok(!/<table|<thead|<th[ >]/.test(page) && !/<table|<thead|<th[ >]/.test(detail), 'tables only through the shared components');
     assert.match(page, /<RowActionMenu/);
-    assert.match(page, /report\.status === 'DRAFT'/);
+    assert.match(page, /\['DRAFT', 'SAVED'\]\.includes\(report\.status\)/);
     assert.match(page, /label: 'Delete', danger: true/);
     assert.match(page, /<ConfirmDialog/);
     assert.match(page, /header: 'Generated'/);
@@ -173,9 +197,9 @@ describe('reports menu and screens', () => {
     assert.match(detail, /print:hidden/);
     assert.match(read('src/app/globals.css'), /\.report-print-area/);
   });
-  it('the Executive and Office Staff views never show who published', () => {
+  it('Executive sees the publisher while Office Staff sees only the date', () => {
     const page = read('src/components/reports/ReportDetail.js');
-    assert.match(page, /manage \? publishedByText\(report\) : formatDateTime\(report\.published_at\)/);
+    assert.match(page, /role !== ROLES\.OFFICE_STAFF \? publishedByText\(report\) : formatDateTime\(report\.published_at\)/);
   });
   it('Office Staff get a personal-only list and save/publish their own Transaction Report through the server, not a file upload', () => {
     const page = read('src/components/reports/ReportsPage.js');
@@ -229,6 +253,14 @@ describe('the on-screen report and the official printed document are separate la
   const detail = read('src/components/reports/ReportDetail.js');
   const css = read('src/app/globals.css');
 
+  it('uses the shared download menu with each existing action and print dialog', () => {
+    const menu = read('src/components/reports/DownloadReportMenu.js');
+    assert.match(detail, /<DownloadReportMenu/);
+    for (const handler of ['doCsv', 'doXlsx', 'doDocx']) assert.ok(detail.includes(handler));
+    for (const label of ['Download CSV (.csv)', 'Download Excel (.xlsx)', 'Download Word (.docx)', 'Print / Save as PDF']) assert.ok(menu.includes(label));
+    assert.match(menu, /window\.print/);
+  });
+
   it('the on-screen page has a clean header (title, office, status badge, period, version, generated) and is hidden from print', () => {
     assert.match(detail, /print:hidden" data-testid="report-page-header"/);
     assert.match(detail, /title-page/);
@@ -237,7 +269,7 @@ describe('the on-screen report and the official printed document are separate la
   });
 
   it('the figures table is one component reused by both layouts, not a second calculation', () => {
-    const occurrences = [...detail.matchAll(/<FiguresTable report=\{report\} \/>/g)];
+    const occurrences = [...detail.matchAll(/<FiguresTable report=\{report\}(?: printable)? \/>/g)];
     assert.equal(occurrences.length, 2, 'FiguresTable is rendered once on screen and once in the print document');
   });
 
@@ -252,7 +284,7 @@ describe('the on-screen report and the official printed document are separate la
 
   it('the printed document keeps the shared PUP letterhead, full metadata, the figures table and the signature section', () => {
     const sheet = detail.slice(detail.indexOf('data-testid="report-sheet"'));
-    assert.match(sheet, /<FiguresTable report=\{report\} \/>/);
+    assert.match(sheet, /<FiguresTable report=\{report\} printable \/>/);
     assert.match(sheet, /<SignatureLines allOffices=\{report\.office_id === null\} \/>/);
     // The letterhead itself is mounted once in layout.js (not inside each report), so it keeps repeating on
     // every printed page in Chrome instead of only the first - see globals.css for why.
@@ -260,11 +292,11 @@ describe('the on-screen report and the official printed document are separate la
     assert.match(layout, /<PrintLetterhead \/>/);
     const letterhead = read('src/components/print/PrintLetterhead.js');
     assert.match(letterhead, /pup-logo\.png/);
-    assert.match(letterhead, /Polytechnic University of the Philippines/);
+    assert.match(letterhead, /OLYTECHNIC.*NIVERSITY OF THE.*HILIPPINES/);
   });
 
-  it('supports landscape printing on both US Letter and A4 without min-width table clipping', () => {
-    assert.match(css, /@page\s*\{[^}]*size:\s*landscape;/);
+  it('supports portrait printing without min-width table clipping', () => {
+    assert.match(css, /@page\s*\{[^}]*size:\s*portrait;/);
     assert.match(css, /\.report-print-area table,\s*\n\s*\.doc-print-area table\s*\{[^}]*min-width:\s*0 !important;/);
   });
 
@@ -289,7 +321,7 @@ describe('the on-screen report and the official printed document are separate la
 
   it('the figures table gets print-specific column widths and type size instead of being shrunk to fit', () => {
     assert.match(css, /\.report-print-area \[data-testid="report-figures"\] table\s*\{[^}]*table-layout:\s*fixed;/);
-    assert.match(css, /\.report-print-area \[data-testid="report-figures"\] th:first-child,\s*\n\s*\.report-print-area \[data-testid="report-figures"\] td:first-child\s*\{\s*\n\s*width:\s*20%;/);
+    assert.match(css, /\.report-print-area \[data-testid="report-figures"\] th:first-child,\s*\n\s*\.report-print-area \[data-testid="report-figures"\] td:first-child\s*\{\s*\n\s*width:\s*35%;/);
   });
 
   it('uses View in the three-dot row action menu and unambiguous auto-closed and open column headers with notes', () => {

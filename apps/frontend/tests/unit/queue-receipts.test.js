@@ -212,11 +212,11 @@ describe('CC039 staff panel', () => {
     assert.equal(skipCountdown({ skippable_at: null }, 0), null);
   });
 
-  it('the Queue menu item is for operators only', () => {
+  it('the Queue menu item is available for read-only Executive monitoring', () => {
     assert.ok(queueNav('office_staff') && queueNav('office_head') && queueNav('super_admin'));
-    assert.equal(queueNav('executive'), null);
+    assert.ok(queueNav('executive'));
     assert.ok(appNavForRole('office_staff').some((i) => i.href === '/queue'));
-    assert.ok(!appNavForRole('executive').some((i) => i.href === '/queue'));
+    assert.ok(appNavForRole('executive').some((i) => i.href === '/queue'));
   });
 
   it('derives office short codes, quick jump names, counter windows, and isolated sample queue boards per office', () => {
@@ -291,7 +291,7 @@ describe('CC039 staff panel', () => {
 
     assert.match(panel, /<QueueWorkflowStage[\s\S]*?stage=\{1\}[\s\S]*?title="Issue Ticket"[\s\S]*?data-testid="queue-stage-1"/);
     assert.match(panel, /<QueueWorkflowStage[\s\S]*?stage=\{2\}[\s\S]*?title="Waiting, in call order"[\s\S]*?data-testid="queue-stage-2"/);
-    assert.match(panel, /<QueueWorkflowStage[\s\S]*?stage=\{3\}[\s\S]*?title="Call Next"[\s\S]*?data-testid="queue-stage-3"/);
+    assert.match(panel, /<QueueWorkflowStage[\s\S]*?stage=\{3\}[\s\S]*?title=\{readOnly \? 'Next eligible ticket' : 'Call Next'\}[\s\S]*?data-testid="queue-stage-3"/);
     assert.match(panel, /<QueueWorkflowStage[\s\S]*?stage=\{4\}[\s\S]*?title="Called \/ Now Serving"[\s\S]*?data-testid="queue-stage-4"/);
     assert.match(panel, /<QueueWorkflowStage[\s\S]*?stage=\{5\}[\s\S]*?title="Recently Served"[\s\S]*?data-testid="queue-stage-5"[\s\S]*?className="w-full @3xl:col-span-2"/);
 

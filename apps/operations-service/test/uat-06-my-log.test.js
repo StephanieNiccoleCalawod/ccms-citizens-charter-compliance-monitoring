@@ -96,7 +96,8 @@ describe('UAT-06 my log: content', () => {
     await add({ tracking_no: 'PUP-X', client_reference: 'Juan Dela Cruz', client_email: 'juan@example.com', elapsed_working_minutes: 150, variance_minutes: 10, is_compliant: false });
     const { body } = await get(tokens.officeStaffA);
     const [t] = body.transactions;
-    assert.deepEqual(Object.keys(t).sort(), ['ended_manila', 'my_part', 'result', 'service_name', 'standard_unit', 'started_manila', 'status', 'tracking_no', 'working_hours_minutes', 'working_minutes'].sort());
+    assert.deepEqual(Object.keys(t).sort(), ['ended_manila', 'my_part', 'result', 'service_name', 'standard_unit', 'started_manila', 'status', 'tracking_no', 'working_hours_minutes', 'working_minutes', 'variance_minutes', 'variance_days'].sort());
+    assert.equal(t.variance_minutes, 10);
     assert.equal(t.result, 'LATE');
     assert.deepEqual(t.working_hours_minutes, { hours: 2, minutes: 30 });
     assert.equal(t.standard_unit, 'days');

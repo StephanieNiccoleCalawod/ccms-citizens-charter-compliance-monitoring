@@ -5,7 +5,7 @@ import { runtimeDeps } from '../../../modules/transaction/deps.js';
 
 export const dynamic = 'force-dynamic';
 
-const canRead = requirePermission([ROLES.SUPER_ADMIN, ROLES.OFFICE_HEAD, ROLES.OFFICE_STAFF], 'campus');
+const canRead = requirePermission([ROLES.SUPER_ADMIN, ROLES.OFFICE_HEAD, ROLES.OFFICE_STAFF, ROLES.EXECUTIVE], 'campus');
 const canWrite = requirePermission([ROLES.SUPER_ADMIN], 'campus');
 
 // GET /counters?officeId= — Super Admin: every office; Office Head / Office Staff: their own office only (another office is 403).

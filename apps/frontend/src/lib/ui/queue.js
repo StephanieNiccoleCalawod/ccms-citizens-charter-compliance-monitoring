@@ -49,7 +49,7 @@ export function validateStaffQueueCancel({ reasonCode, explanation }) {
   return { valid: true, reasonCode: code, explanation: trimmedExplanation, error: null };
 }
 
-export const QUEUE_PAGE_ROLES = Object.freeze([ROLES.SUPER_ADMIN, ROLES.OFFICE_HEAD, ROLES.OFFICE_STAFF]);
+export const QUEUE_PAGE_ROLES = Object.freeze([ROLES.SUPER_ADMIN, ROLES.OFFICE_HEAD, ROLES.OFFICE_STAFF, ROLES.EXECUTIVE]);
 export const queueNav = (role) => (QUEUE_PAGE_ROLES.includes(role) ? { section: 'Main', label: 'Queue', href: '/queue' } : null);
 
 export const laneLabel = (lane) => (lane === 'PRIORITY' ? 'Priority' : 'Regular');

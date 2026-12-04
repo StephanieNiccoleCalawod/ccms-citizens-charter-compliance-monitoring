@@ -3,9 +3,11 @@
 import { strict as assert } from 'node:assert';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
+import { unzipSync, strFromU8 } from 'fflate';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { ROLES, createDataSource, setDataSource } from 'ccms-shared';
 import { GET as listRoute, POST as generateRoute } from '../src/app/api/reports/route.js';
+import { POST as previewExportRoute } from '../src/app/api/reports/preview-export/route.js';
 import { DELETE as deleteRoute, GET as oneRoute } from '../src/app/api/reports/[id]/route.js';
 import { POST as publishRoute } from '../src/app/api/reports/[id]/publish/route.js';
 import { POST as versionRoute } from '../src/app/api/reports/[id]/new-version/route.js';
@@ -22,7 +24,7 @@ import { OFFICE_A, OFFICE_B, USERS, call, req, roleUrl, setupTestEnv, tokens } f
 const SVC_1 = '11111111-1111-4111-8111-111111111111';
 const SVC_2 = '22222222-2222-4222-8222-222222222222';
 const OCT = { periodType: 'custom', from: '2026-10-01', to: '2026-10-31' };
-const names = async ({ officeId }) => ({ officeName: officeId === OFFICE_A ? 'Office of Student Affairs' : 'Registrar', services: new Map([[SVC_1, 'Certificate of Good Moral Character'], [SVC_2, 'Número de matrícula (ñ é)']]) });
+const names = async ({ officeId }) => ({ officeName: officeId === OFFICE_A ? 'Office of Student Affairs' : 'Registrar', services: new Map([[SVC_1, 'Certificate of Good Moral Character'], [SVC_2, 'Número de matrícula (ñ é)']]), serviceOffices: new Map([[SVC_1, { office_id: OFFICE_A, office_name: 'Office of Student Affairs' }], [SVC_2, { office_id: OFFICE_A, office_name: 'Office of Student Affairs' }]]) });
 
 describe('CSV rules', () => {
   it('formats dates as MM/DD/YYYY and neutralises formulas and quotes', () => {
@@ -111,6 +113,44 @@ describe('Reports through the routes (real database, runtime role)', () => {
   const publish = (token, id, body = { confirm: true }) => call(publishRoute, req('POST', `/reports/${id}/publish`, { token, body }), { params: { id } });
   const newVersion = (token, id, body) => call(versionRoute, req('POST', `/reports/${id}/new-version`, { token, body }), { params: { id } });
 
+  it('publishes a preview atomically for Executive access and refuses duplicate and draft downloads', async () => {
+    await seed();
+    const preview = await generate(tokens.officeHeadA, { officeId: OFFICE_A, serviceId: SVC_1, ...OCT, preview: true });
+    assert.equal(preview.status, 200);
+    const draft = await generate(tokens.officeHeadA, { officeId: OFFICE_A, serviceId: SVC_1, ...OCT });
+    assert.equal((await one(tokens.executive, draft.body.report_id)).status, 404);
+    for (const route of [csvRoute, xlsxRoute, docxRoute]) {
+      assert.equal((await route(req('GET', '/reports/export', { token: tokens.executive }), { params: Promise.resolve({ id: draft.body.report_id }) })).status, 404);
+    }
+    assert.equal((await generate(tokens.superAdmin, { publishPreviewToken: preview.body.preview_token })).status, 403);
+    const published = await generate(tokens.officeHeadA, { publishPreviewToken: preview.body.preview_token });
+    assert.equal(published.status, 200);
+    assert.equal(published.body.report_id, draft.body.report_id);
+    assert.equal(published.body.status, 'PUBLISHED');
+    assert.equal(published.body.service_id, SVC_1);
+    assert.deepEqual(published.body.figures.total, preview.body.figures.total);
+    assert.ok(published.body.published_at && published.body.published_by);
+    assert.equal((await generate(tokens.officeHeadA, { publishPreviewToken: preview.body.preview_token })).status, 409);
+    assert.equal((await env.ds.query('SELECT count(*)::int AS n FROM reports'))[0].n, 1);
+    const execList = await list(tokens.executive);
+    assert.ok(execList.body.items.some((r) => r.report_id === draft.body.report_id));
+    const executive = await one(tokens.executive, draft.body.report_id);
+    assert.equal(executive.status, 200);
+    assert.equal(executive.body.status, 'PUBLISHED');
+    assert.equal(executive.body.published_by_name, 'Alex Head');
+    assert.equal(executive.body.published_at, published.body.published_at);
+    assert.deepEqual(executive.body.figures.total, preview.body.figures.total);
+    for (const [route, format] of [[csvRoute, 'csv'], [xlsxRoute, 'xlsx'], [docxRoute, 'docx']]) {
+      const response = await route(req('GET', '/reports/export', { token: tokens.executive }), { params: Promise.resolve({ id: draft.body.report_id }) });
+      assert.equal(response.status, 200);
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      const xml = format === 'csv' ? new TextDecoder().decode(bytes) : strFromU8(unzipSync(bytes)[format === 'xlsx' ? 'xl/sharedStrings.xml' : 'word/document.xml']);
+      for (const value of ['Office of Student Affairs', 'Certificate of Good Moral Character', 'Total (all services)', 'Alex Head']) assert.ok(xml.includes(value), format + ': ' + value);
+    }
+    assert.equal((await one(tokens.officeHeadB, draft.body.report_id)).status, 404);
+    assert.equal((await publish(tokens.officeHeadB, draft.body.report_id)).status, 403);
+  });
+
   it('AC1/AC2: the draft equals the KPI module, per service and in total, with cancelled/auto-closed/pending as their own lines', async () => {
     await seed();
     const made = await generate(tokens.officeHeadA);
@@ -156,6 +196,52 @@ describe('Reports through the routes (real database, runtime role)', () => {
     assert.equal(second.body.figures.total.received, 5);
     assert.equal((await env.ds.query(`SELECT count(*)::int AS n FROM reports`))[0].n, 1);
   });
+
+  for (const [role, tokenName, scope] of [['Super Admin', 'superAdmin', { wholeOffice: true }], ['Office Head', 'officeHeadA', { officeId: OFFICE_A }]]) {
+    it(`${role} previews without saving, then saves the same snapshot once and filters it as Saved`, async () => {
+      await tx();
+      const preview = await generate(tokens[tokenName], { ...scope, ...OCT, preview: true });
+      assert.equal(preview.status, 200);
+      assert.equal(preview.body.status, 'PREVIEW');
+      assert.equal((await env.ds.query('SELECT count(*)::int AS n FROM reports'))[0].n, 0);
+      assert.equal((await list(tokens[tokenName], '?status=SAVED')).body.total, 0);
+      for (const format of ['csv', 'xlsx', 'docx']) {
+        const response = await previewExportRoute(req('POST', '/reports/preview-export', { token: tokens[tokenName], body: { previewToken: preview.body.preview_token, format } }));
+        assert.equal(response.status, 200);
+        assert.match(response.headers.get('content-disposition'), new RegExp(`\\.${format}"`));
+        assert.ok((await response.arrayBuffer()).byteLength > 20);
+      }
+      const wrongActor = await generate(tokens[tokenName === 'superAdmin' ? 'officeHeadA' : 'superAdmin'], { previewToken: preview.body.preview_token });
+      assert.equal(wrongActor.status, 400);
+      const saved = await generate(tokens[tokenName], { previewToken: preview.body.preview_token });
+      assert.equal(saved.status, 200);
+      assert.equal(saved.body.status, 'SAVED');
+      assert.equal(saved.body.figures.total.received, preview.body.figures.total.received);
+      assert.equal(saved.body.published_at, null);
+      assert.ok(saved.body.generated_by);
+      const again = await generate(tokens[tokenName], { previewToken: preview.body.preview_token });
+      assert.equal(again.body.report_id, saved.body.report_id);
+      const resaved = await generate(tokens[tokenName], { saveReportId: saved.body.report_id });
+      assert.equal(resaved.body.report_id, saved.body.report_id);
+      assert.equal(resaved.body.status, 'SAVED');
+      assert.equal((await list(tokens[tokenName], '?status=SAVED')).body.total, 1);
+      assert.equal((await one(tokens[tokenName], saved.body.report_id)).body.status, 'SAVED');
+      await tx();
+      const changedPreview = await generate(tokens[tokenName], { ...scope, ...OCT, preview: true });
+      assert.equal(changedPreview.body.figures.total.received, 2);
+      assert.equal((await one(tokens[tokenName], saved.body.report_id)).body.figures.total.received, 1, 'discarding a later preview leaves the saved report unchanged');
+      assert.equal((await list(tokens[tokenName], '?status=SAVED')).body.total, 1);
+      const updated = await generate(tokens[tokenName], { previewToken: changedPreview.body.preview_token });
+      assert.equal(updated.body.report_id, saved.body.report_id);
+      assert.equal(updated.body.figures.total.received, 2);
+      if (tokenName === 'officeHeadA') {
+        const adminList = await list(tokens.superAdmin, '?status=SAVED');
+        assert.equal(adminList.body.items[0].generated_by, USERS.headA);
+        assert.notEqual(adminList.body.items[0].generated_by, USERS.adminId);
+      }
+      assert.equal((await generate(tokens[tokenName], { previewToken: `${preview.body.preview_token}x` })).status, 400);
+    });
+  }
 
   it('lists drafts and published reports by saved generation time, even when the newest report covers an older period', async () => {
     await seed();
@@ -232,6 +318,7 @@ describe('Reports through the routes (real database, runtime role)', () => {
   });
 
   it('keeps Whole Office scope when an academic term is resolved to its saved dates', async () => {
+    await tx();
     const actor = { id: USERS.adminId, role: ROLES.SUPER_ADMIN, fullName: 'Sam Admin' };
     const response = await generateReportModel(writer, actor, { wholeOffice: true, term: '2026-1S' }, {
       authorization: 'Bearer test',
@@ -249,6 +336,76 @@ describe('Reports through the routes (real database, runtime role)', () => {
     assert.equal(response.to, '2026-12-02');
     assert.equal(response.period_type, 'custom');
     assert.match(response.figures.period_label, /First Semester/);
+  });
+
+  it('generates Whole Office with one populated and one empty office, and distinguishes an empty period from Core failure', async () => {
+    await tx();
+    let calls = 0;
+    setNamesProvider((args) => fetchNames({ ...args, env: { CORE_URL: 'http://core' }, fetchImpl: async (url, init) => {
+      calls += 1;
+      assert.ok(init.headers.authorization.startsWith('Bearer '));
+      assert.match(url, /status=all/);
+      assert.doesNotMatch(url, /office_id=/);
+      return { ok: true, json: async () => ({ total: 2, items: [
+        { office_id: OFFICE_A, office_name: 'Office A', service_id: SVC_1, service_name: 'Certificate' },
+        { office_id: OFFICE_B, office_name: 'Office B', service_id: SVC_2, service_name: 'Other service' },
+      ] }) };
+    } }));
+    try {
+      const made = await generate(tokens.superAdmin, { wholeOffice: true, ...OCT });
+      assert.equal(made.status, 200);
+      assert.equal(made.body.figures.total.received, 1);
+      assert.equal(made.body.figures.total.outcomes.completed, 1);
+      assert.equal(made.body.figures.services[0].service_name, 'Certificate');
+      assert.equal(made.body.figures.services[0].office_name, 'Office A');
+      assert.equal(made.body.figures.services.length, 1, 'the empty office adds no service rows');
+      assert.equal(made.body.figures.services.reduce((n, item) => n + item.received, 0), 1);
+      assert.equal(calls, 1);
+      const empty = await generate(tokens.superAdmin, { wholeOffice: true, periodType: 'custom', from: '2027-01-01', to: '2027-01-31' });
+      assert.equal(empty.status, 400);
+      assert.equal(empty.body.error.code, 'NO_TRANSACTIONS');
+      assert.equal(empty.body.error.message, 'No transactions found for the selected period.');
+      assert.equal(calls, 1, 'an empty period does not depend on Core');
+      setNamesProvider((args) => fetchNames({ ...args, env: { CORE_URL: 'http://core' }, fetchImpl: async () => ({ ok: false, status: 503 }) }));
+      const failed = await generate(tokens.superAdmin, { wholeOffice: true, ...OCT });
+      assert.equal(failed.status, 503);
+      assert.equal(failed.body.error.code, 'CORE_UNAVAILABLE');
+      assert.equal((await env.ds.query('SELECT count(*)::int AS n FROM reports'))[0].n, 1, 'a failure does not overwrite or create a draft');
+    } finally { setNamesProvider(names); }
+  });
+
+  it('qualifies starts and completions using Manila dates, not unrelated open requests', async () => {
+    await tx({ started_at: '2026-09-30T15:59:00Z', ended_at: '2026-09-30T16:00:00Z' }); // completed Oct 1 in Manila
+    await tx({ started_at: '2026-09-01T00:00:00Z', ended_at: null, status: 'IN_PROGRESS', elapsed: null, variance: null, compliant: null });
+    const made = await generate(tokens.superAdmin, { wholeOffice: true, periodType: 'custom', from: '2026-10-01', to: '2026-10-01' });
+    assert.equal(made.status, 200);
+    assert.equal(made.body.figures.total.received, 0);
+    assert.equal(made.body.figures.total.outcomes.completed, 1);
+    assert.equal(made.body.figures.total.pending.count, 1);
+    const empty = await generate(tokens.superAdmin, { wholeOffice: true, periodType: 'custom', from: '2027-01-01', to: '2027-01-31' });
+    assert.equal(empty.body.error.code, 'NO_TRANSACTIONS');
+  });
+
+  it('resolves missing services from scoped Operations snapshots, retains unknown IDs and fails on Operations outage', async () => {
+    await tx();
+    await tx({ office_id: OFFICE_B, service_id: SVC_2 });
+    setNamesProvider(async () => ({ officeName: null, services: new Map(), serviceOffices: new Map() }));
+    const actor = { id: USERS.adminId, role: ROLES.SUPER_ADMIN };
+    const options = { authorization: 'Bearer test', env: { OPERATIONS_SERVICE_URL: 'http://ops', SERVICE_KEY: 'test-key' }, fetchImpl: async (url, init) => {
+      assert.match(url, /internal\/report-names$/);
+      assert.equal(init.headers['x-service-key'], 'test-key');
+      const pairs = JSON.parse(init.body).pairs;
+      assert.deepEqual(new Set(pairs.map((p) => p.office_id)), new Set([OFFICE_A, OFFICE_B]));
+      return { ok: true, json: async () => ({ items: [{ office_id: OFFICE_A, service_id: SVC_1, office_name: 'Old office', service_name: 'Old service' }] }) };
+    } };
+    try {
+      const report = await generateReportModel(writer, actor, { wholeOffice: true, ...OCT }, options);
+      assert.equal(report.figures.total.received, 2);
+      assert.equal(report.figures.services.find((s) => s.service_id === SVC_1).service_name, 'Old service');
+      assert.equal(report.figures.services.find((s) => s.service_id === SVC_2).service_name, `Unknown service (${SVC_2})`);
+      assert.equal(report.figures.services.find((s) => s.service_id === SVC_2).office_name, `Unknown office (${OFFICE_B})`);
+      await assert.rejects(generateReportModel(writer, actor, { wholeOffice: true, ...OCT }, { ...options, fetchImpl: async () => { throw new Error('offline'); } }), (err) => err.code === 'CORE_UNAVAILABLE');
+    } finally { setNamesProvider(names); }
   });
 
   it('CC030: publish needs the confirmation, freezes the figures, is audited, and a second publish is refused', async () => {
@@ -306,11 +463,11 @@ describe('Reports through the routes (real database, runtime role)', () => {
     const a = (await generate(tokens.officeHeadA)).body;
     const b = (await generate(tokens.officeHeadB, { officeId: OFFICE_B, ...OCT })).body;
     await publish(tokens.officeHeadA, a.report_id);
-    // Executive: published only, every office, no names of people.
+    // Executive: published only, every office, with publisher name.
     assert.deepEqual((await list(tokens.executive)).body.items.map((r) => r.report_id), [a.report_id]);
     const seen = (await one(tokens.executive, a.report_id)).body;
     assert.equal(seen.status, 'PUBLISHED');
-    assert.ok(!('published_by' in seen) && !('published_by_name' in seen));
+    assert.ok(!('published_by' in seen) && 'published_by_name' in seen);
     assert.equal((await one(tokens.executive, b.report_id)).status, 404); // a draft does not exist for them
     // Super Admin: published reports of every office only; a draft does not exist for them either.
     assert.deepEqual((await list(tokens.superAdmin)).body.items.map((r) => r.report_id), [a.report_id]);

@@ -127,6 +127,19 @@ describe('CC052 late-risk scoring, caching, batching & RBAC (DB)', () => {
     return { batches, timing: { baseUrl: 'http://fake-core/api', key: 'k', fetcher } };
   }
 
+  it('Executive scores open transactions from two offices independently and can inspect them', async () => {
+    const a = await seedTx({ trackingNo: 'RISK-A', officeId: OFFICE_A });
+    const b = await seedTx({ trackingNo: 'RISK-B', officeId: OFFICE_B, startedBy: USERS.staffA2 });
+    const actor = { id: USERS.execId, role: ROLES.EXECUTIVE };
+    const options = { now: new Date('2026-10-06T03:00:00Z'), timing: fakeTiming(new Map()).timing };
+    const first = await readLateRisk(env.ds, OFFICE_A, actor, options);
+    const second = await readLateRisk(env.ds, OFFICE_B, actor, options);
+    assert.deepEqual(first.items.map((i) => i.transaction_id), [a]);
+    assert.deepEqual(second.items.map((i) => i.transaction_id), [b]);
+    assert.equal(first.items[0].can_open, true);
+    assert.equal(second.items[0].can_open, true);
+  });
+
   it('falls back to rule-based with <60 late cases, sorts HIGH first, caches for 60s, and promotes after expiry', async () => {
     const startHigh = '2026-10-06T01:00:00.000Z';
     const startLow = '2026-10-06T02:00:00.000Z';

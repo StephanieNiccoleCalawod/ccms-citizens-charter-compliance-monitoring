@@ -130,7 +130,7 @@ export async function setCounterActive(dataSource, actor, id, isActive, { ipAddr
 
 /**
  * GET /counters?officeId=. Super Admin sees every office (optionally one); Office Head and Office Staff only their own
- * office (another office is a 403). Executive has no counters (they never work with transactions).
+ * office (another office is a 403). Executive can read counters campus-wide for queue monitoring.
  */
 export async function listCounters(dataSource, user, { officeId } = {}) {
   if (officeId && !isUuid(officeId)) throw Errors.validation('officeId must be a valid ID', { officeId: 'officeId must be a valid ID' });
@@ -138,7 +138,7 @@ export async function listCounters(dataSource, user, { officeId } = {}) {
   if (user.role === ROLES.OFFICE_HEAD || user.role === ROLES.OFFICE_STAFF) {
     if (!user.officeId || (officeId && officeId.toLowerCase() !== String(user.officeId).toLowerCase())) throw Errors.forbidden();
     scoped = user.officeId;
-  } else if (user.role !== ROLES.SUPER_ADMIN) {
+  } else if (user.role !== ROLES.SUPER_ADMIN && user.role !== ROLES.EXECUTIVE) {
     throw Errors.forbidden();
   }
   const rows = scoped

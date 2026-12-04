@@ -55,7 +55,7 @@ describe('screens', () => {
   it('the public page is outside the app shell and asks for no personal data', () => {
     const page = read('src/components/ratings/RatePage.js');
     assert.ok(!page.includes('AppShell') && !/type="email"|<textarea|<input[^>]*\bname=/i.test(page));
-    assert.match(read('src/app/rate/page.js'), /RatePage/);
+    assert.match(read('src/app/rate/page.js'), /ServiceFeedback/);
   });
   it('the ratings table sits in the report beside, not inside, the compliance figures', () => {
     const reports = read('src/components/reports/ReportDetail.js');

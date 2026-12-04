@@ -9,7 +9,7 @@ export const MAROON_DARK = '4A0808';
 export const MAROON_TINT = 'FBF2F2';
 
 const PERIOD_TYPE = { weekly: 'Weekly', monthly: 'Monthly', half_year: 'Half-year', annual: 'Annual', custom: 'Custom dates' };
-const STATUS = { DRAFT: 'Draft', PUBLISHED: 'Published', SUPERSEDED: 'Superseded' };
+const STATUS = { PREVIEW: 'Unsaved preview', DRAFT: 'Draft', SAVED: 'Saved', PUBLISHED: 'Published', SUPERSEDED: 'Superseded' };
 const MANILA_OFFSET_MS = 8 * 60 * 60 * 1000;
 
 export const statusLabel = (status) => STATUS[status] ?? 'Status not recorded';
@@ -48,24 +48,18 @@ export const REPORT_NOTES = [
 ];
 
 const num = (v) => (v === null || v === undefined ? '-' : Number(v).toLocaleString('en-PH'));
-const queueWait = (b) => {
-  const q = b?.queue_wait;
-  if (!q) return '-';
-  return q.measured ? `${q.average_minutes} min average (${q.measured} measured)` : 'Not measured';
-};
-
-export const FIGURE_HEADS = ['Received', 'On time', 'Late', 'Late (auto-closed)', 'On-time rate', 'Cancelled', 'Auto-closed (unclaimed)', 'Open now', 'Not in student registry', 'Queue wait'];
+export const FIGURE_HEADS = ['Received', 'On time', 'Late', 'On-time rate', 'Finished early'];
 
 /** The rows of the screen's figures table: label, the ten figures as text, and whether it is the total row. */
 export function figureRows(report) {
   const row = (label, b, total) => ({
     label, total,
     cells: [
-      num(b.received), num(b.results?.on_time), num(b.results?.late_total), num(b.results?.late_auto_closed),
+      num(b.received), num(b.results?.on_time), num(b.results?.late_total),
       b.results?.on_time_rate === null || b.results?.on_time_rate === undefined ? 'No rate yet' : `${b.results.on_time_rate}%`,
-      num(b.cancelled), num(b.auto_closed), num(b.pending?.count), num(b.not_in_registry), queueWait(b),
+      b.finished_early?.percent == null ? '-' : `${b.finished_early.count} (${b.finished_early.percent}%)`,
     ],
   });
   const f = report.figures ?? {};
-  return [...(f.services ?? []).map((s) => row(s.service_name ?? 'Service (name not available)', s, false)), row('Total (all services)', f.total ?? {}, true)];
+  return [...(f.services ?? []).map((s) => row([!report.office_id && s.office_name, s.service_name ?? 'Service (name not available)'].filter(Boolean).join(' — '), s, false)), row('Total (all services)', f.total ?? {}, true)];
 }

@@ -7,7 +7,8 @@ import { standardText } from '../../lib/api/catalogue.js';
 import { formatDateRange, formatDateTime } from '../../lib/ui/date-format.js';
 import { failureMessage } from '../../lib/ui/reports.js';
 import { serviceDetailMonthlyRows, serviceDetailRows } from '../../lib/ui/service-detail-report.js';
-import Button from '../ui/Button.js';
+import { downloadReportFile, serviceDetailExport } from '../../lib/ui/report-download.js';
+import DownloadReportMenu from './DownloadReportMenu.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
 import TableShell, { Table, Th } from '../ui/TableShell.js';
 import SignatureLines from './SignatureLines.js';
@@ -44,13 +45,19 @@ export default function ServiceDetailSheet({ report, period }) {
     }
   }
 
+  async function downloadFormat(format) {
+    setDownloading(true); setError('');
+    try { await downloadReportFile(serviceDetailExport(report), format); }
+    catch (failure) { setError(failureMessage(failure)); }
+    finally { setDownloading(false); }
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <h1 className="title-page">Service Detail Report</h1>
         <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" loading={downloading} loadingLabel="Preparing CSV…" onClick={downloadCsv} data-testid="service-detail-csv">Download CSV</Button>
-          <Button variant="secondary" onClick={() => window.print()} data-testid="service-detail-print">Print / Save as PDF</Button>
+          <DownloadReportMenu disabled={downloading} onCsv={downloadCsv} onXlsx={() => downloadFormat('xlsx')} onDocx={() => downloadFormat('docx')} testId="service-detail-download" />
         </div>
       </div>
       <ErrorBanner message={error} onDismiss={() => setError('')} />
