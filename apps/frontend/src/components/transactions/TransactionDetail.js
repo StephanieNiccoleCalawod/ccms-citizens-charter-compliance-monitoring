@@ -24,6 +24,7 @@ import { queueWaitText } from '../../lib/ui/queue.js';
 import { canSeeReceipts } from '../../lib/ui/receipts.js';
 import ReceiptPanel from './ReceiptPanel.js';
 import RatingCodePanel from '../ratings/RatingCodePanel.js';
+import { completionPaymentMessage } from '../../lib/ui/complete-transaction.js';
 
 const LABEL = 'text-xs font-semibold uppercase tracking-wide text-slate-500';
 const VALUE = 'text-sm text-slate-800';
@@ -50,6 +51,8 @@ export const isReadOnlyRole = isTransactionReadOnly;
 export default function TransactionDetail({ id, role, embedded = false, onChanged, onBusyChange }) {
   const readOnly = isReadOnlyRole(role);
   const [tx, setTx] = useState(null);
+  const [payment, setPayment] = useState(null);
+  const paymentMessage = canSeeReceipts(role) ? completionPaymentMessage(id, payment) : null;
   const [loadError, setLoadError] = useState(null);
   const [holdEnabled, setHoldEnabled] = useState(false); // stays false (Hold hidden) until the server says otherwise
   const [banner, setBanner] = useState(null); // { variant, message }
@@ -210,7 +213,7 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
   }
 
   async function confirmComplete() {
-    if (busyRef.current || !canComplete(tx) || readOnly) return;
+    if (busyRef.current || !canComplete(tx) || readOnly || paymentMessage) return;
     // Early feedback only; the service checks the outcome, and the end against the stored start and its own clock, again.
     const earlyOutcome = outcomeErrors(outcomeChoice);
     const early = manualEndErrors(manualEnd, tx.started_at, Date.now());
@@ -445,7 +448,7 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
         {!readOnly && !outcomeUnknown && (canHold(tx, holdEnabled) || onHold || canComplete(tx) || canCancel(tx, role)) ? (
           <div className="mt-6 flex flex-wrap items-center gap-3">
             {canComplete(tx) ? (
-              <button ref={completeButtonRef} type="button" className="btn-primary" onClick={openCompleteDialog} disabled={busy !== null}>
+              <button ref={completeButtonRef} type="button" className="btn-primary" onClick={openCompleteDialog} disabled={busy !== null || Boolean(paymentMessage)} aria-describedby={paymentMessage ? 'payment-completion-message' : undefined}>
                 Complete Transaction
               </button>
             ) : null}
@@ -466,7 +469,8 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
           </div>
         ) : null}
         {/* CC045: proof of payment, for Office Staff / Office Head / Super Admin only; an Executive never sees it (server 403 too). */}
-        {!readOnly && canSeeReceipts(role) ? <ReceiptPanel transactionId={tx.transaction_id} serviceId={tx.service_id} /> : null}
+        {!readOnly && canComplete(tx) && paymentMessage ? <p id="payment-completion-message" className="mt-2 text-sm text-amber-800">{paymentMessage} <a href="#proof-of-payment" className="underline">Proof of payment</a></p> : null}
+        {!readOnly && canSeeReceipts(role) ? <ReceiptPanel key={tx.transaction_id} transactionId={tx.transaction_id} serviceId={tx.service_id} status={tx.status} onPaymentState={setPayment} /> : null}
         {/* CC057: the one-time rating code of a completed transaction, for the citizen. Same roles as the receipt section. */}
         {!readOnly && canSeeReceipts(role) && tx.status === 'COMPLETED' ? <RatingCodePanel transactionId={tx.transaction_id} /> : null}
       </section>

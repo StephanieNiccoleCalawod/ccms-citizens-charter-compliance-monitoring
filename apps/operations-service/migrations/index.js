@@ -1,5 +1,6 @@
 import { Tt1SeedAppend1796700000000 } from './1796700000000-Tt1SeedAppend.js';
 import { SeedEnrichment1796700100000 } from './1796700100000-SeedEnrichment.js';
+import { SeededReceipts1796700200000 } from './1796700200000-SeededReceipts.js';
 import { readFileSync } from 'node:fs';
 import { OperationsBaseline1793491200000 } from './1793491200000-OperationsBaseline.js';
 import { Cc050TransactionOutcome1794182400000 } from './1794182400000-Cc050TransactionOutcome.js';
@@ -30,7 +31,7 @@ export const migrations = [OperationsBaseline1793491200000, Cc050TransactionOutc
   Cc052LateRisk1794531600000, Cc039QueueTickets1794900000000,
   Cc040QueueTicketLink1794900100000, Cc045TransactionReceipts1794900200000, Cc057ServiceRatings1795000100000,
   S850TrainingExclusions1795478400000, QueueDeviceToken1795478500000, QueueMultiServiceVisit1795900000000,
-  QueueTicketCancellation1795950000000, Tt1SeedAppend1796700000000, SeedEnrichment1796700100000];
+  QueueTicketCancellation1795950000000, Tt1SeedAppend1796700000000, SeedEnrichment1796700100000, SeededReceipts1796700200000];
 
 export const baseline = {
   allowedExtras: { ...JSON.parse(readFileSync(new URL('./integration-schema.json', import.meta.url), 'utf8')),

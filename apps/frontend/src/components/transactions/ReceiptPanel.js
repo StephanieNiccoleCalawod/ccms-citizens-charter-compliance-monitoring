@@ -12,23 +12,25 @@ import { EMPTY_RECEIPT_FORM, RECEIPT_ACCEPT, formatAmount, receiptFailure, recei
 
 const LABEL = 'text-xs font-semibold uppercase tracking-wide text-slate-500';
 
-/** S8-58: true until Core says the service has no fee (a service that could not be read keeps today's behaviour; the server still refuses). */
+/** Wait for the fee lookup before offering Complete; an old Core may omit the field. The server remains authoritative. */
 function useServiceHasFee(serviceId) {
-  const [hasFee, setHasFee] = useState(true);
+  const [state, setState] = useState({ loading: Boolean(serviceId), hasFee: undefined });
   useEffect(() => {
     if (!serviceId) return undefined;
     let cancelled = false;
-    getServiceDetail(serviceId).then((service) => !cancelled && setHasFee(service?.has_fee !== false)).catch(() => {});
+    getServiceDetail(serviceId).then((service) => !cancelled && setState({ loading: false, hasFee: service?.has_fee }))
+      .catch(() => !cancelled && setState({ loading: false, hasFee: undefined }));
     return () => { cancelled = true; };
   }, [serviceId]);
-  return hasFee;
+  return state;
 }
 
 // CC045 proof of payment on transaction detail: Office Staff / Office Head of the office and Super Admin. Never rendered for an
 // Executive (TransactionDetail checks canSeeReceipts) and the server answers 403 regardless. The photo is fetched with the session
 // and shown from a local object URL that is released when the panel closes; nothing is cached or linked publicly.
-export default function ReceiptPanel({ transactionId, serviceId = null }) {
-  const hasFee = useServiceHasFee(serviceId);
+export default function ReceiptPanel({ transactionId, serviceId = null, status, onPaymentState }) {
+  const fee = useServiceHasFee(serviceId);
+  const hasFee = fee.hasFee;
   const [state, setState] = useState({ loading: true, receipt: null, message: null });
   const [form, setForm] = useState({ ...EMPTY_RECEIPT_FORM });
   const [errors, setErrors] = useState({});
@@ -36,6 +38,9 @@ export default function ReceiptPanel({ transactionId, serviceId = null }) {
   const [imageUrl, setImageUrl] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const fileInput = useRef(null);
+  useEffect(() => {
+    onPaymentState?.({ transactionId, loading: state.loading || fee.loading, hasFee, hasReceipt: Boolean(state.receipt) });
+  }, [transactionId, state.loading, state.receipt, hasFee, fee.loading, onPaymentState]);
 
   const forget = useCallback(() => setImageUrl((url) => {
     if (url) URL.revokeObjectURL(url);
@@ -114,10 +119,10 @@ export default function ReceiptPanel({ transactionId, serviceId = null }) {
   const field = (name) => ({ 'aria-invalid': errors[name] ? true : undefined, 'aria-describedby': errors[name] ? `receipt-${name}-error` : undefined });
   const fieldError = (name) => (errors[name] ? <p id={`receipt-${name}-error`} className="mt-1 text-xs text-red-700">{errors[name]}</p> : null);
   // No fee, nothing attached: the proof-of-payment section is not shown at all.
-  if (!hasFee && !state.loading && !state.receipt) return null;
+  if (hasFee === false && !state.loading && !state.receipt) return null;
 
   return (
-    <section className="mt-6 border-t border-line pt-4" aria-labelledby="receipt-heading" data-testid="receipt-panel">
+    <section id="proof-of-payment" className="mt-6 border-t border-line pt-4" aria-labelledby="receipt-heading" data-testid="receipt-panel">
       <h3 id="receipt-heading" className="text-sm font-semibold text-slate-700">Proof of payment</h3>
       <p className="mt-0.5 text-xs text-slate-500">Attach the official payment receipt (OR) when this service has a fee.</p>
       {state.loading ? <p className="mt-2 text-sm text-slate-500">Loading…</p> : null}
@@ -134,7 +139,7 @@ export default function ReceiptPanel({ transactionId, serviceId = null }) {
             <button type="button" className="btn-secondary" onClick={imageUrl ? forget : view} disabled={busy !== null}>
               {busy === 'view' ? 'Loading photo…' : imageUrl ? 'Hide photo' : 'View photo'}
             </button>
-            <button type="button" className="btn-danger" onClick={() => setConfirmDelete(true)} disabled={busy !== null}>Delete proof of payment</button>
+            {status !== 'COMPLETED' || (hasFee !== true && !fee.loading) ? <button type="button" className="btn-danger" onClick={() => setConfirmDelete(true)} disabled={busy !== null}>Delete proof of payment</button> : null}
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element -- a private, session-fetched object URL; not an optimisable asset */}
           {imageUrl ? <img src={imageUrl} alt={`Official receipt ${receipt.or_number}`} className="max-h-[32rem] max-w-full rounded border border-slate-200" /> : null}

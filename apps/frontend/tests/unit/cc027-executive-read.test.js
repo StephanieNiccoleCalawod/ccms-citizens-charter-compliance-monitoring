@@ -92,7 +92,7 @@ describe('the detail, read-only', () => {
     assert.ok(detail.includes('{embedded || readOnly ? null : <Link href="/transactions/new"'));
     assert.ok(detail.includes('{!readOnly && outcomeUnknown ? ('));
     assert.ok(detail.includes('{!readOnly && mustResumeFirst(tx) ?'));
-    assert.ok(detail.includes('if (busyRef.current || !canComplete(tx) || readOnly) return;'));
+    assert.ok(detail.includes('if (busyRef.current || !canComplete(tx) || readOnly || paymentMessage) return;'));
     assert.ok(detail.includes('if (!readOnly) loadSettings();'));
   });
 

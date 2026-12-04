@@ -117,6 +117,7 @@ export async function startFakeCore({ serviceKey = 'test-service-key-0123456789'
       if (!standard) return respond(res, 404, errorBody('STANDARD_NOT_FOUND', `No standard is in force for this service on ${asOf}`));
       return respond(res, 200, {
         standard_id: standard.standard_id,
+        ...(service.has_fee === undefined ? {} : { has_fee: service.has_fee }),
         duration_days: standard.days,
         duration_hours: standard.hours,
         duration_minutes: standard.minutes,

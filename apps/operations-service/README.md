@@ -90,6 +90,17 @@ by BE Dev 1 after a verified backup: see [../../docs/database-migrations.md](../
 Errors use `{ error: { code, message, details, correlation_id, timestamp } }`. Every change writes its audit event in the same
 database transaction (outbox) and the outbox job delivers it.
 
+Completion / proof-of-payment errors (PM decision, December 4, 2026):
+
+| Code | HTTP | Meaning |
+|---|---|---|
+| `RECEIPT_REQUIRED` | 409 | Attach an ACTIVE proof of payment before completing a fee-based transaction. PENDING/DELETED receipts do not count. |
+| `SERVICE_FEE_UNAVAILABLE` | 503 | Core could not classify the service; retry later. Completion is refused before any write. |
+| `RECEIPT_LOCKED` | 409 | A completed fee-based transaction's proof of payment cannot be deleted, including by Super Admin. |
+
+Already-completed history is grandfathered; no-fee services and old Core responses without `has_fee` retain compatibility.
+See [receipt seed runbook](../../docs/seeded-receipts.md) for the separate demo-only enrichment and ownership rules.
+
 ## Analytics feed (Sprint 5 TT2)
 
 Every start, hold, resume, completion, result, cancellation and auto-close also writes a privacy-safe analytics snapshot to

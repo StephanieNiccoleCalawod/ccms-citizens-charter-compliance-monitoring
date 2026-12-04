@@ -421,6 +421,17 @@ export const SeededRating = new EntitySchema({
   },
 });
 
-export const entities = [SeedEnrichmentRun, SeededRating, TransactionSettings, Counter, TrackingSequence, Transaction, OutboxEvent, RateLimitHit, ForecastRun,
+export const SeededReceipt = new EntitySchema({
+  name: 'SeededReceipt', tableName: 'seeded_receipts', columns: {
+    attachmentId: { name: 'attachment_id', type: 'uuid', primary: true, primaryKeyConstraintName: 'seeded_receipts_pkey' },
+    transactionId: { name: 'transaction_id', type: 'uuid' }, runId: { name: 'run_id', type: 'uuid' },
+    storageKey: { name: 'storage_key', type: 'varchar', length: 200 },
+    createdAt: { name: 'created_at', type: 'timestamptz', default: () => 'now()' },
+    removedAt: { name: 'removed_at', type: 'timestamptz', nullable: true },
+    storagePurgedAt: { name: 'storage_purged_at', type: 'timestamptz', nullable: true },
+  },
+});
+
+export const entities = [SeededReceipt, SeedEnrichmentRun, SeededRating, TransactionSettings, Counter, TrackingSequence, Transaction, OutboxEvent, RateLimitHit, ForecastRun,
   AnalyticsOutboxEvent, RegistryImport, RegistryPerson, TransactionEmail, SeedRun, SeededTransaction, LateRiskRun, LateRiskScoreCache,
   QueueSequence, QueueTicket, QueueTicketService, TransactionReceipt, ServiceRating];

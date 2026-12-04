@@ -17,7 +17,7 @@ describe('S8-58 has_fee', () => {
   });
   it('shows the proof-of-payment section only when the service has a fee or a receipt already exists', () => {
     const panel = read('components/transactions/ReceiptPanel.js');
-    assert.match(panel, /if \(!hasFee && !state\.loading && !state\.receipt\) return null;/);
-    assert.match(panel, /service\?\.has_fee !== false/);
+    assert.match(panel, /if \(hasFee === false && !state\.loading && !state\.receipt\) return null;/);
+    assert.match(panel, /hasFee: service\?\.has_fee/);
   });
 });

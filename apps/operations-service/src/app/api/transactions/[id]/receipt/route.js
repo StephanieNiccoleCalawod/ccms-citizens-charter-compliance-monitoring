@@ -29,5 +29,5 @@ export const POST = route(async (request, { params }) => {
 // DELETE /transactions/:id/receipt -> { deleted: true, storage_purged }.
 export const DELETE = route(async (request, { params }) => {
   const user = await canUse(request);
-  return json(await deleteReceipt(await getDb(), { storage: receiptStorage() }, user, params.id, { ipAddress: clientIp(request) }), 200, NO_STORE);
+  return json(await deleteReceipt(await getDb(), { storage: receiptStorage(), core: runtimeDeps().core }, user, params.id, { ipAddress: clientIp(request) }), 200, NO_STORE);
 });

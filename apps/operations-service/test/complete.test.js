@@ -82,9 +82,14 @@ describe('CC023 complete', () => {
     assert.equal((await complete(closed.transaction_id, tokens.superAdmin)).body.error.message, 'This transaction is already auto-closed');
   });
 
-  it('AC2: the end time is saved even if Calendar is down; the answer says the result is pending (null) and it is filled in on recovery', async () => {
+  it('fee lookup down refuses completion without writes; a later calendar failure still leaves computation pending', async () => {
     const t = await mine({ started_at: new Date(at('2026-10-06', '10:00')) });
     env.core.setMode('down');
+    await assert.rejects(completeTransaction(env.ds, deps('2026-10-09T18:00:00+08:00'), staff(USERS.staffA), t.transaction_id, {}), { code: 'SERVICE_FEE_UNAVAILABLE' });
+    assert.equal((await stateOf(t.transaction_id)).status, 'IN_PROGRESS');
+    assert.equal((await audits('TRANSACTION_COMPLETED')).length, 0);
+    env.core.reset();
+    env.core.override('POST /working-minutes', () => ({ status: 503, body: {} }));
     const done = await completeTransaction(env.ds, deps('2026-10-09T18:00:00+08:00'), staff(USERS.staffA), t.transaction_id, {});
     assert.equal(done.status, 'COMPLETED');
     assert.equal(done.ended_at, '2026-10-09T10:00:00.000Z');
