@@ -137,6 +137,9 @@ async function complaintRules(dataSource) {
   );
   // Global duplicate-request protection (keep identical to migrations/1796000000000-ComplaintsDedupe.js).
   await dataSource.query(COMPLAINTS_DEDUPE_INDEX);
+  await addConstraint(dataSource, 'seeded_complaints', 'seeded_complaints_complaint_fk', 'FOREIGN KEY (complaint_id) REFERENCES complaints(complaint_id)');
+  await addConstraint(dataSource, 'seeded_complaints', 'seeded_complaints_run_fk', 'FOREIGN KEY (run_id) REFERENCES seed_enrichment_runs(run_id)');
+  await dataSource.query('CREATE INDEX IF NOT EXISTS seeded_complaints_run_idx ON seeded_complaints(run_id)');
 }
 
 // Runtime access, after auditLogGrants (which first revokes everything from the runtime roles).

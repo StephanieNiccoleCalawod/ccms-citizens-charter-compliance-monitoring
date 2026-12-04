@@ -1,7 +1,7 @@
 import { ROLES, fromManila, toManilaDate } from 'ccms-shared';
 import { computeCompliance, timeLimitMinutes } from '../transaction/compliance.js';
 import {
-  ASSIGNMENTS, AUGUST_PEAK, CLIENT_MIX, CLIENT_MIX_TOLERANCE_POINTS, EXCLUDED_SERVICE_PREFIXES, FALLBACK_PER_DAY, LATE_COUNT_700,
+  APPEND, ASSIGNMENTS, LEGACY_ASSIGNMENTS, AUGUST_PEAK, CLIENT_MIX, CLIENT_MIX_TOLERANCE_POINTS, EXCLUDED_SERVICE_PREFIXES, FALLBACK_PER_DAY, LATE_COUNT_700,
   LATE_RATE, LEGACY_VOLUME, MISS_REASONS_BY_TYPE, MONTH_TARGETS, MONTH_TARGET_DAYS, OFFICE_SHARES, OPEN_MAX, OPEN_MIN, OPEN_WORKING_DAYS, PATTERN_CODES, PATTERN_RATES,
   REGISTRY_MISS_SHARE, RISK_LEVELS, RUSH_WEEKS, SEED_SEQUENCE, SHARE_RANGES, TOP_FIFTH_SHARE, UNUSED_SHARE, officeCodeOf,
   patternServiceCode,
@@ -108,7 +108,7 @@ export function resolveCatalogue({ catalogue, accounts, options, problems }) {
     // v3 (K34): who handles which service. Missing people are reported (counts only) and fall back to the whole office.
     const assignments = [];
     const missingAssignees = [];
-    for (const entry of ASSIGNMENTS.filter((a) => a.office === key)) {
+    for (const entry of (options.append ? ASSIGNMENTS : LEGACY_ASSIGNMENTS).filter((a) => a.office === key)) {
       const found = [];
       for (const name of entry.who) {
         const exact = staff.filter((account) => normName(account.name) === normName(name));
@@ -398,12 +398,12 @@ export async function buildPlan({ inputs, options, core, concurrency = 6 }) {
       const random = createRandom(options.seed, `cell:${office.code}:${month}`);
       const segments = new Map();
       for (const day of days) {
-        const segment = inRange(day, RUSH_WEEKS) ? 'rush' : 'base';
+        const segment = options.append && inRange(day, APPEND.clearance) ? 'clearance' : inRange(day, RUSH_WEEKS) ? 'rush' : 'base';
         if (!segments.has(segment)) segments.set(segment, []);
         for (let i = 0; i < perDay.get(day); i += 1) segments.get(segment).push(day);
       }
       for (const [segment, slots] of [...segments.entries()].sort()) {
-        const weights = new Map(ranking.used.map((id) => [id, serviceWeight(ranking.weights.get(id), id, { month, segment }, patterns)]));
+        const weights = new Map(ranking.used.map((id) => [id, serviceWeight(ranking.weights.get(id), id, { month, segment }, patterns) * (options.append && segment === 'clearance' && APPEND.clearance.prefixes.some((p) => servicesById.get(id).service_code.startsWith(p)) ? APPEND.clearance.factor : 1)]));
         const counts = apportion(slots.length, weights);
         const services = random.shuffle([...counts.entries()].flatMap(([id, n]) => Array(n).fill(id)));
         slots.forEach((day, index) => {
@@ -438,7 +438,7 @@ export async function buildPlan({ inputs, options, core, concurrency = 6 }) {
   // ---- 4. Lateness intent (plan 1 and patterns 1, 3, 4, 5, 6) ----
   const bounds = lateBounds(options.volume);
   const span = Math.max(1, (Date.parse(options.to) - Date.parse(options.from)) / 86_400_000);
-  const acadRate = (row) => PATTERN_RATES.acadFirstLate + (PATTERN_RATES.acadLastLate - PATTERN_RATES.acadFirstLate)
+  const acadRate = (row) => options.append ? APPEND.acadLate : PATTERN_RATES.acadFirstLate + (PATTERN_RATES.acadLastLate - PATTERN_RATES.acadFirstLate)
     * Math.min(1, Math.max(0, (Date.parse(dateOf(row.started_at)) - Date.parse(options.from)) / 86_400_000 / span));
   for (const row of completed) {
     if (row.service_id === patterns.generous) row.group = 'generous';
@@ -453,7 +453,7 @@ export async function buildPlan({ inputs, options, core, concurrency = 6 }) {
   // Unusual cases (pattern 6): services with at least 20 completed rows (the CC054 minimum), started before the last day.
   const unusualPool = completed.filter((r) => r.group === 'other' && perService.get(r.service_id) >= PATTERN_RATES.unusualMinRowsPerService && dateOf(r.started_at) < options.to);
   const unusualServices = unusualRandom.shuffle([...new Set(unusualPool.map((r) => r.service_id))].sort());
-  for (const serviceId of unusualServices.slice(0, PATTERN_RATES.unusualCount)) {
+  for (const serviceId of unusualServices.slice(0, options.append ? APPEND.unusualCount : PATTERN_RATES.unusualCount)) {
     const candidates = unusualPool.filter((r) => r.service_id === serviceId);
     const row = candidates[unusualRandom.int(candidates.length)];
     if (row) Object.assign(row, { unusual: true, intent_late: true });
@@ -478,7 +478,17 @@ export async function buildPlan({ inputs, options, core, concurrency = 6 }) {
     const late = completed.filter((r) => r.is_compliant === false).length;
     if (late >= bounds.min && late <= bounds.max) break;
     const wantLate = late < bounds.min;
-    const flip = adjustRandom.shuffle(others.filter((r) => r.is_compliant === !wantLate)).slice(0, Math.abs(bounds.target - late));
+    // To add late rows, flip currently on-time rows (and conversely to reduce lateness).
+    // Preserve the released non-append planner's behavior for exact v3 reproduction.
+    let candidates = others.filter((r) => r.is_compliant === (options.append ? wantLate : !wantLate));
+    if (options.append && wantLate) {
+      // A clamped row cannot become late when its deadline lies beyond the as-of cutoff. Choose only rows
+      // with enough real working time for a late completion; keep the v3 correction order unchanged.
+      const canFinishLate = await mapLimit(candidates, concurrency, async (row) =>
+        (await elapsedTo(engine, row, new Date(asOfStart.getTime() - MIN))) - 1 > row.limit_minutes);
+      candidates = candidates.filter((_, index) => canFinishLate[index]);
+    }
+    const flip = adjustRandom.shuffle(candidates).slice(0, Math.abs(bounds.target - late));
     for (const row of flip) {
       row.intent_late = wantLate;
       row.share = wantLate ? adjustRandom.between(...SHARE_RANGES.late) : adjustRandom.between(...SHARE_RANGES.onTime);
@@ -499,14 +509,19 @@ export async function buildPlan({ inputs, options, core, concurrency = 6 }) {
   }
   for (const [key, rows] of byDay) {
     rows.sort((a, b) => a.started_at.localeCompare(b.started_at) || a.service_code.localeCompare(b.service_code) || a.status.localeCompare(b.status));
-    if (rows.length > SEED_SEQUENCE.last - SEED_SEQUENCE.first + 1) problems.push(`${key}: more than 999 rows on one day`);
+    const [office, date] = key.split('|');
+    const taken = options.append ? (inputs.takenTracking ?? []).find((t) => `PUP-${t.office}` === office && t.ymd === date.replaceAll('-', ''))?.last : null;
+    const first = Math.max(SEED_SEQUENCE.first, Number(taken ?? 9000) + 1);
+    if (rows.length > SEED_SEQUENCE.last - first + 1) problems.push(`${key}: reserved tracking sequence exhausted (${first}-${SEED_SEQUENCE.last})`);
     rows.forEach((row, index) => {
-      row.tracking_no = `${row.office_code}-${dateOf(row.started_at).replaceAll('-', '')}-${SEED_SEQUENCE.first + index}`;
+      row.tracking_no = `${row.office_code}-${dateOf(row.started_at).replaceAll('-', '')}-${first + index}`;
     });
   }
 
   const diagnostics = summarize({ completed, open, offices, patterns, options, bounds, clientCounts, registryOutcome, months });
-  checkTargets(diagnostics, bounds, problems);
+  diagnostics.taken_tracking_days = (inputs.takenTracking ?? []).length;
+  if (options.append && diagnostics.assignment.fallback_rows) problems.push('Append requires assignment.fallback_rows = 0; stop for roster review');
+  checkTargets(diagnostics, bounds, problems, options);
   if (problems.length) throw new PlanError('The plan does not meet its targets', { problems, ...diagnostics });
   return { completed, open, diagnostics, digest: planDigest([...completed, ...open]) };
 }
@@ -544,8 +559,11 @@ async function planOpenRows({ offices, inputs, options, engine, servicesById, st
   const isReserved = (account) => (presenters.size ? presenters.has(account.id) : account.role === ROLES.OFFICE_HEAD);
   const available = new Map(offices.map((o) => [o.key, o.staff.filter((a) => !inputs.busyStaff.has(a.id) && !isReserved(a))]));
   const totalAvailable = [...available.values()].reduce((acc, list) => acc + list.length, 0);
-  const n = Math.min(options.openTarget, OPEN_MAX, totalAvailable);
-  if (n < OPEN_MIN) {
+  const minimum = options.append ? APPEND.openMin : OPEN_MIN;
+  const n = Math.min(options.openTarget, options.append ? 8 : OPEN_MAX, totalAvailable);
+  if (options.append && n !== options.openTarget) problems.push('Not enough free staff for the requested --open count');
+  if (options.append && n === 0) return [];
+  if (n < minimum) {
     problems.push(`open rows: only ${totalAvailable} staff account(s) without a live open transaction; the plan needs ${OPEN_MIN}-${OPEN_MAX} open rows, one open transaction per staff account, and one account per office kept free for the presenters`);
     return [];
   }
@@ -600,7 +618,7 @@ async function planOpenRows({ offices, inputs, options, engine, servicesById, st
     return fallback;
   });
   const result = rows.filter(Boolean);
-  if (result.length < OPEN_MIN) problems.push(`open rows: only ${result.length} could be placed in the ${OPEN_WORKING_DAYS} working days before ${options.asOf}`);
+  if (result.length < minimum) problems.push(`open rows: only ${result.length} could be placed in the ${OPEN_WORKING_DAYS} working days before ${options.asOf}`);
   assignClientTypes(result, result.length, servicesById, createRandom(options.seed, 'open-clients'));
   assignRegistry(result, inputs.registry, createRandom(options.seed, 'open-registry'), problems);
   return result.sort((a, b) => a.started_at.localeCompare(b.started_at) || a.service_code.localeCompare(b.service_code));
@@ -689,17 +707,18 @@ export function summarize({ completed, open, offices, patterns, options, bounds,
   };
 }
 
-function checkTargets(d, bounds, problems) {
+function checkTargets(d, bounds, problems, options) {
+  const minimum = options.append ? APPEND.openMin : OPEN_MIN;
   if (d.duplicate_tracking_numbers) problems.push('planned tracking numbers must be unique');
   if (d.late.count < bounds.min || d.late.count > bounds.max) problems.push(`late: ${d.late.count} computed late rows, outside ${bounds.min}-${bounds.max}`);
   if (d.late.pct < LATE_RATE.min * 100 || d.late.pct > LATE_RATE.max * 100) problems.push(`late: ${d.late.pct}% outside 15-18%`);
   for (const [type, share] of CLIENT_MIX) {
     if (Math.abs((d.client_mix_pct[type] ?? 0) - share) > CLIENT_MIX_TOLERANCE_POINTS) problems.push(`client mix: ${type} ${d.client_mix_pct[type]}% (plan ${share}%; service eligibility may not allow it)`);
   }
-  if (d.open && (d.open < OPEN_MIN || d.open > OPEN_MAX)) problems.push(`open rows: ${d.open} outside ${OPEN_MIN}-${OPEN_MAX}`);
+  if (d.open && (d.open < minimum || d.open > OPEN_MAX)) problems.push(`open rows: ${d.open} outside ${OPEN_MIN}-${OPEN_MAX}`);
   const minPerLevel = Math.floor(d.open / 6);
   for (const level of ['LOW', 'MEDIUM', 'HIGH']) {
-    if (d.open && d.open_risk_coverage[level] < Math.max(1, minPerLevel)) problems.push(`open rows: only ${d.open_risk_coverage[level]} at ${level} risk`);
+    if (d.open >= 3 && d.open_risk_coverage[level] < Math.max(1, minPerLevel)) problems.push(`open rows: only ${d.open_risk_coverage[level]} at ${level} risk`);
   }
-  if (d.patterns.unusual_cases < 3 || d.patterns.unusual_cases > 5) problems.push(`unusual cases: ${d.patterns.unusual_cases} (plan 3-5)`);
+  if (d.patterns.unusual_cases < (options.append ? 1 : 3) || d.patterns.unusual_cases > (options.append ? 2 : 5)) problems.push(`unusual cases: ${d.patterns.unusual_cases} (plan ${options.append ? '1-2' : '3-5'})`);
 }

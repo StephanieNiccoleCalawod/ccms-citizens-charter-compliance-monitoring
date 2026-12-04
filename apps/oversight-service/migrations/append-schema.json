@@ -1,0 +1,22 @@
+{
+  "column:seed_enrichment_runs.counts": "jsonb NOT NULL",
+  "column:seed_enrichment_runs.created_at": "timestamp with time zone NOT NULL DEFAULT now()",
+  "column:seed_enrichment_runs.kind": "character varying(20) NOT NULL",
+  "column:seed_enrichment_runs.operator_id": "uuid NOT NULL",
+  "column:seed_enrichment_runs.plan_digest": "character varying(64) NOT NULL",
+  "column:seed_enrichment_runs.removed_at": "timestamp with time zone",
+  "column:seed_enrichment_runs.run_id": "uuid NOT NULL",
+  "column:seed_enrichment_runs.source_run_id": "uuid NOT NULL",
+  "column:seeded_complaints.complaint_id": "uuid NOT NULL",
+  "column:seeded_complaints.created_at": "timestamp with time zone NOT NULL DEFAULT now()",
+  "column:seeded_complaints.run_id": "uuid NOT NULL",
+  "constraint:seed_enrichment_runs.seed_enrichment_runs_pkey": "PRIMARY KEY (run_id)",
+  "constraint:seeded_complaints.seeded_complaints_complaint_fk": "FOREIGN KEY (complaint_id) REFERENCES complaints(complaint_id)",
+  "constraint:seeded_complaints.seeded_complaints_pkey": "PRIMARY KEY (complaint_id)",
+  "constraint:seeded_complaints.seeded_complaints_run_fk": "FOREIGN KEY (run_id) REFERENCES seed_enrichment_runs(run_id)",
+  "index:seed_enrichment_runs.seed_enrichment_runs_pkey": "CREATE UNIQUE INDEX seed_enrichment_runs_pkey ON public.seed_enrichment_runs USING btree (run_id)",
+  "index:seeded_complaints.seeded_complaints_pkey": "CREATE UNIQUE INDEX seeded_complaints_pkey ON public.seeded_complaints USING btree (complaint_id)",
+  "index:seeded_complaints.seeded_complaints_run_idx": "CREATE INDEX seeded_complaints_run_idx ON public.seeded_complaints USING btree (run_id)",
+  "table:seed_enrichment_runs": "",
+  "table:seeded_complaints": ""
+}

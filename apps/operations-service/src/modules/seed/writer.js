@@ -38,19 +38,21 @@ export async function reservedRangeState(queryable) {
   return { owned: state.owned, unowned: state.unowned, pendingOversightPurge: pending.n };
 }
 
-/** Deletes every owned seeded row (and its outbox/emails), keeping the provenance rows for the Oversight purge. */
-async function removeOwned(manager, runId) {
-  const owned = await manager.query('SELECT transaction_id FROM seeded_transactions WHERE removed_at IS NULL ORDER BY transaction_id FOR UPDATE');
+/** Deletes only the selected owned rows, ratings and delivery rows; keeps transaction provenance for retryable purges. */
+async function removeOwned(manager, runId, { onlyRun = null } = {}) {
+  const owned = await manager.query('SELECT transaction_id FROM seeded_transactions WHERE removed_at IS NULL AND ($1::uuid IS NULL OR run_id = $1) ORDER BY transaction_id FOR UPDATE', [onlyRun]);
   const ids = owned.map((r) => r.transaction_id);
-  if (!ids.length) return { removed: 0, outbox: 0 };
+  if (!ids.length) return { removed: 0, outbox: 0, ratings: 0 };
   // Lock the rows first so a live Complete/Cancel on a seeded open row cannot interleave.
   await manager.query('SELECT transaction_id FROM transactions WHERE transaction_id = ANY($1::uuid[]) ORDER BY transaction_id FOR UPDATE', [ids]);
+  await manager.query('DELETE FROM seeded_ratings WHERE rating_id IN (SELECT rating_id FROM service_ratings WHERE transaction_id = ANY($1::uuid[]))', [ids]);
+  const ratings = rowsOf(await manager.query('DELETE FROM service_ratings WHERE transaction_id = ANY($1::uuid[]) RETURNING rating_id', [ids])).length;
   const outbox = rowsOf(await manager.query('DELETE FROM analytics_outbox WHERE transaction_id = ANY($1::uuid[]) RETURNING event_id', [ids])).length;
   await manager.query('DELETE FROM transaction_emails WHERE transaction_id = ANY($1::uuid[])', [ids]);
   const removed = rowsOf(await manager.query('DELETE FROM transactions WHERE transaction_id = ANY($1::uuid[]) RETURNING transaction_id', [ids])).length;
   await manager.query('UPDATE seeded_transactions SET removed_at = now(), removed_by_run = $2 WHERE transaction_id = ANY($1::uuid[])', [ids, runId]);
   // Audit history (append-only) is never touched: entries a person made on a seeded open row stay.
-  return { removed, outbox };
+  return { removed, outbox, ratings };
 }
 
 const INSERT_COLUMNS = [
@@ -106,27 +108,45 @@ async function publishAnalytics(manager, ids, occurredAt) {
 }
 
 /**
- * Runs one write (mode 'IMPORT' with a plan, or 'REMOVE'). Returns { runId, counts }. The summary audit entry is part of
+ * Runs one IMPORT / APPEND / REMOVE / REMOVE_RUN. Returns { runId, counts }. The summary audit entry is part of
  * the same database transaction, with an id derived from the run id (idempotent delivery to the Logs service).
  */
 export async function writeRun(dataSource, { mode, plan = null, options, operator, inputsDigest = null, backups }) {
+  if (!['IMPORT', 'APPEND', 'REMOVE', 'REMOVE_RUN'].includes(mode)) throw new SeedWriteError('Unknown seed write mode');
   const runId = randomUUID();
   const now = new Date();
   const counts = await dataSource.transaction(async (manager) => {
     await manager.query("SET LOCAL lock_timeout = '15s'");
     await manager.query('SELECT pg_advisory_xact_lock($1, $2)', SEED_LOCK);
     const state = await reservedRangeState(manager);
+    if (mode === 'APPEND') await assertAppendWindow(manager, options.from);
+    if (mode === 'APPEND' && options.expectedPlan && plan?.digest !== options.expectedPlan) throw new SeedWriteError('Plan digest changed since the PM dry run');
+    if (mode === 'APPEND' && options.baselineRun) {
+      const baseline = await storedDigest(manager, { run: options.baselineRun });
+      if (!baseline.rows || baseline.digest !== options.baselineDigest) throw new SeedWriteError('Batch 1 digest changed; stop for PM');
+    }
+    if (mode === 'REMOVE_RUN') {
+      const [target] = await manager.query("SELECT mode FROM seed_runs WHERE run_id = $1", [options.removeRun]);
+      if (!target || !['IMPORT', 'APPEND'].includes(target.mode)) throw new SeedWriteError('Target must be an IMPORT or APPEND run');
+      const [{ active, pending }] = await manager.query('SELECT count(*) FILTER (WHERE removed_at IS NULL)::int AS active, count(*) FILTER (WHERE removed_at IS NOT NULL AND oversight_purged_at IS NULL)::int AS pending FROM seeded_transactions WHERE run_id = $1', [options.removeRun]);
+      if (!active && !pending) throw new SeedWriteError('That run has no rows left to remove');
+      // A partially completed removal must remain retryable through the same command.
+      if (!active && pending) {
+        const [previous] = await manager.query('SELECT removed_by_run FROM seeded_transactions WHERE run_id=$1 AND removed_at IS NOT NULL AND oversight_purged_at IS NULL ORDER BY removed_at DESC LIMIT 1', [options.removeRun]);
+        return { mode, removed: 0, target_run_id: options.removeRun, existing_run_id: previous.removed_by_run, retry_purge: true };
+      }
+    }
     if (state.unowned) {
       throw new SeedWriteError(`${state.unowned} row(s) in the reserved 9001-9999 range are not owned by an import. Review them; nothing was changed.`, { unowned: state.unowned });
     }
     await manager.query(
-      `INSERT INTO seed_runs (run_id, mode, algorithm_version, random_seed, period_from, period_to, as_of, operator_id, inputs_digest)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-      [runId, mode, ALGORITHM_VERSION, options.seed ?? null, options.from ?? null, options.to ?? null, options.asOf ?? null, operator.id, inputsDigest],
+      `INSERT INTO seed_runs (run_id, mode, algorithm_version, random_seed, period_from, period_to, as_of, operator_id, inputs_digest, target_run_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+      [runId, mode, ALGORITHM_VERSION, options.seed ?? null, options.from ?? null, options.to ?? null, options.asOf ?? null, operator.id, inputsDigest, options.removeRun ?? null],
     );
-    const removal = await removeOwned(manager, runId);
-    const result = { mode, removed: removal.removed, removed_outbox_events: removal.outbox, inserted_completed: 0, inserted_open: 0, late: 0 };
-    if (mode === 'IMPORT') {
+    const removal = mode === 'APPEND' ? { removed: 0, outbox: 0, ratings: 0 } : await removeOwned(manager, runId, { onlyRun: mode === 'REMOVE_RUN' ? options.removeRun : null });
+    const result = { mode, removed: removal.removed, removed_outbox_events: removal.outbox, removed_ratings: removal.ratings, inserted_completed: 0, inserted_open: 0, late: 0 };
+    if (mode === 'IMPORT' || mode === 'APPEND') {
       const rows = [...plan.completed, ...plan.open];
       const tracking = rows.map((r) => r.tracking_no);
       if (!tracking.every(isSeededTrackingNo)) throw new SeedWriteError('A planned tracking number is outside the reserved range');
@@ -158,20 +178,22 @@ export async function writeRun(dataSource, { mode, plan = null, options, operato
     await recordAudit(manager, {
       auditId: uuidFromName(`seed-audit|${runId}`),
       actor: operator,
-      action: mode === 'IMPORT' ? 'HISTORICAL_RECORDS_IMPORTED' : 'HISTORICAL_RECORDS_REMOVED',
+      action: mode === 'APPEND' ? 'HISTORICAL_RECORDS_APPENDED' : mode === 'IMPORT' ? 'HISTORICAL_RECORDS_IMPORTED' : 'HISTORICAL_RECORDS_REMOVED',
       entityType: 'historical_import',
       entityId: runId,
       // Counts, period, seed, version and backup references only: no names, numbers, emails or account lists.
       after: {
-        run_id: runId, mode, period_from: options.from ?? null, period_to: options.to ?? null, as_of: options.asOf ?? null,
+        run_id: runId, mode, target_run_id: options.removeRun ?? null, period_from: options.from ?? null, period_to: options.to ?? null, as_of: options.asOf ?? null,
         random_seed: options.seed ?? null, algorithm_version: ALGORITHM_VERSION, inputs_digest: inputsDigest, ...result,
+        pm_approval: options.pmApproval ?? null,
+        baseline_run: options.baselineRun ?? null, baseline_digest: options.baselineDigest ?? null,
         backups: { operations: backups.operations, oversight: backups.oversight },
       },
       occurredAt: now,
     });
     return result;
   });
-  return { runId, counts };
+  return { runId: counts.existing_run_id ?? runId, counts };
 }
 
 /**
@@ -210,9 +232,17 @@ export async function purgeOversight(dataSource, { oversightUrl, serviceKey, fet
 }
 
 /** Reads the owned rows back and computes the same business digest as the plan (read only). */
-export async function storedDigest(queryable) {
+export async function storedDigest(queryable, { run = null } = {}) {
   const rows = await queryable.query(
-    `SELECT t.* FROM transactions t JOIN seeded_transactions s ON s.transaction_id = t.transaction_id AND s.removed_at IS NULL`,
+    `SELECT t.* FROM transactions t JOIN seeded_transactions s ON s.transaction_id = t.transaction_id AND s.removed_at IS NULL WHERE ($1::uuid IS NULL OR s.run_id = $1)`, [run],
   );
   return { rows: rows.length, digest: planDigest(rows), sample: rows.length ? sha256(JSON.stringify(businessRecord(rows[0]))).slice(0, 8) : null };
+}
+
+export async function assertAppendWindow(queryable, from) {
+  const [row] = await queryable.query(`SELECT max((t.started_at AT TIME ZONE 'Asia/Manila')::date)::text AS last_completed
+    FROM transactions t JOIN seeded_transactions s USING (transaction_id)
+    WHERE s.removed_at IS NULL AND t.status = 'COMPLETED'`);
+  if (row.last_completed && from <= row.last_completed) throw new SeedWriteError(`--from must be after ${row.last_completed}, the last seeded completed day (append never overlaps)`);
+  return row.last_completed;
 }

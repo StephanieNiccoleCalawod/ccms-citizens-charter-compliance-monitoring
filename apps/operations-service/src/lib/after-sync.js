@@ -101,7 +101,12 @@ async function transactionEmailRules(dataSource) {
 
 // Sprint 6 TT1 (keep identical to migrations/1794528300000-Tt1SeedProvenance.js).
 async function seedProvenanceRules(dataSource) {
-  await addConstraint(dataSource, 'seed_runs', 'seed_runs_mode_ck', "CHECK (mode IN ('IMPORT', 'REMOVE'))");
+  await addConstraint(dataSource, 'seed_runs', 'seed_runs_mode_ck', "CHECK (mode IN ('IMPORT', 'APPEND', 'REMOVE', 'REMOVE_RUN'))");
+  await addConstraint(dataSource, 'seed_runs', 'seed_runs_target_run_id_fkey', 'FOREIGN KEY (target_run_id) REFERENCES seed_runs(run_id)');
+  await addConstraint(dataSource, 'seed_enrichment_runs', 'seed_enrichment_runs_source_run_id_fkey', 'FOREIGN KEY (source_run_id) REFERENCES seed_runs(run_id)');
+  await addConstraint(dataSource, 'seeded_ratings', 'seeded_ratings_rating_id_fkey', 'FOREIGN KEY (rating_id) REFERENCES service_ratings(rating_id)');
+  await addConstraint(dataSource, 'seeded_ratings', 'seeded_ratings_run_id_fkey', 'FOREIGN KEY (run_id) REFERENCES seed_enrichment_runs(run_id)');
+  await dataSource.query('CREATE INDEX IF NOT EXISTS seeded_ratings_run_idx ON seeded_ratings(run_id)');
   await addConstraint(dataSource, 'seeded_transactions', 'seeded_transactions_run_fk', 'FOREIGN KEY (run_id) REFERENCES seed_runs (run_id)');
   await addConstraint(dataSource, 'seeded_transactions', 'seeded_transactions_removed_run_fk', 'FOREIGN KEY (removed_by_run) REFERENCES seed_runs (run_id)');
   await addConstraint(

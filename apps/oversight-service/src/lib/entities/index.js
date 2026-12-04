@@ -227,4 +227,22 @@ export const NotificationRead = new EntitySchema({
   },
 });
 
-export const entities = [AuditLog, AnalyticsTransaction, AnalyticsBackfillState, AnalyticsTombstone, Complaint, RateLimitHit, Report, PersonalReport, SubmissionWindow, NotificationRead];
+export const SeedEnrichmentRun = new EntitySchema({
+  name: 'SeedEnrichmentRun', tableName: 'seed_enrichment_runs', columns: {
+    runId: { name: 'run_id', type: 'uuid', primary: true, primaryKeyConstraintName: 'seed_enrichment_runs_pkey' },
+    sourceRunId: { name: 'source_run_id', type: 'uuid' },
+    operatorId: { name: 'operator_id', type: 'uuid' }, kind: { type: 'varchar', length: 20 },
+    planDigest: { name: 'plan_digest', type: 'varchar', length: 64 }, counts: { type: 'jsonb' },
+    createdAt: { name: 'created_at', type: 'timestamptz', default: () => 'now()' },
+    removedAt: { name: 'removed_at', type: 'timestamptz', nullable: true },
+  },
+});
+export const SeededComplaint = new EntitySchema({
+  name: 'SeededComplaint', tableName: 'seeded_complaints', columns: {
+    complaintId: { name: 'complaint_id', type: 'uuid', primary: true, primaryKeyConstraintName: 'seeded_complaints_pkey' },
+    runId: { name: 'run_id', type: 'uuid' },
+    createdAt: { name: 'created_at', type: 'timestamptz', default: () => 'now()' },
+  },
+});
+
+export const entities = [SeedEnrichmentRun, SeededComplaint, AuditLog, AnalyticsTransaction, AnalyticsBackfillState, AnalyticsTombstone, Complaint, RateLimitHit, Report, PersonalReport, SubmissionWindow, NotificationRead];

@@ -1,0 +1,115 @@
+Batch 2 append / enrichment operator runbook (BE Dev 1)
+=====================================================
+
+Current release gate: WAITING FOR DRY-RUN APPROVAL. The user clarified that the production-named
+deployment is the hosted DEMO and explicitly approved its current Batch 1 baseline and November 12
+append start. The approved business digest is 9fe2c86fc85664939f7ee2e09ae1f3ff35e272e4ea3ef5ea9ebf8e8a906c1200.
+No application writes may occur until fresh backups and the revised dry-run aggregates have been reviewed.
+Any subsequent baseline change or overlap still requires a stop.
+
+Implementation
+--------------
+Operations: Tt1SeedAppend1796700000000 extends modes and adds target_run_id. SeedEnrichment1796700100000
+adds a separate enrichment ledger and rating provenance. Oversight: SeededComplaints1796700000000 adds
+owner-only complaint provenance and a separate enrichment ledger. Existing migrations remain unchanged.
+The append-schema.json files record the expected added schema. Entity sync is for local tests only.
+
+seed-transactions.js now accepts --append, --remove-run=<transaction batch UUID>, --open=0..8,
+and --verify --run=<transaction batch UUID>. Append requires explicit from/to/volume/seed/as-of.
+It skips removal, retains seeded open staff as busy, skips used tracking sequences, and rechecks overlap
+under the advisory lock. Default new open rows: zero. Original v3 assignment/planning remains reproducible.
+The modern roster is selected for append. Dental services remain excluded.
+
+Before any later DEMO execution
+-------------------------------
+1. Use the user-approved demo: Operations br-autumn-heart-b3rh3v8j in morning-wind-47114114 and
+   Oversight br-frosty-flower-b3jixrkj in billowing-waterfall-56759322, despite their production/main labels.
+2. The user accepted the current Batch 1 baseline (1,003 completed and 5 open) and November 12 start.
+   The current plan ends December 3, as-of December 4, with 220 completed and zero new open rows.
+   Do not reset a later changed digest or reopen/close retained rows to work around any new gate.
+3. Provision/verify fresh Operations and Oversight backups within 24 hours. Retain all existing backups.
+4. Review/merge/deploy the source through the team's normal DEMO process and run the official migrations
+   on the demo owner/direct connections. Do not use schema synchronization on hosted databases.
+5. Keep other writers quiet. Verify the source baseline and retained open rows; resolve inactive/moved
+   account ownership with PM, without transferring any row automatically.
+6. Send the full hosted dry-run aggregates and digest to PM and obtain a concrete approval reference.
+7. Apply D5 separately, using the names task below, if not already applied. Its ledger stores each changed
+   seeded row's old/new name and separate name digests; its audit contains aggregate counts and digests.
+   The existing transaction business digest excludes stored names, so it alone does not prove D5 happened.
+   Verify D5 separately and establish the approved post-D5 baseline before append.
+
+Transaction commands (environment supplied securely by the operator)
+------------------------------------------------------------------
+All modes require SEED_TARGET=demo. Writes retain the v3 database/host allowlists, --confirm,
+active Super Admin verification, and verified backup references/timestamp within 24 hours.
+
+node scripts/seed-transactions.js --verify --run=<batch1>
+node scripts/seed-transactions.js --append --dry-run --from=<PM-approved-start> --to=<run-date-minus-one>
+  --as-of=<run-date> --volume=<approved-volume> --seed=cccms-seed-batch2-12042026
+
+The write uses the identical planning arguments, omits --dry-run, and adds:
+  --operator=<super-admin-UUID> --confirm=<operations-db>
+  --expected-plan=<PM-reviewed-plan-digest> --baseline-run=<batch1>
+  --baseline-digest=<approved-Batch1-business-digest> --pm-approval=<PM-reference>
+
+Any overlap, digest change, removal plan, tracking clash, or nonzero assignment fallback requires a stop.
+The original November 7 dry run stopped at overlap. The revised November 12 plan uses actual hosted
+read-only data and the matching Core engine. Synthetic fixture aggregates cannot authorize a hosted write.
+
+Algorithm v3.3 corrects append late-row adjustment: choose rows with the opposite compliance result and
+enough working time before the as-of cutoff. The original non-append v3 business digest remains unchanged.
+
+Separate enrichment commands
+----------------------------
+apps/operations-service/scripts/seed-enrichment.js defaults to a read-only dry run.
+Use a fixed --at=<ISO-time-with-timezone> so rated times, complaint ages and digests reproduce exactly.
+
+node scripts/seed-enrichment.js --task=names --source-run=<batch1> --baseline=<approved-digest> --at=<time>
+node scripts/seed-enrichment.js --task=ratings --source-run=<batch1> --baseline=<approved-digest> --at=<time>
+node scripts/seed-enrichment.js --task=ratings --source-run=<batch2> --baseline=<batch2-digest> --at=<time>
+node scripts/seed-enrichment.js --task=complaints --batch1=<batch1> --batch2=<batch2>
+  --baseline=<approved-batch1-digest> --at=<time>
+
+After sending/reviewing each dry run, repeat the exact command with --write, --operator and --confirm,
+--expected-digest=<printed-digest>, --pm-approval=<reference>, and set SEED_APPROVED_PLAN_DIGEST to the same
+reviewed digest. All v3 target/operator/backup gates apply. Complaints additionally require the direct
+owner OVERSIGHT_DATABASE_ADMIN_URL, SEED_DEMO_OVERSIGHT_DATABASES=<host/database>, and
+--confirm-oversight=<oversight-db>. Runtime credentials cannot remove complaints or access provenance.
+
+Ratings create codes only for completed seeded transactions missing a code, preserving existing codes
+and responses. They generate about 40 percent responses, the chronic service low-rating pattern,
+and high LIB/OSFA averages. No email, receipt, live completion endpoint or per-row audit is invoked.
+Batch 1 ratings have their OWN enrichment run; they do not belong to Batch 2.
+
+Complaints plan all exact category/office/month counts, real late tracking links, Core working dates and
+deadlines, 20/2/2 statuses, one overdue received case and four late resolutions. On a date where the monthly
+quotas cannot satisfy the 18-old/6-recent age rule, planning fails for PM. Never silently relax those counts.
+The approved OSAS head is Alma Fernadez; a separate OSAS QA head exists and is excluded from this selection.
+Each source batch gets a separate complaint enrichment run. A complaint linked to Batch 1 remains owned
+by Batch 1 even if filed later. Unlinked complaints use their filing period for source ownership.
+
+Scoped rollback (explicit owner steps)
+-------------------------------------
+1. List Oversight seed_enrichment_runs with source_run_id=<batch2>, kind='COMPLAINTS', removed_at IS NULL.
+2. For each returned complaint enrichment UUID, dry run:
+   node scripts/seed-enrichment.js --task=remove-complaints --run=<enrichment-id> --at=<fixed-time>
+   Review its digest and execute with the same write/owner/backup/PM gates above.
+   This removes only complaint IDs proven by seeded_complaints. Live complaints and Batch 1 runs stay.
+3. Remove Batch 2 transactions:
+   node scripts/seed-transactions.js --remove-run=<batch2> --operator=<super-admin> --confirm=<operations-db>
+   This deletes only Batch 2 ratings first, then its transaction outbox/emails/transactions and records target_run_id.
+4. A partial Oversight analytics purge returns exit 2. Fix demo purge configuration and repeat --remove-run
+   for the same batch; a pending purge remains retryable. No analytics backfill may run concurrently.
+5. Verify Batch 1's business digest AND separately recorded names/ratings/complaint baselines are unchanged.
+
+To roll back a RATINGS enrichment without deleting its transactions, use --task=remove-ratings --run=<rating-run>
+through the same reviewed dry-run/write process. D5 is never implicitly undone by removing Batch 2.
+--remove is intentionally broader: it removes ALL owned transaction batches and their ratings. It does not
+silently delete the independent complaint enrichment history; use the explicit owner removal steps above.
+
+After an approved demo write only
+-------------------------------
+Verify both transaction batches and all enrichment counts. Run the explicit TT2 analytics backfill on the
+approved demo, then verify projected Batch 2 rows and retained open rows. Collect Insights, Ratings,
+Complaints, one public complaint status, and stale-open detail screenshots. None of these post-write
+claims or screenshots are asserted before dry-run approval and the subsequent demo write.

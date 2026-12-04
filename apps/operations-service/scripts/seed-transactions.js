@@ -18,12 +18,12 @@ import { createDataSource, describeDatabaseUrl, isValidManilaDate, resolveDbTarg
 import { entities } from '../src/lib/entities/index.js';
 import { createCoreClient } from '../src/modules/transaction/core-client.js';
 import { ALGORITHM_VERSION, DEFAULTS } from '../src/modules/seed/config.js';
-import { SeedInputError, datesBetween, inputsDigest, loadAccounts, loadBusyStaff, loadCalendar, loadCatalogue, loadRegistry, verifyOperator } from '../src/modules/seed/inputs.js';
+import { SeedInputError, datesBetween, inputsDigest, loadAccounts, loadBusyStaff, loadCalendar, loadCatalogue, loadRegistry, loadTakenTracking, verifyOperator } from '../src/modules/seed/inputs.js';
 import { PlanError, buildPlan } from '../src/modules/seed/planner.js';
-import { SeedWriteError, purgeOversight, reservedRangeState, storedDigest, writeRun } from '../src/modules/seed/writer.js';
+import { SeedWriteError, assertAppendWindow, purgeOversight, reservedRangeState, storedDigest, writeRun } from '../src/modules/seed/writer.js';
 
-const FLAGS = new Set(['dry-run', 'remove', 'verify']);
-const VALUES = new Set(['seed', 'from', 'to', 'volume', 'as-of', 'operator', 'confirm', 'presenters']);
+const FLAGS = new Set(['dry-run', 'remove', 'verify', 'append']);
+const VALUES = new Set(['seed', 'from', 'to', 'volume', 'as-of', 'operator', 'confirm', 'presenters', 'remove-run', 'run', 'open', 'expected-plan', 'baseline-run', 'baseline-digest', 'pm-approval']);
 const BACKUP_MAX_AGE_MS = 24 * 3_600_000;
 
 export function parseArgs(argv, now = new Date()) {
@@ -40,7 +40,12 @@ export function parseArgs(argv, now = new Date()) {
     if (name in flags) throw new Error(`--${name} given twice`);
     flags[name] = value ?? true;
   }
-  const modes = ['dry-run', 'remove', 'verify'].filter((m) => flags[m]);
+  const modes = ['dry-run', 'remove', 'remove-run', 'verify'].filter((m) => flags[m]);
+  if (flags.append && (flags.remove || flags['remove-run'] || flags.verify)) throw new Error('--append only goes with an import or --dry-run');
+  if (flags.append) for (const key of ['from', 'to', 'volume', 'seed', 'as-of']) {
+    if (flags[key] === undefined) throw new Error(`--append needs --${key}`);
+  }
+  if (flags.run && !flags.verify) throw new Error('--run requires --verify');
   if (modes.length > 1) throw new Error('Choose one of --dry-run, --remove, --verify');
   const options = {
     mode: modes[0] ?? 'import',
@@ -49,11 +54,21 @@ export function parseArgs(argv, now = new Date()) {
     to: flags.to ?? DEFAULTS.to,
     volume: flags.volume === undefined ? DEFAULTS.volume : Number(flags.volume),
     asOf: flags['as-of'] ?? toManilaDate(now),
-    openTarget: DEFAULTS.openTarget,
+    append: Boolean(flags.append),
+    openTarget: flags.append ? Number(flags.open ?? 0) : DEFAULTS.openTarget,
+    removeRun: flags['remove-run'] ?? null,
+    run: flags.run ?? null,
+    expectedPlan: flags['expected-plan'] ?? null,
+    baselineRun: flags['baseline-run'] ?? null,
+    baselineDigest: flags['baseline-digest'] ?? null,
+    pmApproval: flags['pm-approval'] ?? null,
     presenters: flags.presenters === undefined ? [] : String(flags.presenters).split(',').map((id) => id.trim()).filter(Boolean),
     operator: flags.operator ?? null,
     confirm: flags.confirm ?? null,
   };
+  for (const key of ['removeRun', 'run', 'baselineRun']) if (options[key] && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(options[key])) throw new Error(`${key} must be a UUID`);
+  for (const key of ['expectedPlan', 'baselineDigest']) if (options[key] && !/^[0-9a-f]{64}$/.test(options[key])) throw new Error(`${key} must be a SHA-256 digest`);
+  if (options.append && (!Number.isInteger(options.openTarget) || options.openTarget < 0 || options.openTarget > 8)) throw new Error('--open must be 0 to 8');
   if (options.presenters.some((id) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))) throw new Error('--presenters must be a comma list of account ids (UUIDs)');
   if (options.seed.length > 100 || /[\u0000-\u001f]/.test(options.seed)) throw new Error('--seed must be 1-100 printable characters');
   for (const key of ['from', 'to', 'asOf']) if (!isValidManilaDate(options[key])) throw new Error(`--${key === 'asOf' ? 'as-of' : key} must be a date YYYY-MM-DD`);
@@ -105,7 +120,7 @@ function print(label, value) {
 async function main() {
   const options = parseArgs(process.argv.slice(2));
   const checked = checkTargets(options);
-  print('mode', options.mode);
+  print('mode', options.append ? `append (${options.mode})` : options.mode);
   print('target', `${checked.where.host}/${checked.where.database} (${checked.target.target})`);
   print('algorithm', ALGORITHM_VERSION);
   print('random seed', options.seed);
@@ -131,7 +146,7 @@ async function main() {
     print('reserved range now', state);
 
     if (options.mode === 'verify') {
-      print('stored rows', await storedDigest(reader));
+      print('stored rows', await storedDigest(reader, { run: options.run }));
       return 0;
     }
     if (state.unowned) throw new SeedWriteError(`${state.unowned} unowned row(s) in the reserved range: review them first`);
@@ -139,29 +154,34 @@ async function main() {
 
     let plan = null;
     let digest = null;
-    if (options.mode !== 'remove') {
+    if (!['remove', 'remove-run'].includes(options.mode)) {
+      if (options.append) print('append after', await assertAppendWindow(reader, options.from));
       const core = createCoreClient();
       const catalogue = await loadCatalogue({ serviceKey });
       const officeIds = catalogue.offices.map((o) => o.office_id);
       const accounts = await loadAccounts(officeIds.filter((id) => catalogue.offices.find((o) => o.office_id === id)?.office_code?.startsWith('PUP-')), { serviceKey });
       const registry = await loadRegistry(reader);
-      const busyStaff = await loadBusyStaff(reader);
+      const busyStaff = await loadBusyStaff(reader, { includeSeeded: options.append });
+      const takenTracking = options.append ? await loadTakenTracking(reader, options.from, options.asOf) : [];
       const lastDay = toManilaDate(new Date(Date.parse(`${options.asOf}T00:00:00+08:00`) - 1));
       const calendar = await loadCalendar(core, [...accounts.keys()], datesBetween(options.from, lastDay));
-      digest = inputsDigest({ catalogue, accounts, registry, calendar, busyStaff });
+      digest = inputsDigest({ catalogue, accounts, registry, calendar, busyStaff, takenTracking });
       print('inputs digest', digest);
-      plan = await buildPlan({ inputs: { catalogue, accounts, registry, calendar, busyStaff }, options, core });
+      plan = await buildPlan({ inputs: { catalogue, accounts, registry, calendar, busyStaff, takenTracking }, options, core });
       print('plan digest', plan.digest);
       for (const [key, value] of Object.entries(plan.diagnostics)) print(key, value);
     }
-    print('planned removal', { owned_rows: state.owned, pending_oversight_purge: state.pendingOversightPurge });
+    print(options.append ? 'kept (earlier runs)' : 'planned removal', { owned_rows: state.owned, pending_oversight_purge: state.pendingOversightPurge });
     if (options.mode === 'dry-run') {
       console.log('Dry run: nothing was written.');
       return 0;
     }
+    if (options.append && (!options.expectedPlan || !options.baselineRun || !options.baselineDigest || !options.pmApproval)) {
+      throw new SeedWriteError('Append writes require the PM-reviewed --expected-plan, --baseline-run, --baseline-digest and --pm-approval reference');
+    }
 
     const { runId, counts } = await writeRun(dataSource, {
-      mode: options.mode === 'remove' ? 'REMOVE' : 'IMPORT', plan, options, operator, inputsDigest: digest, backups: checked.backups,
+      mode: options.mode === 'remove-run' ? 'REMOVE_RUN' : options.mode === 'remove' ? 'REMOVE' : options.append ? 'APPEND' : 'IMPORT', plan, options, operator, inputsDigest: digest, backups: checked.backups,
     });
     print('run id', runId);
     print('committed', counts);

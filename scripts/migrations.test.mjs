@@ -107,7 +107,7 @@ function revertAfterIdentityCc046(url) {
 }
 
 function revertAfterOperationsCc043(url) {
-  for (const migration of ['QueueTicketCancellation1795950000000', 'QueueMultiServiceVisit1795900000000', 'QueueDeviceToken1795478500000', 'S850TrainingExclusions1795478400000', 'Cc057ServiceRatings1795000100000',
+  for (const migration of ['SeedEnrichment1796700100000', 'Tt1SeedAppend1796700000000', 'QueueTicketCancellation1795950000000', 'QueueMultiServiceVisit1795900000000', 'QueueDeviceToken1795478500000', 'S850TrainingExclusions1795478400000', 'Cc057ServiceRatings1795000100000',
     'Cc045TransactionReceipts1794900200000', 'Cc040QueueTicketLink1794900100000', 'Cc039QueueTickets1794900000000',
     'Cc052LateRisk1794531600000', 'Tt1SeedProvenance1794528300000', 'Cc049TransactionEmails1794528200000',
     'Cc044RegistryAtStart1794528100000']) {
@@ -449,8 +449,13 @@ describe('Sprint 5 numbered migrations', () => {
       const refused = cli(service, db.url, ['baseline']);
       assert.equal(refused.code, 1, refused.out);
       assert.match(refused.out, /--accept-extra/);
-      assert.equal(cli(service, db.url, ['baseline', '--accept-extra']).code, 0);
-      const constraints = () => withClient(db.url, (q) => q.query("SELECT oid::text, conname FROM pg_constraint WHERE connamespace = 'public'::regnamespace ORDER BY oid"));
+      const adopted = cli(service, db.url, ['baseline', '--accept-extra']);
+      assert.equal(adopted.code, 0, adopted.out);
+      // PostgreSQL 18 records validated column NOT NULL as native constraints. A later migration legitimately
+      // drops/restores employee_no nullability, giving that native object a new OID. The complete fingerprint
+      // below still checks column nullability and preserves unvalidated NOT NULL constraints as differences.
+      // Keep the identity check exact for every CHECK, FK, UNIQUE, PK and unvalidated native constraint.
+      const constraints = () => withClient(db.url, (q) => q.query("SELECT oid::text, conname FROM pg_constraint WHERE connamespace = 'public'::regnamespace AND NOT (contype = 'n' AND convalidated) ORDER BY oid"));
       const constraintsBefore = await constraints();
       const run = cli(service, db.url, ['run']);
       assert.equal(run.code, 0, run.out);

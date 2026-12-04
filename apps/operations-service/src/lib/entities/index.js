@@ -239,6 +239,7 @@ export const SeedRun = new EntitySchema({
   tableName: 'seed_runs',
   columns: {
     runId: { name: 'run_id', type: 'uuid', primary: true, primaryKeyConstraintName: 'seed_runs_pkey' },
+    targetRunId: { name: 'target_run_id', type: 'uuid', nullable: true },
     mode: { type: 'varchar', length: 10 },
     algorithmVersion: { name: 'algorithm_version', type: 'varchar', length: 40 },
     randomSeed: { name: 'random_seed', type: 'varchar', length: 100, nullable: true },
@@ -402,6 +403,24 @@ export const ServiceRating = new EntitySchema({
   },
 });
 
-export const entities = [TransactionSettings, Counter, TrackingSequence, Transaction, OutboxEvent, RateLimitHit, ForecastRun,
+export const SeedEnrichmentRun = new EntitySchema({
+  name: 'SeedEnrichmentRun', tableName: 'seed_enrichment_runs', columns: {
+    runId: { name: 'run_id', type: 'uuid', primary: true, primaryKeyConstraintName: 'seed_enrichment_runs_pkey' },
+    sourceRunId: { name: 'source_run_id', type: 'uuid' },
+    operatorId: { name: 'operator_id', type: 'uuid' }, kind: { type: 'varchar', length: 20 },
+    planDigest: { name: 'plan_digest', type: 'varchar', length: 64 }, counts: { type: 'jsonb' },
+    createdAt: { name: 'created_at', type: 'timestamptz', default: () => 'now()' },
+    removedAt: { name: 'removed_at', type: 'timestamptz', nullable: true },
+  },
+});
+export const SeededRating = new EntitySchema({
+  name: 'SeededRating', tableName: 'seeded_ratings', columns: {
+    ratingId: { name: 'rating_id', type: 'uuid', primary: true, primaryKeyConstraintName: 'seeded_ratings_pkey' },
+    runId: { name: 'run_id', type: 'uuid' },
+    createdAt: { name: 'created_at', type: 'timestamptz', default: () => 'now()' },
+  },
+});
+
+export const entities = [SeedEnrichmentRun, SeededRating, TransactionSettings, Counter, TrackingSequence, Transaction, OutboxEvent, RateLimitHit, ForecastRun,
   AnalyticsOutboxEvent, RegistryImport, RegistryPerson, TransactionEmail, SeedRun, SeededTransaction, LateRiskRun, LateRiskScoreCache,
   QueueSequence, QueueTicket, QueueTicketService, TransactionReceipt, ServiceRating];

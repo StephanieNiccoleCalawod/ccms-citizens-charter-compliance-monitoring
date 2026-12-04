@@ -74,11 +74,11 @@ export async function loadRegistry(queryable) {
 }
 
 /** Staff accounts that already have a live open transaction (one open per staff: they cannot get a seeded open row). */
-export async function loadBusyStaff(queryable) {
+export async function loadBusyStaff(queryable, { includeSeeded = false } = {}) {
   const rows = await queryable.query(
     `SELECT DISTINCT t.started_by FROM transactions t
       WHERE t.status IN ('IN_PROGRESS', 'ON_HOLD')
-        AND NOT EXISTS (SELECT 1 FROM seeded_transactions s WHERE s.transaction_id = t.transaction_id AND s.removed_at IS NULL)`,
+        AND ($1::boolean OR NOT EXISTS (SELECT 1 FROM seeded_transactions s WHERE s.transaction_id = t.transaction_id AND s.removed_at IS NULL))`, [includeSeeded],
   );
   return new Set(rows.map((r) => r.started_by));
 }
@@ -109,7 +109,7 @@ export async function loadCalendar(core, officeIds, dates, { concurrency = 6 } =
 }
 
 /** A digest of every input that shapes the plan (printed and stored; no personal data is printed). */
-export function inputsDigest({ catalogue, accounts, registry, calendar, busyStaff }) {
+export function inputsDigest({ catalogue, accounts, registry, calendar, busyStaff, takenTracking = [] }) {
   const canonical = JSON.stringify({
     offices: catalogue.offices.map((o) => [o.office_id, o.office_code, o.is_active]),
     services: catalogue.services.map((s) => [s.service_id, s.service_code, s.office_id, s.is_active, s.classification, s.allowed_client_types]),
@@ -118,6 +118,15 @@ export function inputsDigest({ catalogue, accounts, registry, calendar, busyStaf
     registry: registry.map((r) => [r.student_number, r.status, r.valid_until]),
     calendar: [...calendar.entries()].sort().map(([office, days]) => [office, [...days.entries()].sort()]),
     busy: [...busyStaff].sort(),
+    taken_tracking: [...takenTracking].sort((a, b) => `${a.office}|${a.ymd}`.localeCompare(`${b.office}|${b.ymd}`)),
   });
   return sha256(canonical);
+}
+
+export async function loadTakenTracking(queryable, from, to) {
+  return queryable.query(`SELECT split_part(tracking_no, '-', 2) AS office,
+    split_part(tracking_no, '-', 3) AS ymd, max(right(tracking_no, 4)::int) AS last
+    FROM transactions WHERE tracking_no ~ '-[0-9]{8}-9[0-9]{3}$'
+    AND split_part(tracking_no, '-', 3) BETWEEN replace($1, '-', '') AND replace($2, '-', '')
+    GROUP BY 1, 2 ORDER BY 1, 2`, [from, to]);
 }

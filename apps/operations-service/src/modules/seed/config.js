@@ -4,7 +4,7 @@
 
 // Bump when the planning algorithm or any default below changes: it is printed and stored with every run, so a
 // reproduction compares like with like.
-export const ALGORITHM_VERSION = 'tt1-seed-v3.1';
+export const ALGORITHM_VERSION = 'tt1-seed-v3.3';
 
 // K33: 01/05 to 11/06/2026, about 1,000 completed rows (about 300 in the lighter first half-year, about 700 from 07/01).
 // K32: about 8 open rows, because only about 16 office accounts exist and each holds one open transaction.
@@ -112,7 +112,7 @@ export const EXCLUDED_SERVICE_PREFIXES = Object.freeze(['PUP-ADMIN-DEN-']);
 // `who` are full names as registered in Identity (compared without case, spaces or punctuation). `services` are service
 // codes without the "PUP-" prefix; a trailing * means "every service starting with". Several people for one service share it.
 // An account that is missing or inactive is reported and the rows fall back to any active account of the same office.
-export const ASSIGNMENTS = Object.freeze([
+export const LEGACY_ASSIGNMENTS = Object.freeze([
   { office: 'ADMIN', who: ['Ma.Eugenia Halili'], services: ['ADMIN-MED-*', 'ADMIN-CLR-*'] },
   { office: 'ADMIN', who: ['John Robert Isip'], services: ['ADMIN-FAC-*', 'ADMIN-CIR-001'] },
   { office: 'OSAS', who: ['Melanie Bactasa'], services: ['OSAS-CNS-*', 'OSAS-REC-*'] },
@@ -128,4 +128,27 @@ export const ASSIGNMENTS = Object.freeze([
   { office: 'ACAD', who: ['Ednalyn Bataller'], services: ['ACAD-ENR-*', 'ACAD-PET-*'] },
   { office: 'ACAD', who: ['Mark Aribon'], services: ['ACAD-GRD-*', 'ACAD-SHF-*'] },
   { office: 'OSFA', who: ['Geronimo Cuadra'], services: ['OSFA-*'] },
+]);
+
+export const APPEND = Object.freeze({
+  openMin: 0, acadLate: 0.08, unusualCount: 2,
+  clearance: { from: '2026-11-23', to: '2026-12-04', factor: 1.5,
+    prefixes: ['PUP-ADMIN-CLR-', 'PUP-ACCT-CLR-', 'PUP-LIB-CIR-', 'PUP-REG-'] },
+});
+// December 4 roster. The original assignments remain available for v3 reproduction.
+export const ASSIGNMENTS = Object.freeze([
+  { office: 'ADMIN', who: ['Eugene Halina'], services: ['ADMIN-MED-*', 'ADMIN-CLR-*'] },
+  { office: 'ADMIN', who: ['Robbie Think'], services: ['ADMIN-FAC-*', 'ADMIN-CIR-001'] },
+  { office: 'OSAS', who: ['Leni Basa'], services: ['OSAS-CNS-*', 'OSAS-REC-*'] },
+  { office: 'OSAS', who: ['Alma Fernadez'], services: ['OSAS-ACT-001', 'OSAS-CRD-*', 'OSAS-IDC-*'] },
+  { office: 'LIB', who: ['Johnny Lion'], services: ['LIB-CIR-*'] },
+  { office: 'LIB', who: ['Maribel Mango'], services: ['LIB-REF-*'] },
+  { office: 'ACCT', who: ['JP Dela Cruz'], services: ['ACCT-CLR-*'] },
+  { office: 'ACCT', who: ['Gehlee Bernardo'], services: ['ACCT-FIN-*'] },
+  { office: 'REG', who: ['Mary Gonzales'], services: ['REG-*'] },
+  { office: 'ADMREG', who: ['Bernadette Song'], services: ['ADMREG-ADM-*'] },
+  { office: 'ADMREG', who: ['Cherie Zaragosa'], services: ['ADMREG-ACC-*', 'ADMREG-GRD-*', 'ADMREG-CRD-*', 'ADMREG-VER-*'] },
+  { office: 'ACAD', who: ['Renalyn Beta'], services: ['ACAD-ENR-*', 'ACAD-PET-*'] },
+  { office: 'ACAD', who: ['Mark Ribbon'], services: ['ACAD-GRD-*', 'ACAD-SHF-*'] },
+  { office: 'OSFA', who: ['Gero Bongabong'], services: ['OSFA-*'] },
 ]);
