@@ -1,7 +1,8 @@
 'use client';
 
+import { showActionFailure, showActionSuccess, showInvalidForm } from '../../lib/ui/action-result.js';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { getPeopleReport } from '../../lib/api/reports.js';
 import { todayManila } from '../../lib/api/calendar.js';
 import { buildPeopleQuery, peopleFailureMessage, scopesFor } from '../../lib/ui/people-report.js';
@@ -25,6 +26,7 @@ import { setViewedReport } from '../../lib/ui/report-view-store.js';
  */
 export default function PeopleReport({ user, offices, hideHeading = false, compact = false, persistKey = 'default', formId, onGenerated, onStateChange, saveDraft }) {
   const router = useRouter();
+  const runningRef = useRef(false); // set at once, so a double click cannot send two requests before a render
   const scopes = scopesFor(user.role);
   const own = user.role === ROLES.OFFICE_STAFF;
   const today = todayManila();
@@ -78,12 +80,16 @@ export default function PeopleReport({ user, offices, hideHeading = false, compa
 
   async function run(event) {
     event.preventDefault();
+    if (runningRef.current) return; // one request at a time (a double click or a second Enter sends nothing)
     const query = buildPeopleQuery({ role: user.role, scope, officeId, personId, from, to, user });
     if (query.error) {
       setShowErrors(true);
-      document.getElementById(officeError ? 'pr-office' : dateErrors.from ? 'pr-from' : dateErrors.to ? 'pr-to' : 'pr-person')?.focus();
+      const first = officeError ? 'pr-office' : dateErrors.from ? 'pr-from' : dateErrors.to ? 'pr-to' : 'pr-person';
+      document.getElementById(first)?.focus();
+      showInvalidForm({ title: 'Unable to generate report', focus: first });
       return;
     }
+    runningRef.current = true;
     setState({ loading: true, error: '' });
     try {
       // A staff personal report is saved by Oversight first. The browser gives it only the date range; Oversight
@@ -99,9 +105,22 @@ export default function PeopleReport({ user, offices, hideHeading = false, compa
       setState({ loading: false, error: '' });
       setViewedReport({ kind: 'person', report, officeName, personName, generatedBy: user.fullName });
       onGenerated?.();
-      router.push('/reports/view');
+      // A preview (nothing saved): Done opens it.
+      showActionSuccess({ title: 'Report generated', message: 'The report is ready. Select Done to open it.', onDone: () => router.push('/reports/view') });
     } catch (failure) {
-      setState({ loading: false, error: peopleFailureMessage(failure), locked: failure?.status === 403 });
+      // No access shows the request-access notice in place; every failure is also said once in the result dialog.
+      setState({ loading: false, error: '', locked: failure?.status === 403 });
+      showActionFailure({
+        title: 'Unable to generate report',
+        err: failure,
+        message: peopleFailureMessage(failure),
+        // Reading the figures is safe to repeat; a staff draft refuses a second copy for the same dates (DRAFT_EXISTS).
+        repeatable: true,
+        retry: () => document.getElementById(formId)?.requestSubmit(),
+        focus: 'pr-from',
+      });
+    } finally {
+      runningRef.current = false;
     }
   }
 

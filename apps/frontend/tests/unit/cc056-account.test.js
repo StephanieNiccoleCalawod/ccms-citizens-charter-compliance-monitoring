@@ -180,7 +180,7 @@ describe('CC056 screens (source checks)', () => {
   });
   it('the password modal never shows a saved message before the server answers, and clears the passwords after', () => {
     const modal = read('src/components/account/ChangePasswordModal.js');
-    assert.ok(modal.indexOf('await save(') < modal.indexOf('notify.success('));
+    assert.ok(modal.indexOf('await save(') < modal.indexOf('showActionSuccess('));
     assert.match(modal, /const EMPTY_VALUES = \{ current: '', next: '', confirm: '' \};/);
     assert.match(modal, /setValues\(EMPTY_VALUES\)/);
   });

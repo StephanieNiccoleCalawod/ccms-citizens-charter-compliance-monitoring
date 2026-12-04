@@ -96,13 +96,37 @@ describe('UAT-06 my log: content', () => {
     await add({ tracking_no: 'PUP-X', client_reference: 'Juan Dela Cruz', client_email: 'juan@example.com', elapsed_working_minutes: 150, variance_minutes: 10, is_compliant: false });
     const { body } = await get(tokens.officeStaffA);
     const [t] = body.transactions;
-    assert.deepEqual(Object.keys(t).sort(), ['ended_manila', 'my_part', 'result', 'service_name', 'standard_unit', 'started_manila', 'status', 'tracking_no', 'working_hours_minutes', 'working_minutes', 'variance_minutes', 'variance_days'].sort());
+    assert.deepEqual(Object.keys(t).sort(), ['created_manila', 'ended_manila', 'is_backdated', 'my_part', 'result', 'service_name', 'standard_unit', 'started_manila', 'status', 'tracking_no', 'working_hours_minutes', 'working_minutes', 'variance_minutes', 'variance_days'].sort());
     assert.equal(t.variance_minutes, 10);
     assert.equal(t.result, 'LATE');
     assert.deepEqual(t.working_hours_minutes, { hours: 2, minutes: 30 });
     assert.equal(t.standard_unit, 'days');
     assert.ok(!JSON.stringify(body).includes('Juan') && !JSON.stringify(body).includes('example.com'));
   });
+  it('Date created is when the entry was recorded (its STARTED event), not a backdated start; a legacy row without one has none', async () => {
+    // Backdated: started on October 5, but typed in on October 20 (09:15 Manila).
+    const backdated = await add({ tracking_no: 'PUP-BACKDATED', is_backdated: true, backdate_reason: 'Paper log entered late' });
+    const live = await add({ tracking_no: 'PUP-LIVE', started_at: '2026-10-06T01:00:00Z', ended_at: '2026-10-06T02:00:00Z' });
+    await add({ tracking_no: 'PUP-LEGACY', started_at: '2026-10-07T01:00:00Z', ended_at: '2026-10-07T02:00:00Z' });
+    const event = (id, version, type, at) => env.ds.query(
+      `INSERT INTO analytics_outbox (event_id, transaction_id, event_version, event_type, payload, created_at) VALUES (gen_random_uuid(), $1, $2, $3, '{}'::jsonb, $4)`,
+      [id, version, type, at]);
+    try {
+      await event(backdated.transaction_id, 1, 'TRANSACTION_STARTED', '2026-10-20T01:15:00Z');
+      await event(backdated.transaction_id, 2, 'TRANSACTION_COMPLETED', '2026-10-21T01:15:00Z');
+      await event(live.transaction_id, 1, 'TRANSACTION_STARTED', '2026-10-06T01:00:00Z');
+      const { body } = await get(tokens.officeStaffA);
+      const byNo = new Map(body.transactions.map((t) => [t.tracking_no, t]));
+      assert.equal(byNo.get('PUP-BACKDATED').created_manila, '2026-10-20 09:15');
+      assert.equal(byNo.get('PUP-BACKDATED').started_manila, '2026-10-05 09:00', 'Started keeps its own (back-dated) meaning');
+      assert.equal(byNo.get('PUP-BACKDATED').is_backdated, true);
+      assert.equal(byNo.get('PUP-LIVE').created_manila, '2026-10-06 09:00');
+      assert.equal(byNo.get('PUP-LEGACY').created_manila, null, 'no verified creation time: none is invented');
+    } finally {
+      await env.ds.query('DELETE FROM analytics_outbox');
+    }
+  });
+
   it('a date range is checked: bad, reversed, over a year, and unknown parameters are 400', async () => {
     for (const qs of ['from=2026-13-01&to=2026-13-02', 'from=2026-10-31&to=2026-10-01', 'from=2025-01-01&to=2026-12-31', `${RANGE}&scope=all`]) {
       assert.equal((await get(tokens.officeStaffA, qs)).status, 400, qs);

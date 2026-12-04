@@ -1,7 +1,8 @@
 'use client';
 
+import { showActionFailure, showActionSuccess, showInvalidForm } from '../../lib/ui/action-result.js';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ROLES } from 'ccms-shared/roles';
 import { getMyLog, listPersonalReports } from '../../lib/api/reports.js';
 import { todayManila } from '../../lib/api/calendar.js';
@@ -27,6 +28,7 @@ import { FieldError, RequiredMark } from '../forms/Field.js';
  */
 export default function MyLogReport({ user, offices = [], hideHeading = false, compact = false, persistKey = 'default', formId, onStateChange, onGenerated }) {
   const router = useRouter();
+  const runningRef = useRef(false); // set at once, so a double click cannot send two requests before a render
   const today = todayManila();
   const key = (name) => `my-log-report:${persistKey}:${name}`;
   const [periodType, setPeriodType] = usePersistentState(key('periodType'), DEFAULT_PERIOD_TYPE);
@@ -67,7 +69,15 @@ export default function MyLogReport({ user, offices = [], hideHeading = false, c
 
   async function run(event) {
     event.preventDefault();
-    if (!canSubmit) { setShowErrors(true); document.getElementById(errors.term ? 'mlr-term' : errors.from ? 'mlr-from' : 'mlr-to')?.focus(); return; }
+    if (runningRef.current) return; // one request at a time (a double click or a second Enter sends nothing)
+    if (!canSubmit) {
+      setShowErrors(true);
+      const first = errors.term ? 'mlr-term' : errors.from ? 'mlr-from' : 'mlr-to';
+      document.getElementById(first)?.focus();
+      showInvalidForm({ title: 'Unable to generate report', focus: first });
+      return;
+    }
+    runningRef.current = true;
     setState({ loading: true, error: '' });
     try {
       if (user.role === ROLES.OFFICE_STAFF) {
@@ -83,7 +93,11 @@ export default function MyLogReport({ user, offices = [], hideHeading = false, c
             persisted: { reportId: draft.report_id, status: draft.status, publishedAt: draft.published_at },
           });
           onGenerated?.();
-          router.push(`/reports/view?personal=${encodeURIComponent(draft.report_id)}`);
+          showActionSuccess({
+            title: 'Report generated',
+            message: 'You already have a draft for these dates, so it was opened instead of a new one. Select Done to open it.',
+            onDone: () => router.push(`/reports/view?personal=${encodeURIComponent(draft.report_id)}`),
+          });
           return;
         }
       }
@@ -96,9 +110,17 @@ export default function MyLogReport({ user, offices = [], hideHeading = false, c
         officeName: foundOffice?.office_name ?? '',
       });
       onGenerated?.();
-      router.push(`/reports/view?kind=transaction&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+      // A preview (nothing saved): Done opens it.
+      showActionSuccess({
+        title: 'Report generated',
+        message: 'The report is ready. It is not saved until you save it as a draft or publish it. Select Done to open it.',
+        onDone: () => router.push(`/reports/view?kind=transaction&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+      });
     } catch (failure) {
-      setState({ loading: false, error: failureMessage(failure) });
+      setState({ loading: false, error: '' });
+      showActionFailure({ title: 'Unable to generate report', err: failure, message: failureMessage(failure), repeatable: true, retry: () => document.getElementById(formId)?.requestSubmit(), focus: 'mlr-from' });
+    } finally {
+      runningRef.current = false;
     }
   }
 

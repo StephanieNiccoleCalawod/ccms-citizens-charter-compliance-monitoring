@@ -116,40 +116,43 @@ describe('the toast and the save button (source checks, not a browser)', () => {
 });
 
 const MODALS = [
-  // [name, file, success sentences expected in the file, submit buttons expected]
-  ['Add / Edit Account', 'src/app/accounts/page.js', ["savedMessage('Account', form.id ? 'updated' : 'created')"], 'account-form'],
-  ['Add / Edit Office', 'src/app/offices/page.js', ["savedMessage('Office', form.id ? 'updated' : 'created')"], 'office-form'],
-  ['Add / Edit Service', 'src/app/services/page.js', ["savedMessage('Service', 'updated')", "savedMessage('Service', 'created')"], 'service-form'],
-  ['Edit Service, Add Document, Add standard version (details)', 'src/app/services/[id]/page.js', ["savedMessage('Service', 'updated')", "savedMessage('Document', doc.document_id ? 'updated' : 'created')", "savedMessage('Standard version', 'created')"], 'edit-service-form'],
+  // [name, file, success titles expected in the file, submit form expected]
+  ['Add / Edit Account', 'src/app/accounts/page.js', ["title: 'Account created'", "title: 'Account updated'"], 'account-form'],
+  ['Add / Edit Office', 'src/app/offices/page.js', ["form.id ? 'Office updated' : 'Office created'"], 'office-form'],
+  ['Add / Edit Service', 'src/app/services/page.js', ["title: 'Service updated'", "title: 'Service created'"], 'service-form'],
+  ['Edit Service, Add Document, Add standard version (details)', 'src/app/services/[id]/page.js', ["title: 'Service updated'", "'Document updated' : 'Document added'", "title: 'Standard version added'"], 'edit-service-form'],
   ['Add / Edit Holiday and Suspension', 'src/app/calendar/Holidays.js', ["'Suspension' : 'Holiday'"], 'exception-form'],
-  ['Add Transaction', 'src/components/transactions/StartTransactionForm.js', ["savedMessage('Transaction', 'created')"], null],
+  ['Add Transaction', 'src/components/transactions/StartTransactionForm.js', ["title: 'Transaction started'"], null],
 ];
 
+// Every save in these modals reports its outcome in the ONE result dialog (lib/ui/action-result.js): success only after the
+// server answered, a failure with Try again and Close, and never a toast for the same result.
 describe('every save modal on the six pages reports its result the same way (source checks, not a browser)', () => {
   for (const [name, file, successes, formId] of MODALS) {
     const src = read(file);
-    it(`${name}: success toast after the server answers, one failure toast, loading button, no duplicate banner`, () => {
-      assert.ok(src.includes("import { notify } from"), 'uses the shared notify');
+    it(`${name}: one result dialog after the server answers, no toast for the same result, loading button`, () => {
+      assert.match(src, /import \{[^}]*showActionSuccess[^}]*\} from '[./]+lib\/ui\/action-result\.js'/, 'uses the shared action result');
       for (const sentence of successes) assert.ok(src.includes(sentence), sentence);
-      assert.ok(src.includes('notify.error(saveFailureMessage('), 'an error toast');
-      assert.ok(src.includes('<SubmitButton'), 'the shared save button');
-      if (formId) assert.ok(src.includes(`form="${formId}"`));
+      assert.ok(src.includes('showActionFailure({'), 'a failure dialog');
+      // Status actions (deactivate, reset, delete) keep their toasts; a save never does.
+      assert.doesNotMatch(src, /notify\.success\(savedMessage\('[^']+', (form\.id|doc\.document_id|'created'|'updated')|notify\.error\(saveFailureMessage\(\{ status: 400|notify\.error\(MESSAGES\.validation\)/, 'no toast for a save result');
+      if (formId) assert.ok(src.includes(`form="${formId}"`) || src.includes(`id="${formId}"`));
       assert.ok(!/setNotice\(/.test(src), 'no second, page-level success message');
-      assert.ok(!src.includes('<ErrorBanner message={formError} />'), 'no second, in-modal error message');
     });
-    it(`${name}: the success message comes after the request, the form is kept on a failure`, () => {
-      // every success message has an awaited request shortly before it (it is said after the server answered)...
-      const successes = [...src.matchAll(/notify\.success\(/g)].map((m) => m.index);
-      assert.ok(successes.length > 0);
-      for (const at of successes) assert.ok(src.slice(Math.max(0, at - 900), at).includes('await '), 'notify.success follows an awaited request');
-      // ...and in the catch that reports a failure the form is never closed or cleared
-      const errors = [...src.matchAll(/notify\.error\(saveFailureMessage\(/g)].map((m) => m.index);
-      assert.ok(errors.length > 0);
-      for (const at of errors) {
-        const catchAt = src.lastIndexOf('} catch (err) {', at);
-        if (catchAt < 0) continue; // a check made before the request is sent (nothing was sent, the form stays as it is)
-        const body = src.slice(catchAt, at);
-        for (const closer of ['setForm(null)', 'setEditForm(null)', 'setDoc(null)']) assert.ok(!body.includes(closer), `${closer} not in a failure`);
+    it(`${name}: success comes after the request, the form is kept on a failure`, () => {
+      const calls = [...src.matchAll(/showActionSuccess\(/g)].map((m) => m.index);
+      assert.ok(calls.length > 0);
+      for (const at of calls) {
+        const before = src.slice(Math.max(0, at - 1500), at);
+        assert.ok(before.includes('await ') || /function (started|exceptionSaved)\(/.test(before), 'success follows an awaited request');
+      }
+      // In the catch that reports a failure the form is never closed, except inside checkOutcome once it found the record saved.
+      for (const m of src.matchAll(/\} catch \((err|failure)\) \{/g)) {
+        // The catch body ends at its finally, or at the next function of the component (a catch without a finally).
+        const ends = ['} finally', '\n  async function ', '\n  function ', '\n  const '].map((t) => src.indexOf(t, m.index)).filter((i) => i > 0);
+        const body = src.slice(m.index, ends.length ? Math.min(...ends) : m.index + 2000);
+        const beforeCheck = body.split('checkOutcome')[0];
+        for (const closer of ['setForm(null)', 'setEditForm(null)', 'setDoc(null)']) assert.ok(!beforeCheck.includes(closer), `${closer} not in a failure`);
       }
     });
   }

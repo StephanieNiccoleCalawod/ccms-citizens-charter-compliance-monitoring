@@ -1,7 +1,8 @@
 ﻿import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { ROLES } from 'ccms-shared/roles';
-import { buildPeopleQuery, peopleCsv, peopleRows, peopleDisplayRows, peopleScopeText, reportCsvName, scopesFor } from '../../src/lib/ui/people-report.js';
+import { buildPeopleQuery, peopleCsv, peopleRows, peopleScopeText, reportCsvName, scopesFor } from '../../src/lib/ui/people-report.js';
+import { peopleFigureTexts, peopleReportTable } from 'ccms-shared/report-tables';
 import { getPeopleReport } from '../../src/lib/api/reports.js';
 
 const report = {
@@ -37,17 +38,18 @@ describe('S8-54 reports by person', () => {
     assert.equal(urls[0], '/api/operations/reports/people?scope=office&whole_office=true&from=2026-11-01&to=2026-11-30');
     assert.equal(urls[1], '/api/operations/reports/people?scope=person&office_id=o1&person_id=p1&from=2026-11-01&to=2026-11-30');
   });
-  it('shows dashes for no records and preserves measured zeroes without changing CSV', () => {
+  it('keeps a person with no records (name visible, every figure "—") and preserves measured zeroes', () => {
     const data = { ...report, items: [
       { person_id: 'empty', person_name: 'Empty Staff', handled: 0, on_time: 0, on_time_percent: null, late: 0, paused_minutes: 0, auto_closed: 0, cancelled: 0, open: 0 },
       { person_id: 'zero', person_name: 'Measured Staff', handled: 1, on_time: 0, on_time_percent: 0, late: 1, median_working_minutes: 0, paused_minutes: 0, auto_closed: 0, cancelled: 0, open: 0 },
     ] };
-    const [empty, measured] = peopleDisplayRows(data);
-    for (const key of ['handled', 'onTime', 'late', 'typical', 'paused', 'autoClosed', 'cancelled', 'open', 'rating', 'complaints']) assert.equal(empty[key], '-');
+    const [empty, measured] = data.items.map(peopleFigureTexts);
+    for (const key of ['handled', 'onTime', 'early', 'late', 'typical', 'paused', 'autoClosed', 'cancelled', 'open', 'rating', 'complaints']) assert.equal(empty[key], '—');
+    assert.ok(peopleReportTable(data).rows.some((r) => r.cells.includes('Empty Staff')), 'the name stays visible');
     assert.equal(measured.onTime, '0 (0%)');
     assert.equal(measured.typical, '0 min');
     assert.equal(measured.paused, '0 min');
-    assert.equal(measured.rating, '-');
+    assert.equal(measured.rating, '—');
     assert.ok(peopleCsv(data).includes('Empty Staff,0,0 (?)'));
   });
   it('S8-6x says "All offices" only for a Whole office report with no office_id, never a named office', () => {

@@ -32,7 +32,7 @@ import {
   validateStaffQueueCancel,
 } from '../../src/lib/ui/queue.js';
 import { buildStartBody, EMPTY_START_FORM, startErrorResult } from '../../src/lib/ui/start-transaction.js';
-import { figureRows } from '../../src/lib/ui/reports.js';
+import { officeReportTable } from 'ccms-shared/report-tables';
 import { tilesFor } from '../../src/lib/ui/kpi-home.js';
 import { appNavForRole } from '../../src/lib/auth/permissions.js';
 import { canSeeReceipts, formatAmount, receiptFailure, receiptFormErrors } from '../../src/lib/ui/receipts.js';
@@ -86,7 +86,9 @@ describe('CC039 Take a ticket', () => {
     assert.ok(!/name="(name|email|phone)"|type="email"|autoComplete="name"/.test(page));
     assert.doesNotMatch(page, /Choose an office/);
     assert.match(page, /<PageBack href="\/"[^>]*>Back to home<\/PageBack>/);
-    assert.match(read('components/public/LandingHero.js'), /href="\/queue\/take"/);
+    // The homepage hero no longer links to /queue/take (its button became "Share service feedback"); visitors reach
+    // the ticket page through each office's QR code (/queue/take?office=<code>).
+    assert.doesNotMatch(read('components/public/LandingHero.js'), /href="\/queue\/take"/);
     assert.doesNotMatch(read('components/layout/PublicHeader.js'), /href="\/queue\/take"/);
   });
 
@@ -421,14 +423,14 @@ describe('CC040 ticket at Start', () => {
     assert.equal(queueWaitText(0), '0 min');
   });
 
-  it('KPI tiles and report rows show the queue wait as its own figure; an older report shows "-"', () => {
+  it('KPI tiles show the queue wait as its own figure; the report keeps it out of its printed table (CSV/Excel only)', () => {
     const tile = tilesFor({ queue_wait: { measured: 4, average_minutes: 7.5 } }).find((t) => t.key === 'queue_wait');
     assert.deepEqual([tile.value, tile.note], ['7.5 min', '4 measured']);
     assert.equal(tilesFor({ queue_wait: { measured: 0, average_minutes: null } }).find((t) => t.key === 'queue_wait').value, '-');
     assert.equal(queueWaitFigure({ queue_wait: { measured: 2, average_minutes: 5 } }), '5 min average (2 measured)');
     assert.equal(queueWaitFigure({ queue_wait: { measured: 0, average_minutes: null } }), 'Not measured');
-    const rows = figureRows({ figures: { services: [], total: { received: 3, results: {} } } });
-    assert.equal(rows.at(-1).queueWait, '-');
+    const { headings } = officeReportTable({ figures: { services: [], total: { received: 3, results: {} } } });
+    assert.ok(!headings.includes('Queue wait'), 'queue wait is a CSV/Excel column since the December 4, 2026 handoff');
   });
 });
 

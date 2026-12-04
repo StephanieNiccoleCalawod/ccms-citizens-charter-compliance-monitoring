@@ -59,17 +59,33 @@ test('UAT-08 Excel file is a real xlsx: title block like the report sheet, the s
   assert.match(files['xl/styles.xml'], /800000/, 'the PUP maroon header');
 });
 
-test('UAT-08 Word file is a real docx laid out like the report sheet: seal, title, facts, figures, notes and signature lines', async () => {
-  const files = unzip(await reportToDocx(REPORT));
+test('UAT-08 Word file is a real portrait docx laid out like the printed report: letterhead and footer on every page, title, facts, the seven-column table, notes and signature lines', async () => {
+  const files = unzip(await reportToDocx({ ...REPORT, office_id: 'aaaaaaaa-0000-4000-8000-000000000001' }));
   assert.ok(files['[Content_Types].xml'] && files['word/document.xml']);
-  assert.ok(Object.keys(files).some((name) => /^word\/media\/.+\.png$/.test(name)), 'the PUP seal is inside the file');
+  assert.ok(Object.keys(files).filter((name) => /^word\/media\/.+\.png$/.test(name)).length >= 3, 'the seal, Bagong Pilipinas mark and accreditation marks are inside the file');
   const xml = files['word/document.xml'];
+  const header = Object.entries(files).find(([name]) => /^word\/header\d*\.xml$/.test(name))?.[1] ?? '';
+  const footer = Object.entries(files).find(([name]) => /^word\/footer\d*\.xml$/.test(name))?.[1] ?? '';
+  for (const line of ['REPUBLIC OF THE PHILIPPINES', 'POLYTECHNIC UNIVERSITY OF THE PHILIPPINES', 'QUEZON CITY CAMPUS']) assert.ok(header.includes(line), `letterhead: ${line}`);
+  assert.ok(footer.includes('quezoncity@pup.edu.ph'), 'the letterhead footer');
   assert.match(xml, /w:orient="portrait"/);
   assert.match(xml, /w:fill="800000"/, 'the PUP maroon table header');
-  for (const line of ['POLYTECHNIC UNIVERSITY OF THE PHILIPPINES, QUEZON CITY', 'Office Accomplishment Report', 'École =HYPERLINK', 'Monthly, 11/01/2026 – 11/30/2026',
-    '2 (Published)', '=1+1 Résumé &amp; &lt;request&gt;', 'Total (all services)', 'On-time rate', '80%', 'Received counts transactions by start date', 'Prepared by', 'Noted by']) {
+  assert.match(xml, /<w:tblHeader\/>/, 'the heading row repeats on every page');
+  for (const line of ['Office Accomplishment Report', 'École =HYPERLINK', 'Whole Service', 'Monthly, 11/01/2026 – 11/30/2026', 'Date created', '12/01/2026 10:00 AM',
+    '2 (Published)', '=1+1 Résumé &amp; &lt;request&gt;', 'Total (all services)', 'On-time rate', '80%', 'Finished early', 'Received counts transactions by start date', 'Prepared by', 'Office Head', 'Noted by']) {
     assert.ok(xml.includes(line), line);
   }
+  // The columns the PM moved to CSV/Excel only are not in the Word table.
+  for (const gone of ['Late (auto-closed)', 'Queue wait', 'Not in student registry', 'Open now</w:t>']) assert.ok(!xml.includes(gone), gone);
+  assert.ok(!xml.includes('>Generated<'), 'the header says Date created, not Generated');
+});
+
+test('UAT-08 Whole Office in Word: each service names its office, the scope is Whole Office and the Super Admin prepares it', async () => {
+  const whole = { ...REPORT, office_id: null, office_name: null, figures: { ...REPORT.figures, services: [{ ...REPORT.figures.services[0], service_name: 'Transcript', office_name: 'Registrar' }] } };
+  const xml = unzip(await reportToDocx(whole))['word/document.xml'];
+  for (const line of ['Whole Office', 'Registrar — Transcript', 'Super Admin']) assert.ok(xml.includes(line), line);
+  const { rows } = reportTable(whole);
+  assert.deepEqual([rows[0][0], rows.at(-1)[0]], ['Registrar', 'Whole Office'], 'CSV/Excel name each service office, and the total row the Whole Office scope');
 });
 
 test('UAT-08 dates and times are written as the screen writes them (Manila) and a draft says it is not official', async () => {

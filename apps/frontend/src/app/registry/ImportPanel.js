@@ -9,7 +9,8 @@ import IconButton from '../../components/ui/IconButton.js';
 import TableShell, { Table, Th } from '../../components/ui/TableShell.js';
 import { buildDemoInvalidCsv, buildDemoValidCsv } from '../../lib/api/registry-demo.js';
 import { checkRegistryFile, importRegistry, registryFetcher } from '../../lib/api/registry.js';
-import { notify } from '../../lib/ui/notify.js';
+import { showActionFailure, showActionSuccess } from '../../lib/ui/action-result.js';
+import { isAmbiguousWrite } from '../../lib/ui/backdate.js';
 import {
   ACCEPT_ATTRIBUTE,
   MAX_ERRORS_SHOWN,
@@ -187,16 +188,21 @@ export default function ImportPanel({ open, onClose, demo, onImported }) {
         const outcome = normalizeImportResult(answer);
         // Success only when the service reported no problems; anything else is a failure and nothing was imported.
         if (!outcome.ok) {
+          // The rows with problems stay listed in the panel (with their download); the dialog says it failed.
           setFailure({ message: 'The import did not complete. Nothing was imported.', issues: outcome.errors, kind: 'import' });
+          showActionFailure({ title: 'Unable to import registry', err: { status: 422 }, message: 'The import did not complete because some rows have problems. Nothing was imported. The rows are listed below.', retry: runImport });
         } else {
           setResult(outcome);
           setCheck(null);
-          notify.success(`Registry imported: ${n(outcome.added)} added, ${n(outcome.updated)} updated.`);
+          showActionSuccess({ title: 'Registry imported', message: `${n(outcome.added)} added, ${n(outcome.updated)} updated.` });
           onImported?.();
         }
       } catch (error) {
         const failed = describeFailure(error);
-        setFailure({ ...failed, message: failed.unavailable ? failed.message : `${failed.message} Nothing was imported.`, kind: 'import' });
+        const message = isAmbiguousWrite(error) ? `${failed.message} Check the import history before trying again.` : failed.unavailable ? failed.message : `${failed.message} Nothing was imported.`;
+        setFailure({ ...failed, message, kind: 'import' });
+        // Each import creates a history record and may overwrite later changes; do not repeat an uncertain import automatically.
+        showActionFailure({ title: 'Unable to import registry', err: { status: error?.status, code: error?.code }, message, retry: runImport });
       } finally {
         setImporting(false);
         setConfirmOpen(false);

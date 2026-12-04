@@ -1,5 +1,6 @@
 'use client';
 
+import { firstInvalidIn, resubmitForm, showActionFailure, showActionSuccess } from '../../lib/ui/action-result.js';
 import { fetchEveryPage, pageSlice, sortNewestFirst } from '../../lib/ui/newest-first.js';
 import RecordOption from '../../components/forms/RecordOption.js';
 import { isSelectable } from '../../lib/ui/record-status.js';
@@ -133,20 +134,27 @@ function ServicesManager({ user }) {
           await apiFetch(`${API}/services/${form.id}`, { method: 'PUT', body: formToBody(form, false) });
           clearCatalogueCache();
           setForm(null);
-          notify.success(savedMessage('Service', 'updated')); // only after the server confirmed
+          showActionSuccess({ title: 'Service updated', message: `${form.service_name?.trim() || 'The service'} was saved.` }); // only after the server confirmed
         } else {
           // The code in the message is the one Core assigned and returned, not the preview.
           const data = await apiFetch(`${API}/services`, { method: 'POST', body: formToBody(form, true) });
           clearCatalogueCache();
           setForm(null);
-          notify.success(data?.service?.service_code ? `${savedMessage('Service', 'created')} Its code is ${data.service.service_code}.` : savedMessage('Service', 'created'));
+          showActionSuccess({ title: 'Service created', message: data?.service?.service_code ? `${form.service_name?.trim() || 'The service'} was saved. Its code is ${data.service.service_code}.` : `${form.service_name?.trim() || 'The service'} was saved.` });
         }
         await reload();
       } catch (err) {
         // The form keeps everything that was typed; the service's field errors appear under their own fields.
         const { details, message } = serviceSaveError(err); // 403, network and server failures get safe messages
         setFieldErrors(details);
-        notify.error(saveFailureMessage(err, message)); // the form stays open with what was typed
+        // The form stays open with what was typed; an uncertain creation must be checked manually.
+        showActionFailure({
+          title: 'Unable to save service',
+          err: details && Object.keys(details).length ? { ...err, message: err?.message, details } : err,
+          message,
+          focus: firstInvalidIn('service-form'),
+          retry: resubmitForm('service-form'),
+        });
       } finally {
         setSaving(false);
       }

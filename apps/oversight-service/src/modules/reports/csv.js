@@ -18,7 +18,7 @@ export const usDate = (isoDate) => {
 };
 
 const PERIOD_LABEL = { weekly: 'Weekly', monthly: 'Monthly', half_year: 'Half-year', annual: 'Annual', custom: 'Custom' };
-const STATUS_LABEL = { DRAFT: 'Draft', PUBLISHED: 'Published', SUPERSEDED: 'Superseded' };
+const STATUS_LABEL = { PREVIEW: 'Unsaved preview', DRAFT: 'Draft', SAVED: 'Saved', PUBLISHED: 'Published', SUPERSEDED: 'Superseded' };
 
 export function cell(value) {
   if (value === null || value === undefined) return '';
@@ -41,7 +41,8 @@ export const HEAD = [
 export function row(report, label, b) {
   const r = b.results ?? {};
   return [
-    displayName(report.office_name, 'Office'), PERIOD_LABEL[report.period_type] ?? 'Period not recorded', usDate(report.from), usDate(report.to), report.version,
+    // A Whole Office report has no office of its own: each service row names its own office, the total row says Whole Office.
+    displayName(report.office_name ?? (report.office_id !== null ? null : (b.office_name ?? (label === 'Total (all services)' ? 'Whole Office' : null))), 'Office'), PERIOD_LABEL[report.period_type] ?? 'Period not recorded', usDate(report.from), usDate(report.to), report.version,
     STATUS_LABEL[report.status] ?? 'Status not recorded', label, b.received, r.on_time, r.late_total, r.late_auto_closed, r.on_time_rate, b.finished_early?.count, b.finished_early?.percent,
     b.cancelled, b.auto_closed, b.pending?.count, b.not_in_registry, b.backdated, b.started_outside_hours,
     b.time?.average_minutes, b.time?.median_minutes, b.time?.p90_minutes,

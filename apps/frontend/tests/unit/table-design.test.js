@@ -199,8 +199,7 @@ describe('Phase 3 table, sorting, tabs and summary consistency', () => {
     assert.match(css, /@utility tr-summary \{\s*@apply h-\[52px\] border-t-2 border-line bg-surface-muted font-semibold text-ink;/);
     for (const file of [
       'src/app/registry/RegistryOverview.js',
-      'src/components/reports/ReportDetail.js',
-      'src/components/reports/PeopleReportSheet.js',
+      'src/components/reports/ReportTable.js', // the Office Report, Report by Person and Transaction Report tables
       'src/components/ratings/RatingsSection.js',
     ]) {
       assert.match(read(file), /tr-summary/, file);
@@ -313,8 +312,7 @@ describe('System-wide table typography standardization', () => {
       'src/app/calendar/Terms.js',
       'src/app/settings/Counters.js',
       'src/components/reports/ReportsPage.js',
-      'src/components/reports/ReportDetail.js',
-      'src/components/reports/PeopleReportSheet.js',
+      'src/components/reports/ReportTable.js',
       'src/components/ratings/RatingsSection.js',
       'src/components/home/KpiHome.js',
     ]) {

@@ -26,7 +26,7 @@ export const writtenDate = (d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d)) ? `${MO
 // expired notice stays on /access so it never implies the permission is still usable.
 export const GRANT_DESTINATION = Object.freeze({
   REPORTS_PER_PERSON: { href: '/reports', where: 'Reports (your own report by person)' },
-  EXPORT_CSV: { href: '/reports', where: 'Reports (Download CSV on an eligible published office report)' },
+  EXPORT_CSV: { href: '/reports', where: 'Reports (Download CSV on an eligible published service transaction report)' },
   RECORD_PAST_TRANSACTIONS: { href: '/transactions', where: 'Transactions \u2192 Add Transaction' },
   VIEW_OFFICE_QUEUE: { href: '/queue', where: 'Queue' },
 });

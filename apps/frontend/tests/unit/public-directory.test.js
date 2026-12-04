@@ -79,13 +79,16 @@ describe('the split-screen directory (source checks, not a browser)', () => {
     assert.ok(hero.includes('placeholder="Search by service or office name"') && hero.includes('Browse all services'));
     assert.ok(hero.includes('<em className="text-[#FFDF00]">what to bring</em>'));
     assert.ok(hero.includes('Every service shows its requirements, steps, and processing time.'));
-    // Primary "Take a Queue Number" (/queue/take) precedes "Browse all services" (/directory). Public feedback
-    // is one direct link; complaint status remains a separate direct link.
+    // Primary "Share service feedback" button (/rate, the Service feedback page) takes the old queue button's place,
+    // before "Browse all services" (/directory). It appears once: the lower row keeps only complaint status.
     const actions = hero.slice(hero.indexOf('data-testid="hero-actions"'));
-    assert.ok(actions.indexOf('href="/queue/take"') !== -1 && actions.indexOf('href="/queue/take"') < actions.indexOf('href={DIRECTORY_PATH}'), 'Take a Queue Number precedes Browse all services');
-    assert.ok(actions.includes('Take a Queue Number') && hero.includes('flex flex-wrap items-center gap-3'));
-    assert.ok(actions.includes('Share service feedback'));
-    assert.ok(actions.includes('hero-service-feedback'));
+    const buttonRow = actions.slice(0, actions.indexOf('</div>'));
+    assert.ok(buttonRow.indexOf('href="/rate"') !== -1 && buttonRow.indexOf('href="/rate"') < buttonRow.indexOf('href={DIRECTORY_PATH}'), 'Share service feedback precedes Browse all services');
+    assert.ok(buttonRow.includes('Share service feedback') && buttonRow.includes('hero-service-feedback') && buttonRow.includes('rounded-xl border border-[#F5C518] bg-[#F5C518]'));
+    assert.ok(hero.includes('flex flex-wrap items-center gap-3'));
+    assert.ok(!hero.includes('Take a Queue Number') && !hero.includes('href="/queue/take"') && !hero.includes('hero-take-queue'));
+    assert.equal(hero.split('data-testid="hero-service-feedback"').length - 1, 1, 'feedback appears once');
+    assert.equal(hero.split('href="/rate"').length - 1, 1);
     assert.ok(actions.includes('Check complaint status'));
     assert.ok(!actions.includes('hero-file-complaint') && !actions.includes('hero-rate-service'));
     const complaintPage = read('src/app/complaint/page.js');

@@ -9,7 +9,7 @@ import { BRAND } from '../../lib/constants/brand.js';
 import { DIRECTORY_PATH, directoryHref } from '../../lib/ui/public-directory.js';
 
 // The public landing page (signed out, "/"): the campus photo under a maroon wash, the headline, a search box, a primary
-// queue-ticket CTA (/queue/take), Service Directory CTA (DIRECTORY_PATH), and a public feedback chooser; nothing is fetched here.
+// "Share service feedback" CTA (/rate), Service Directory CTA (DIRECTORY_PATH), and a complaint-status link; nothing is fetched here.
 export default function LandingHero() {
   const router = useRouter();
   const [query, setQuery] = useState('');
@@ -74,17 +74,16 @@ export default function LandingHero() {
 
           <div className="mt-5 flex flex-wrap items-center gap-3" data-testid="hero-actions">
             <Link
-              href="/queue/take"
-              data-testid="hero-take-queue"
+              href="/rate"
+              data-testid="hero-service-feedback"
               className="inline-flex items-center gap-2.5 rounded-xl border border-[#F5C518] bg-[#F5C518] px-5 py-3 text-[15px] font-bold text-[#2B0A0D] shadow-sm transition hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#570D12]"
             >
               <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
-                <path d="M13 5v2" />
-                <path d="M13 17v2" />
-                <path d="M13 11v2" />
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                <path d="M12 7v4" />
+                <path d="M12 15h.01" />
               </svg>
-              Take a Queue Number
+              Share service feedback
             </Link>
             <Link
               href={DIRECTORY_PATH}
@@ -100,17 +99,6 @@ export default function LandingHero() {
 
           <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-white/80 sm:text-[13px]">
             <p>Every service shows its requirements, steps, and processing time.</p>
-            <Link href="/rate"
-              data-testid="hero-service-feedback"
-              className="inline-flex items-center gap-1.5 font-semibold text-[#F5C518] transition hover:text-[#FFDF00] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFDF00] focus-visible:ring-offset-2 focus-visible:ring-offset-[#570D12]"
-            >
-              <svg aria-hidden="true" viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-                <path d="M12 7v4" />
-                <path d="M12 15h.01" />
-              </svg>
-              Share service feedback <span aria-hidden="true">&rarr;</span>
-            </Link>
             <Link
               href="/complaint/status"
               data-testid="hero-complaint-status"

@@ -8,6 +8,7 @@ import ErrorBanner from '../feedback/ErrorBanner.js';
 import StatusBanner from '../feedback/StatusBanner.js';
 import Modal from '../modals/Modal.js';
 import SearchInput from '../forms/SearchInput.js';
+import FilterBar from '../forms/FilterBar.js';
 import Button from '../ui/Button.js';
 import DataTable from '../ui/DataTable.js';
 import EmptyState from '../ui/EmptyState.js';
@@ -179,6 +180,7 @@ export function LateRiskDetailDrawer({
   const lvl = String(item.level ?? '').toUpperCase();
   const isOverdueOrHigh = m.isOverLimit || lvl === 'HIGH';
   const isEscalateMode = mode === 'escalate' || isOverdueOrHigh;
+  const isOverdue = m.overdueMinutes != null || (m.share !== null && m.share > 1);
   const probText = showProbability && item.probability != null ? ` ${percent(item.probability)}` : '';
 
   const formattedStart = item.started_at ? formatDateTime(item.started_at) : '';
@@ -192,7 +194,9 @@ export function LateRiskDetailDrawer({
       : 'Assigned Office Staff';
 
   const submittedLabel = formattedStart || formattedAsOf || 'Recorded in queue';
-  const minsLeft = Math.max(0, Number(item.working_minutes_left ?? 0));
+  const minsLeft = item.working_minutes_left != null && Number.isFinite(Number(item.working_minutes_left))
+    ? Math.max(0, Number(item.working_minutes_left)) : null;
+  const exactPercentage = m.share === null ? null : (m.share * 100).toLocaleString('en-PH', { maximumFractionDigits: 10 });
 
   return (
     <>
@@ -212,7 +216,19 @@ export function LateRiskDetailDrawer({
           {/* 1. Detail Header */}
           <div className="flex shrink-0 items-start justify-between gap-3 border-b border-[#E2E8F0] px-5 py-4">
             <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
+              <h2
+                id="late-risk-drawer-title"
+                data-testid="late-risk-drawer-tracking"
+                className="break-words font-mono text-lg font-bold text-[#202938]"
+              >
+                {item.tracking_no}
+              </h2>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                {officeName ? (
+                  <span className="font-sans text-xs font-medium text-[#64748B]">
+                    {officeName}
+                  </span>
+                ) : null}
                 <StatusBadge
                   variant={lvl.toLowerCase()}
                   data-testid="late-risk-drawer-badge"
@@ -220,24 +236,13 @@ export function LateRiskDetailDrawer({
                 >
                   {LEVEL_LABEL[lvl] ?? lvl}{probText}
                 </StatusBadge>
-                {officeName ? (
-                  <span className="truncate font-sans text-xs font-medium text-[#64748B]">
-                    {officeName}
-                  </span>
-                ) : null}
               </div>
-              <p
-                id="late-risk-drawer-title"
-                data-testid="late-risk-drawer-tracking"
-                className="mt-1.5 font-mono text-lg font-bold text-[#202938]"
-              >
-                {item.tracking_no}
-              </p>
             </div>
 
             <IconButton
               onClick={onClose}
               label="Close transaction details"
+              className="shrink-0"
               data-testid="late-risk-drawer-close"
             >
               <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
@@ -257,11 +262,11 @@ export function LateRiskDetailDrawer({
               <span className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
                 Citizen&rsquo;s Charter Service
               </span>
-              <p className="mt-1 font-sans text-sm font-bold leading-snug text-[#202938]">
+              <p className="mt-1 break-words font-sans text-sm font-bold leading-snug text-[#202938]">
                 {item.service_name}
               </p>
 
-              <div className="mt-3 grid grid-cols-2 gap-3 border-t border-[#E2E8F0] pt-3 text-xs">
+              <div className="mt-3 grid grid-cols-1 gap-3 border-t border-[#E2E8F0] pt-3 text-xs sm:grid-cols-2">
                 <div>
                   <span className="block font-sans text-[11px] text-[#64748B]">Assigned Processor</span>
                   <span className="mt-0.5 block font-sans font-semibold text-[#202938]">{processorLabel}</span>
@@ -275,47 +280,41 @@ export function LateRiskDetailDrawer({
 
             {/* 3. Time Limit Used Card */}
             <section
-              aria-label="Time limit used"
+              aria-label="Deadline summary"
               data-testid="late-risk-drawer-sla"
-              className={`rounded-xl border p-4 ${isOverdueOrHigh
+              className={`rounded-xl border p-4 ${isOverdue
                 ? 'border-[#F3C5C5] bg-[#FDF2F2]/75'
                 : 'border-[#E2E8F0] bg-white'
                 }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2 font-sans text-xs">
-                <span className="font-bold text-[#202938]">Time Limit Used</span>
+                <span data-testid="late-risk-deadline-status" className={`text-sm font-bold ${isOverdue ? 'text-rose-700' : 'text-[#202938]'}`}>
+                  {isOverdue ? (m.overdueText || 'Overdue (working time unavailable)') : minsLeft === 0 ? 'Time limit reached' : minsLeft === null ? 'Deadline status unavailable' : 'Within time limit'}
+                </span>
                 <span
                   data-testid="late-risk-drawer-consumption"
-                  className={`font-mono font-bold ${isOverdueOrHigh
+                  className={`font-mono font-bold ${isOverdue
                     ? 'text-rose-700'
                     : lvl === 'MEDIUM'
                       ? 'text-[#92400E]'
                       : 'text-emerald-700'
                     }`}
                 >
-                  {m.pctUsed !== null ? `${Math.round(m.pctUsed).toLocaleString('en-PH')}% of limit used` : m.consumptionLabel}
+                  {m.share !== null ? `${m.barFillPct}% of limit used` : 'Time used unavailable'}
                 </span>
               </div>
 
               <div
                 role="progressbar"
-                aria-valuenow={m.barFillPct}
+                aria-valuenow={m.share === null ? undefined : m.barFillPct}
                 aria-valuemin={0}
                 aria-valuemax={100}
-                aria-label={`Time limit used: ${m.consumptionLabel}`}
+                aria-label={m.share === null ? 'Time limit used: unavailable' : `Time limit used: ${m.consumptionLabel}`}
                 className="mt-2.5 h-2.5 w-full overflow-hidden rounded-full bg-[#E2E8F0]"
               >
                 <div
-                  style={{
-                    width: `${m.barFillPct}%`,
-                    ...(isOverdueOrHigh
-                      ? {
-                        backgroundImage:
-                          'repeating-linear-gradient(-45deg, rgba(255,255,255,0.22) 0, rgba(255,255,255,0.22) 6px, transparent 6px, transparent 12px)',
-                      }
-                      : null),
-                  }}
-                  className={`h-full rounded-full ${isOverdueOrHigh
+                  style={{ width: `${m.share === null ? 0 : m.barFillPct}%` }}
+                  className={`h-full rounded-full ${isOverdue
                     ? 'bg-rose-600'
                     : lvl === 'MEDIUM'
                       ? 'bg-amber-500'
@@ -323,8 +322,11 @@ export function LateRiskDetailDrawer({
                     }`}
                 />
               </div>
+              {exactPercentage !== null && m.share > 1 ? (
+                <p className="mt-2 text-xs text-[#64748B]" data-testid="late-risk-exact-consumption">Actual time used: {exactPercentage}% of the Charter limit</p>
+              ) : null}
 
-              <div className="mt-3.5 grid grid-cols-3 gap-2.5">
+              <div className="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                 <div className="rounded-lg border border-[#E2E8F0] bg-white p-2.5">
                   <span className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
                     Charter Limit
@@ -339,7 +341,7 @@ export function LateRiskDetailDrawer({
 
                 <div className="rounded-lg border border-[#E2E8F0] bg-white p-2.5">
                   <span className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
-                    Elapsed Time
+                    Working time elapsed
                   </span>
                   <span className="mt-1 block font-mono text-xs font-bold text-[#202938] sm:text-sm">
                     {m.elapsedText}
@@ -354,13 +356,13 @@ export function LateRiskDetailDrawer({
                     Working time left
                   </span>
                   <span
-                    className={`mt-1 block font-sans text-xs font-bold tabular-nums sm:text-sm ${minsLeft <= 0 || isOverdueOrHigh ? 'text-red-700' : 'text-emerald-700'
+                    className={`mt-1 block font-sans text-xs font-bold tabular-nums sm:text-sm ${isOverdue ? 'text-red-700' : 'text-emerald-700'
                       }`}
                   >
-                    {minsLeft.toLocaleString('en-PH')} min
+                    {minsLeft === null ? '—' : minutesText(minsLeft)}
                   </span>
                   <span className="mt-0.5 block font-sans text-[10px] text-[#55637A]">
-                    {minsLeft <= 0 ? 'Past time limit' : 'Within time limit'}
+                    {isOverdue ? 'Past time limit' : minsLeft === 0 ? 'Time limit reached' : minsLeft === null ? 'Not available' : 'Within time limit'}
                   </span>
                 </div>
               </div>
@@ -390,6 +392,8 @@ export function LateRiskDetailDrawer({
                   const subClass = step.state === 'stalled'
                     ? 'font-semibold text-rose-600'
                     : 'text-[#64748B]';
+                  const stateLabel = step.state === 'completed' ? 'Completed'
+                    : step.state === 'pending' ? 'Pending' : 'Current';
 
                   return (
                     <li key={step.id || idx} className="relative flex items-start gap-3">
@@ -407,6 +411,7 @@ export function LateRiskDetailDrawer({
                         <p className={`font-sans text-xs font-bold leading-snug ${titleClass}`}>
                           {step.title}
                         </p>
+                        <p className="mt-0.5 text-[11px] font-semibold text-[#55637A]">{stateLabel}</p>
                         <p className={`mt-0.5 font-mono text-[11px] ${subClass}`}>
                           {step.subtitle}
                         </p>
@@ -729,27 +734,30 @@ export default function LateRiskSection({
       {!embedded ? <ErrorBanner message={activeError} onDismiss={() => setError('')} /> : (activeError ? <p className="text-sm text-slate-600">{activeError}</p> : null)}
       {!embedded ? <StatusBanner variant="success" message={notice} onDismiss={() => setNotice('')} dismissAriaLabel="Dismiss message" /> : null}
 
-      {/* 1. Top Control Bar: compact on desktop; it expands and stacks only when the viewport is narrow. */}
-      <div
-        aria-label="Deadline risk controls"
+      {/* 1. Shared full-width filter panel, with controls wrapping on narrow screens. */}
+      <FilterBar
+        label="Deadline risk controls"
         data-testid="late-risk-toolbar"
-        className="card flex w-full flex-col gap-3 p-4 sm:p-5 lg:inline-flex lg:w-fit lg:flex-row lg:items-center"
+        actions={!embedded && isAdmin ? (
+          <Button onClick={retrain} loading={training} loadingLabel="Training…" className="w-full sm:w-auto">
+            Retrain
+          </Button>
+        ) : null}
       >
-        <div className="min-w-0 w-full lg:w-[21.25rem]">
-          <label htmlFor="late-risk-search" className="sr-only">Search tracking number or service</label>
+        <div className="w-full sm:w-56">
+          <label htmlFor="late-risk-search" className="label">Search</label>
           <SearchInput
             id="late-risk-search"
             data-testid="late-risk-search"
             aria-label="Search tracking number or service"
-            customPlaceholder="Search tracking # or service..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
         </div>
 
         {!embedded && campus ? (
-          <div className="w-full lg:w-56">
-            <label htmlFor="late-risk-office" className="sr-only">Office</label>
+          <div className="w-full sm:w-56">
+            <label htmlFor="late-risk-office" className="label">Office</label>
             <select
               id="late-risk-office"
               value={officeId}
@@ -769,16 +777,11 @@ export default function LateRiskSection({
           </div>
         ) : null}
 
-        <div className="w-full lg:w-[11.25rem]">
+        <div className="w-full sm:w-48">
+          <span className="label">Risk level</span>
           <RiskLevelDropdown value={riskFilter} onChange={setRiskFilter} options={riskOptions} />
         </div>
-
-        {!embedded && isAdmin ? (
-          <Button onClick={retrain} loading={training} loadingLabel="Training…" className="w-full lg:w-auto">
-            Retrain
-          </Button>
-        ) : null}
-      </div>
+      </FilterBar>
 
       {!activeOfficeId ? (
         <EmptyState role="status" surface="card" icon="building" title="Select an Office">

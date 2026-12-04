@@ -435,7 +435,7 @@ export function deriveLateRiskItemMetrics(item) {
 
   if (share !== null) {
     pctUsed = Math.round(share * 1000) / 10;
-    barFillPct = Math.max(4, Math.min(100, Math.round(share * 100)));
+    barFillPct = Math.max(0, Math.min(100, Math.round(share * 100)));
     if (share >= 2) {
       const mult = Math.round(share * 10) / 10;
       consumptionLabel = `${mult}× limit (${Math.round(share * 100).toLocaleString('en-PH')}%)`;

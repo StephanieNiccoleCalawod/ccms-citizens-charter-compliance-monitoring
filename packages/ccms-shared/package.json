@@ -11,7 +11,9 @@
     "./nav": "./src/nav.js",
     "./roles": "./src/roles.js",
     "./qa": "./src/qa.js",
-    "./client-types": "./src/client-types.js"
+    "./client-types": "./src/client-types.js",
+    "./report-tables": "./src/report-tables.js",
+    "./report-docx": "./src/report-docx.js"
   },
   "bin": {
     "ccms-check-time": "./scripts/check-time-usage.mjs"

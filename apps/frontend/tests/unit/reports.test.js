@@ -6,8 +6,9 @@ import { describe, it } from 'node:test';
 import { ROLES } from 'ccms-shared/roles';
 import { REPORTS_API, createPersonalReport, deletePersonalReport, deleteReport, downloadReportCsv, downloadReportDocx, downloadReportXlsx, generateReport, getPersonalReport, getSubmissionWindow, listPersonalReports, listReports, publishPersonalReport, publishReport, setSubmissionWindow, startNewVersion } from '../../src/lib/api/reports.js';
 import { appNavForRole } from '../../src/lib/auth/permissions.js';
-import { DEFAULT_PERIOD_TYPE, PERIOD_TYPES_WITH_TERM, WHOLE_OFFICE, WHOLE_OFFICE_WINDOW_HINT, WHOLE_SERVICE, buildGenerateBody, canManageReports, failureMessage, figureRows, generateErrors, periodBounds, periodText, reasonError, reportActions, submissionWindowErrors, submissionWindowStatus, versionBanner } from '../../src/lib/ui/reports.js';
+import { DEFAULT_PERIOD_TYPE, PERIOD_TYPES_WITH_TERM, WHOLE_OFFICE, WHOLE_OFFICE_WINDOW_HINT, WHOLE_SERVICE, buildGenerateBody, canManageReports, failureMessage, generateErrors, periodBounds, periodText, reasonError, reportActions, reportStatusLabel, submissionWindowErrors, submissionWindowStatus, versionBanner } from '../../src/lib/ui/reports.js';
 import { staffAccessFrom } from '../../src/lib/ui/account.js';
+import { OFFICE_REPORT_NOTES, officeReportTable } from 'ccms-shared/report-tables';
 
 const read = (path) => readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), 'utf8');
 
@@ -109,28 +110,37 @@ describe('reports rules', () => {
     assert.equal(reportActions({ status: 'DRAFT' }, ROLES.OFFICE_HEAD).publish, true);
     assert.equal(reportActions({ status: 'PUBLISHED' }, ROLES.OFFICE_HEAD).correct, true);
     assert.equal(reportActions({ status: 'PUBLISHED' }, ROLES.OFFICE_HEAD).publish, false);
+    // The Super Admin generates, saves its own copy and downloads; it never publishes or corrects.
+    const admin = reportActions({ status: 'PUBLISHED' }, ROLES.SUPER_ADMIN);
+    assert.equal(admin.publish, false); assert.equal(admin.correct, false); assert.equal(admin.csv, true);
+    assert.equal(reportActions({ status: 'DRAFT', private_copy: true }, ROLES.SUPER_ADMIN).publish, false);
+  });
+  it('a Super Admin private copy reads as "My copy"', () => {
+    assert.equal(reportStatusLabel({ status: 'SAVED', private_copy: true }), 'My copy');
+    assert.equal(reportStatusLabel({ status: 'SAVED' }), 'Saved');
+    assert.equal(reportStatusLabel({ status: 'PREVIEW' }), 'Unsaved preview');
   });
   it('the superseded banner names the new version; a correction draft shows its reason', () => {
     assert.equal(versionBanner({ status: 'SUPERSEDED', replaced_by_version: 3, replaced_by_report_id: 'x' }).text, 'Replaced by version 3');
     assert.match(versionBanner({ status: 'DRAFT', supersedes_report_id: 'p', supersede_reason: 'Typo' }).text, /Typo/);
     assert.equal(versionBanner({ status: 'PUBLISHED' }), null);
   });
-  it('the figures table has one row per service and a total; cancelled, auto-closed and pending are their own columns', () => {
-    const rows = figureRows(REPORT);
+  it('the figures table has one row per service and a total, with the seven shared columns', () => {
+    const { headings, rows } = officeReportTable({ ...REPORT, office_id: 'o1', generated_at: '2026-12-04T14:58:00Z' });
+    assert.deepEqual(headings, ['Service', 'Received', 'On time', 'Late', 'On-time rate', 'Finished early', 'Date created']);
     assert.equal(rows.length, 2);
     assert.equal(rows[1].total, true);
-    assert.equal(rows[0].rate, '77.8%');
-    assert.equal(rows[0].cancelled, '1');
-    assert.equal(figureRows({ figures: { services: [], total: { results: {} } } })[0].rate, 'No rate yet');
+    assert.deepEqual(rows[0].cells, ['Good Moral', '10', '7', '2', '77.8%', '—', '12/04/2026'], 'no stored early figure (older report): —');
+    assert.equal(officeReportTable({ figures: { services: [], total: { results: {} } } }).rows[0].cells[4], 'No rate yet');
     assert.equal(periodText(REPORT), 'July 1 – December 31, 2026');
   });
   it('server codes become plain sentences', () => {
     assert.match(failureMessage({ code: 'REPORT_ALREADY_PUBLISHED' }), /new version/);
     assert.match(failureMessage({ code: 'CORE_UNAVAILABLE' }), /Nothing was saved/);
     assert.equal(failureMessage({ code: 'NO_TRANSACTIONS' }), 'No transactions found for the selected period.');
-    const combined = figureRows({ office_id: null, figures: { services: [{ service_id: 's', office_name: 'Office A', service_name: 'Certificate', received: 1 }], total: { received: 1 } } });
-    assert.equal(combined[0].label, 'Office A — Certificate');
-    assert.equal(combined[0].received, combined[1].received);
+    const combined = officeReportTable({ office_id: null, figures: { services: [{ service_id: 's', office_name: 'Office A', service_name: 'Certificate', received: 1 }], total: { received: 1 } } }).rows;
+    assert.equal(combined[0].cells[0], 'Office A — Certificate');
+    assert.equal(combined[0].cells[1], combined[1].cells[1]);
     assert.match(failureMessage({ status: 403 }), /permission/);
   });
 
@@ -139,7 +149,7 @@ describe('reports rules', () => {
     assert.equal(generateErrors({ officeId: '', periodType: 'weekly', dateRequired: true }).officeId, 'Choose an office.');
     assert.equal(generateErrors({ officeId: WHOLE_OFFICE, periodType: 'weekly', from: '2026-11-30', to: '2026-12-06', dateRequired: true }).officeId, undefined);
     assert.match(page, /setShowFieldErrors\(true\)/);
-    assert.match(page, /document\.getElementById\(ids\[Object\.keys\(fieldErrors\)\[0\]\]\)\?\.focus\(\)/);
+    assert.match(page, /const first = ids\[Object\.keys\(fieldErrors\)\[0\]\];\s*document\.getElementById\(first\)\?\.focus\(\);\s*showInvalidForm\(\{ title: 'Unable to generate report', focus: first \}\);/);
     assert.match(page, /FieldError id="rf-office-error"/);
     assert.match(page, /disabled=\{generating\} data-testid="report-generate-confirm"/);
   });
@@ -273,9 +283,13 @@ describe('the on-screen report and the official printed document are separate la
     assert.equal(occurrences.length, 2, 'FiguresTable is rendered once on screen and once in the print document');
   });
 
-  it('report notes are a collapsible <details> on screen, and the same text plainly in the printed document', () => {
+  it('report notes are a collapsible <details> on screen only; the printed document ends the table with one Service rating line and no notes list', () => {
     assert.match(detail, /<details[^>]*data-testid="report-notes"/);
-    assert.equal([...detail.matchAll(/<ReportNotesList report=\{report\} \/>/g)].length, 2);
+    assert.equal([...detail.matchAll(/<ReportNotesList report=\{report\} \/>/g)].length, 1);
+    const sheet = detail.slice(detail.indexOf('data-testid="report-sheet"'));
+    assert.doesNotMatch(sheet, /ReportNotesList|list-disc/);
+    // Table, then the rating line, then the signatures - nothing between them.
+    assert.match(sheet, /<FiguresTable report=\{report\} \/>\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?<RatingsSection [^>]*compact \/>\s*<SignatureLines/);
   });
 
   it('the official document is hidden on screen and shown only for print, via the same .report-print-area the print stylesheet already targets', () => {
@@ -284,7 +298,11 @@ describe('the on-screen report and the official printed document are separate la
 
   it('the printed document keeps the shared PUP letterhead, full metadata, the figures table and the signature section', () => {
     const sheet = detail.slice(detail.indexOf('data-testid="report-sheet"'));
-    assert.match(sheet, /<FiguresTable report=\{report\} printable \/>/);
+    assert.match(sheet, /<FiguresTable report=\{report\} \/>/, 'the same table as on screen (one shared column definition)');
+    assert.match(sheet, /Date created: /);
+    assert.doesNotMatch(detail, /Generated: /);
+    assert.match(sheet, /<RatingsSection officeId=\{report\.office_id\} serviceId=\{report\.service_id\} from=\{report\.from\} to=\{report\.to\} compact \/>/, "service ratings as one compact line in print, for the report's office, service and period");
+    assert.match(detail, /serviceId=\{report\.service_id\} from=\{report\.from\} to=\{report\.to\}/, "ratings use the report's own service and dates");
     assert.match(sheet, /<SignatureLines allOffices=\{report\.office_id === null\} \/>/);
     // The letterhead itself is mounted once in layout.js (not inside each report), so it keeps repeating on
     // every printed page in Chrome instead of only the first - see globals.css for why.
@@ -319,17 +337,20 @@ describe('the on-screen report and the official printed document are separate la
     assert.match(css, /\.report-print-area h1, \.report-print-area h2, \.report-print-area h3,\s*\n\s*\.doc-print-area h1, \.doc-print-area h2, \.doc-print-area h3 \{[^}]*font-weight:\s*700 !important;/s);
   });
 
-  it('the figures table gets print-specific column widths and type size instead of being shrunk to fit', () => {
-    assert.match(css, /\.report-print-area \[data-testid="report-figures"\] table\s*\{[^}]*table-layout:\s*fixed;/);
-    assert.match(css, /\.report-print-area \[data-testid="report-figures"\] th:first-child,\s*\n\s*\.report-print-area \[data-testid="report-figures"\] td:first-child\s*\{\s*\n\s*width:\s*35%;/);
+  it('the figures table gets fixed print column widths (from the shared definition) and type size instead of being shrunk to fit', () => {
+    assert.match(css, /\.report-print-area table\.report-grid \{\s*table-layout: fixed;/);
+    assert.match(css, /\.report-print-area table\.report-grid th \{[^}]*letter-spacing: 0;[^}]*overflow-wrap: normal;/, 'headings wrap only between words');
+    assert.deepEqual(officeReportTable({ figures: { total: {} } }).columns.map((c) => c.width), [30, 10, 9, 8, 11, 14, 18]);
   });
 
-  it('uses View in the three-dot row action menu and unambiguous auto-closed and open column headers with notes', () => {
+  it('uses View in the three-dot row action menu; the printed table leaves auto-closed, open and registry figures to CSV/Excel and says so', () => {
     const page = read('src/components/reports/ReportsPage.js');
     assert.match(page, /label: 'View', onSelect: \(\) => open\(report\)/);
     assert.match(page, /data-testid=\{`report-actions-\$\{report\.report_id\}`\}/);
-    for (const heading of ['Late (auto-closed)', 'Auto-closed (unclaimed)', 'Open now', 'Not in student registry']) {
-      assert.ok(detail.includes(heading), heading);
-    }
+    const { headings } = officeReportTable({ figures: { services: [], total: {} } });
+    for (const heading of ['Late (auto-closed)', 'Auto-closed (unclaimed)', 'Open now', 'Not in student registry', 'Queue wait']) assert.ok(!headings.includes(heading), heading);
+    assert.match(detail, /OFFICE_REPORT_NOTES\.map/);
+    assert.ok(OFFICE_REPORT_NOTES.some((n) => /CSV and Excel downloads/.test(n)));
+    assert.ok(OFFICE_REPORT_NOTES.includes('Received includes cancelled and still-open transactions.'));
   });
 });

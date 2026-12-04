@@ -31,8 +31,14 @@ export function parseMyLog(params, user, now = new Date()) {
 
 // A transaction is in my log when I started it or I ended it (completed, cancelled or auto-closed by me). Client name, e-mail and
 // reference are never selected. Sample (seeded) transactions are left out, as in the per-person report.
+// recorded_at: when the entry was actually recorded. The transactions table has no creation column, so this is the stored
+// time of the row's TRANSACTION_STARTED analytics event, written in the same database transaction as the new row (for a
+// backdated transaction: the moment it was typed in, not its back-dated start). Rows recorded before that event existed
+// have none and show "—".
 export const MY_LOG_SQL = `SELECT t.tracking_no, t.service_name, t.status, t.started_at, t.ended_at, t.is_compliant, t.variance_minutes,
-    t.elapsed_working_minutes, t.started_by, t.ended_by, t.standard_duration_days, t.standard_duration_hours, t.standard_duration_minutes
+    t.elapsed_working_minutes, t.started_by, t.ended_by, t.standard_duration_days, t.standard_duration_hours, t.standard_duration_minutes,
+    t.is_backdated,
+    (SELECT min(o.created_at) FROM analytics_outbox o WHERE o.transaction_id = t.transaction_id AND o.event_type = 'TRANSACTION_STARTED') AS recorded_at
   FROM transactions t
   WHERE t.office_id = $1::uuid AND (t.started_by = $2::uuid OR t.ended_by = $2::uuid)
     AND ((t.started_at >= $3::timestamptz AND t.started_at < $4::timestamptz) OR (t.ended_at >= $3::timestamptz AND t.ended_at < $4::timestamptz))
@@ -58,7 +64,8 @@ export async function readMyLog(db, user, params, { now = new Date(), env = proc
   const transactions = rows.map((r) => ({
     tracking_no: r.tracking_no, service_name: r.service_name,
     my_part: lower(r.started_by) === q.personId && lower(r.ended_by) === q.personId ? 'STARTED_AND_ENDED' : lower(r.started_by) === q.personId ? 'STARTED' : 'ENDED',
-    status: r.status, started_manila: stamp(r.started_at), ended_manila: stamp(r.ended_at),
+    status: r.status, created_manila: stamp(r.recorded_at), is_backdated: r.is_backdated === true,
+    started_manila: stamp(r.started_at), ended_manila: stamp(r.ended_at),
     working_minutes: r.is_compliant === null || r.is_compliant === undefined ? null : r.elapsed_working_minutes ?? null,
     working_hours_minutes: r.is_compliant === null || r.is_compliant === undefined ? null : hoursAndMinutes(r.elapsed_working_minutes),
     standard_unit: unitOf(r), result: resultOf(r), variance_minutes: r.variance_minutes ?? null,

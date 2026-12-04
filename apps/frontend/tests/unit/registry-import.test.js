@@ -220,7 +220,7 @@ describe('errors are rendered, never hidden', () => {
     const page = read('src/app/registry/ImportPanel.js');
     assert.match(page, /if \(!outcome\.ok\)/);
     assert.match(page, /Nothing was imported/);
-    assert.ok(page.indexOf('notify.success') > page.indexOf('if (!outcome.ok)'), 'the success notice comes only after the failure branch');
+    assert.ok(page.indexOf('showActionSuccess({') > page.indexOf('if (!outcome.ok)'), 'the success dialog comes only after the failure branch');
   });
 });
 

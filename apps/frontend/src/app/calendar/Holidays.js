@@ -1,5 +1,6 @@
 'use client';
 
+import { firstInvalidIn, resubmitForm, showActionFailure, showActionSuccess, showInvalidForm } from '../../lib/ui/action-result.js';
 import RecordOption from '../../components/forms/RecordOption.js';
 import SubmitButton from '../../components/ui/SubmitButton.js';
 import { notify } from '../../lib/ui/notify.js';
@@ -243,6 +244,12 @@ export default function Holidays({ canWrite = false, onChanged }) {
     setFieldErrors((errors) => ({ ...errors, office_id: undefined, applies_to: undefined, class_mode: undefined }));
   }
 
+  const saveFailedTitle = (f) => `Unable to save ${f?.exception_type === 'SUSPENSION' ? 'suspension' : 'holiday'}`;
+  function exceptionSaved(body, updated) {
+    const word = body.exception_type === 'SUSPENSION' ? 'Suspension' : 'Holiday';
+    showActionSuccess({ title: `${word} ${updated ? 'updated' : 'saved'}`, message: `${String(body.description ?? '').trim() || word} on ${formatDate(body.exception_date) || body.exception_date} was saved.` });
+  }
+
   async function save(event) {
     event.preventDefault();
     if (!canWrite || saving) return;
@@ -250,7 +257,7 @@ export default function Holidays({ canWrite = false, onChanged }) {
     const problems = { ...appliesToErrors(enabled, form.applies_to, form.class_mode), ...time.errors, ...reasonProblems(form) };
     if (Object.keys(problems).length) {
       setFieldErrors(problems); // what was typed stays; nothing is sent
-      notify.error(saveFailureMessage({ status: 400, details: problems }));
+      showInvalidForm({ title: saveFailedTitle(form), focus: firstInvalidIn('exception-form') });
       return;
     }
     setSaving(true);
@@ -271,14 +278,22 @@ export default function Holidays({ canWrite = false, onChanged }) {
       setReasonNotice(hasReason(body.exception_type) && !reasonStored(answer));
       setForm(null);
       // The saved type decides the word: a suspension is not a holiday. Said only after the server confirmed.
-      notify.success(savedMessage(body.exception_type === 'SUSPENSION' ? 'Suspension' : 'Holiday', form.id ? 'updated' : 'created'));
+      exceptionSaved(body, Boolean(form.id));
       await load();
       onChanged?.();
     } catch (err) {
       setFieldErrors(err.details ?? {});
       // While the setting is off the two fields are not on the form, so Core's explanation (it refuses them) is the message.
       const refused = !enabled && (err.details?.applies_to || err.details?.class_mode) ? (err.details.applies_to ?? err.details.class_mode) : null;
-      notify.error(saveFailureMessage(err, refused ?? err.message)); // the form stays open with what was typed
+      // The form stays open with what was typed; an uncertain creation must be checked manually.
+      showActionFailure({
+        title: saveFailedTitle(form),
+        err: refused ? { status: 409, message: refused } : err,
+        message: refused ?? err.message,
+        focus: firstInvalidIn('exception-form'),
+        retry: resubmitForm('exception-form'),
+
+      });
     } finally {
       setSaving(false);
     }

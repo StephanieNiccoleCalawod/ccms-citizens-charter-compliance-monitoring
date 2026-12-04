@@ -367,7 +367,8 @@ describe('Add Transaction opens in a modal on the Transactions page (source chec
   it('on success the modal closes, a success message with the tracking number shows, and the list is read again from page 1 with the same filters', () => {
     assert.ok(form.includes('if (embedded && onCreated) onCreated(transaction);'));
     assert.ok(list.includes('run(applied, 1, pageSize);'));
-    assert.ok(form.includes("notify.success(`${savedMessage('Transaction', 'created')} Tracking number: ${transaction.tracking_no}`)"));
+    assert.ok(form.includes("title: 'Transaction started'"));
+    assert.ok(form.includes('message: transaction?.tracking_no ? `Tracking number: ${transaction.tracking_no}.`'));
     assert.ok(!list.includes('setCreated'), 'one success message, from the form');
   });
   it('a failed submit goes through the form\'s own error path, so the modal stays open with the values', () => {

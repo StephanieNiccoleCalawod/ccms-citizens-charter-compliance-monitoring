@@ -170,8 +170,8 @@ export async function fetchPersonalReport(db, actor, id) {
   if (!isUuid(id)) throw Errors.notFound('Report not found', 'REPORT_NOT_FOUND');
   const [row] = rowsOf(await db.query(`SELECT ${SELECT} FROM personal_reports WHERE report_id = $1`, [id]));
   const owner = actor.role === ROLES.OFFICE_STAFF && lower(row?.person_id) === lower(actor.id);
-  const recipient = row?.status === 'PUBLISHED' && row.kind === 'transaction' &&
-    (actor.role === ROLES.SUPER_ADMIN || (actor.role === ROLES.OFFICE_HEAD && actor.officeId && lower(row.office_id) === lower(actor.officeId)));
+  const recipient = row?.status === 'PUBLISHED' &&
+    (actor.role === ROLES.SUPER_ADMIN || (row.kind === 'transaction' && actor.role === ROLES.OFFICE_HEAD && actor.officeId && lower(row.office_id) === lower(actor.officeId)));
   if (!row || (!owner && !recipient)) throw Errors.notFound('Report not found', 'REPORT_NOT_FOUND');
   return personalDto(row);
 }

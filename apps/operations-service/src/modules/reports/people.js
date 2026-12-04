@@ -151,8 +151,12 @@ export async function readPeopleReport(db, user, params, { now = new Date(), ros
     ? [{ account_id: user.id, full_name: user.fullName ?? null }]
     : await roster(q.officeId);
   const names = new Map(people.map((p) => [lower(p.account_id), p.full_name]));
+  // Each person's office from the roster (Identity sends it), so the all-offices scope can show an Office column.
+  // A single-office report's people all belong to that office.
+  const offices = new Map(people.map((p) => [lower(p.account_id), lower(p.office_id) || q.officeId || lower(user.officeId) || null]));
   if (user.role === ROLES.OFFICE_HEAD && q.scope === 'person' && q.personId !== lower(user.id) && !names.has(q.personId)) throw Errors.forbidden();
   if (user.role === ROLES.OFFICE_HEAD && !names.has(lower(user.id))) names.set(lower(user.id), user.fullName ?? null);
+  const officeOf = (id) => offices.get(lower(id)) ?? q.officeId ?? lower(user.officeId) ?? null;
   // Multi-person totals retain historical work in an anonymous bucket, including for Super Admin.
   const allowed = user.role === ROLES.OFFICE_HEAD || q.scope !== 'person' ? [...names.keys()] : null;
   const end = new Date(`${q.to}T00:00:00+08:00`); end.setUTCDate(end.getUTCDate() + 1);
@@ -182,7 +186,11 @@ export async function readPeopleReport(db, user, params, { now = new Date(), ros
     if (!items.some((p) => lower(p.person_id) === id)) items.push({ person_id: id, person_name: name, ...metrics({}, complaintsOf(id)) });
   }
   if (q.scope === 'person' && !items.length) items.push({ person_id: q.personId, person_name: names.get(q.personId) ?? null, ...metrics({}, complaintsOf(q.personId)) });
-  items.sort((a, b) => String(a.person_name ?? '').localeCompare(String(b.person_name ?? '')) || String(a.person_id ?? '').localeCompare(String(b.person_id ?? '')));
+  for (const item of items) item.office_id = officeOf(item.person_id);
+  // All offices: by office, then person (the screen orders by office name, which only Core knows); one office: by person.
+  // The anonymous "Other or former handlers" row comes last.
+  items.sort((a, b) => (a.person_id === null) - (b.person_id === null) || (q.officeId ? 0 : String(a.office_id ?? '').localeCompare(String(b.office_id ?? '')))
+    || String(a.person_name ?? '').localeCompare(String(b.person_name ?? '')) || String(a.person_id ?? '').localeCompare(String(b.person_id ?? '')));
   return { scope: q.scope, office_id: q.officeId, person_id: q.personId, from: q.from, to: q.to, generated_at: now.toISOString(),
     totals: metrics(total, totalComplaints), items: await withCurrentAccountNames(items, { identity, idField: 'person_id', nameField: 'person_name' }), excluded_seed_count: Number(total.excluded_seed_count ?? 0),
     note: 'Sample transactions are excluded from these figures.',

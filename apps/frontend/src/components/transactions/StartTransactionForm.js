@@ -3,8 +3,7 @@
 import { isSelectable, recordOption } from '../../lib/ui/record-status.js';
 import RecordOption from '../forms/RecordOption.js';
 import SubmitButton from '../../components/ui/SubmitButton.js';
-import { notify } from '../../lib/ui/notify.js';
-import { saveFailureMessage, savedMessage } from '../../lib/ui/save-feedback.js';
+import { showActionFailure, showActionSuccess, showInvalidForm } from '../../lib/ui/action-result.js';
 import { FieldError, RequiredMark } from '../forms/Field.js';
 import SearchableSelect from '../forms/SearchableSelect.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -77,6 +76,8 @@ function Section({ title, children, id, flat = false }) {
  *  - onDirtyChange(boolean): true while there is something typed or chosen, so the modal can ask before it is dismissed.
  *  - onBusyChange(boolean): true while the transaction is being sent, so the modal is not closed under the request.
  */
+const START_FAILED = 'Unable to start transaction';
+
 export default function StartTransactionForm({ user, embedded = false, onCreated, onCancel, onDirtyChange, onBusyChange }) {
   const isSuperAdmin = user.role === ROLES.SUPER_ADMIN;
   const [services, setServices] = useState({ loading: true, items: [], error: null });
@@ -413,7 +414,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
     setFieldErrors(errors);
     if (Object.keys(errors).length) {
       focusFirst(errors);
-      notify.error(saveFailureMessage({ status: 400, details: errors }));
+      showInvalidForm({ title: START_FAILED, focus: () => focusFirst(errors) });
       return;
     }
     await sendStart(withBackdate({ ...buildStartBody({ form, countersEnabled }), ...registryBody(form.client_type, registry) }, past));
@@ -428,9 +429,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
       setOutsideDraft(null);
       setLock(null);
       // Said once, here, only after the server created it; the modal then closes (embedded) or shows the result (page).
-      notify.success(`${savedMessage('Transaction', 'created')} Tracking number: ${transaction.tracking_no}`);
-      if (embedded && onCreated) onCreated(transaction);
-      else setResult(transaction);
+      started(transaction);
     } catch (err) {
       if (err?.status === 409 && err.code === 'OUTSIDE_WORKING_TIME' && body.confirmOutsideHours !== true) {
         // UAT-03: keep the server's reason (why today/now is outside working time) alongside the draft body, so
@@ -446,15 +445,32 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
       if (past.enabled && isAmbiguousWrite(err)) setLock({ checked: false, state: 'idle', records: [] });
       setFieldErrors(fields);
       const conflict = kind === 'open' || kind === 'counter_busy' ? await explainConflict(kind) : null;
-      // One notification says it failed. The banner stays only where it adds guidance: the open transaction that is in the way, or a
-      // write whose outcome is unknown (check before trying again).
-      notify.error(saveFailureMessage(err, message));
-      setBanner(message && (conflict || isAmbiguousWrite(err)) ? { kind, message, conflict } : null);
+      // One result dialog says it failed. The banner stays only where it adds guidance the dialog cannot: the open transaction
+      // that is in the way. A back-dated write whose outcome is unknown keeps its "Check before trying again" panel (lock).
+      setBanner(message && conflict ? { kind, message, conflict } : null);
       if (Object.keys(fields).length) focusFirst(fields);
+      showActionFailure({
+        title: START_FAILED,
+        err: Object.keys(fields).length ? { ...err, message: err?.message, details: fields } : err,
+        message,
+        focus: () => focusFirst(Object.keys(fields).length ? fields : { service_id: true }),
+        // An open-transaction lookup cannot prove absence: the transaction may already have completed.
+        // For an uncertain response, require a manual check before another submission.
+        retry: () => sendStart(body),
+      });
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
     }
+  }
+
+  function started(transaction) {
+    showActionSuccess({
+      title: 'Transaction started',
+      message: transaction?.tracking_no ? `Tracking number: ${transaction.tracking_no}.` : 'The transaction was started.',
+    });
+    if (embedded && onCreated) onCreated(transaction);
+    else setResult(transaction);
   }
 
   function confirmOutsideHours() {
@@ -545,7 +561,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
             {result.queue_ticket_no ? (
               <div>
                 <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Queue ticket</dt>
-                <dd className="text-sm text-slate-800" data-testid="queue-ticket">{result.queue_ticket_no} · waited {queueWaitText(result.queue_wait_minutes)}</dd>
+                <dd className="text-sm text-slate-800" data-testid="queue-ticket">{result.queue_ticket_no} Â· waited {queueWaitText(result.queue_wait_minutes)}</dd>
               </div>
             ) : null}
             {result.counter_label ? (

@@ -2,12 +2,17 @@
 // Each service is a separate app, so links are plain page URLs served through the API gateway.
 import { ROLES } from './roles.js';
 
+// The authenticated Dashboard. Signed in, "/" shows the Dashboard for the person's role and data scope (app/page.js);
+// signed out, the same address is the public homepage.
+export const DASHBOARD_PATH = '/';
+
+// Every role lands on the Dashboard after signing in, whatever the sign-in method (email and password, or Clerk). Office
+// Home and Campus Home were retired; the Dashboard picks the right view and data scope for the role.
 export const LANDING_BY_ROLE = Object.freeze({
-  [ROLES.SUPER_ADMIN]: '/accounts',
-  // Office Home was retired for Office Head and Office Staff; both land on the Dashboard (/).
-  [ROLES.OFFICE_HEAD]: '/',
-  [ROLES.OFFICE_STAFF]: '/',
-  [ROLES.EXECUTIVE]: '/',
+  [ROLES.SUPER_ADMIN]: DASHBOARD_PATH,
+  [ROLES.OFFICE_HEAD]: DASHBOARD_PATH,
+  [ROLES.OFFICE_STAFF]: DASHBOARD_PATH,
+  [ROLES.EXECUTIVE]: DASHBOARD_PATH,
 });
 
 // Home is the public landing page (the page citizens see); it is reachable from every signed-in role.

@@ -1,5 +1,6 @@
 'use client';
 
+import { showActionFailure, showActionSuccess, showInvalidForm } from '../../lib/ui/action-result.js';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ROLES } from 'ccms-shared/roles';
@@ -9,8 +10,9 @@ import { effectiveReportRange, reportDateErrors } from '../../lib/ui/report-date
 import { createPersonalReport, deletePersonalReport, deleteReport, previewOfficeReport, getPersonalReport, getReport, listPersonalReports, listReports } from '../../lib/api/reports.js';
 import { formatDate, formatDateRange, formatDateTime } from '../../lib/ui/date-format.js';
 import {
-  PERIOD_ANCHOR_HINT, PERIOD_TYPES_WITH_TERM, STATUS_LABEL, WHOLE_OFFICE, WHOLE_SERVICE, buildGenerateBody, canManageReports,
-  failureMessage, generateErrors, periodBounds, periodText, periodTypeLabel, reportScopeLabel,
+  PERIOD_ANCHOR_HINT, PERIOD_TYPES_WITH_TERM, REPORT_LIST_TYPES, STATUS_LABEL, WHOLE_OFFICE, reportStatusLabel, WHOLE_SERVICE, buildGenerateBody, canManageReports,
+  failureMessage, generateErrors, periodBounds, periodText, periodTypeLabel, reportCreatorName, reportScopeLabel,
+  reportListFilters, reportSubjectName, reportTypeLabel,
 } from '../../lib/ui/reports.js';
 import { serviceFilterOptions } from '../../lib/ui/service-performance.js';
 import { setPersistentValue, usePersistentState } from '../../lib/ui/persistent-state.js';
@@ -54,7 +56,8 @@ function ReportsContent({ user, personalOnly }) {
   // Personal drafts and official office reports have different valid statuses. Keep their remembered filters
   // separate so a previous official "Superseded" selection cannot make a staff member's personal list fail.
   const listStateKey = personalOnly ? 'reports-page:personal' : 'reports-page:office';
-  const [filters, setFilters] = usePersistentState(`${listStateKey}:filters`, { status: '' }); // the listing's own filter: Status only
+  const [filters, setFilters] = usePersistentState(`${listStateKey}:filters`, { status: '', officeId: '', reportType: '' });
+  const listFilters = useMemo(() => reportListFilters(filters, user), [filters, user]);
   const [page, setPage] = usePersistentState(`${listStateKey}:page`, 1);
   const [pageSize, setPageSize] = usePersistentState(`${listStateKey}:pageSize`, PAGE_SIZE);
   const [list, setList] = useState({ items: [], total: 0, loading: true, error: '' });
@@ -79,10 +82,10 @@ function ReportsContent({ user, personalOnly }) {
   const generateButtonRef = useRef(null);
   const submissionWindowButtonRef = useRef(null);
   const staffTransactionReports = user.role === ROLES.OFFICE_STAFF;
-  // Super Admin and Office Head receive exactly the requested Office Report / Report by Person choices.
+  // Super Admin and Office Head receive exactly the requested Service Transaction Report / Report by Person choices.
   // Office Staff generate their own Transaction Report without a report-type selector.
   const reportTypeOptions = manage && canSeePeopleReport(user.role)
-    ? [{ value: 'office', label: 'Office Report' }, { value: 'person', label: 'Report by Person' }]
+    ? [{ value: 'office', label: 'Service Transaction Report' }, { value: 'person', label: 'Report by Person' }]
     : staffTransactionReports ? [{ value: 'my_log', label: 'Transaction Report' }] : [];
   const canChooseReportType = reportTypeOptions.length > 1;
   const canGenerateForRole = manage || staffTransactionReports;
@@ -126,7 +129,7 @@ function ReportsContent({ user, personalOnly }) {
     report: saved.figures ?? saved.report,
     officeName: officeName.get(saved.office_id) ?? '',
     personName: saved.person_name ?? user.fullName,
-    generatedBy: user.fullName,
+    generatedBy: saved.person_name ?? user.fullName,
     persisted: { reportId: saved.report_id, status: saved.status, publishedAt: saved.published_at },
   }), [officeName, user.fullName]);
   const transactionEntry = useCallback((saved) => ({
@@ -140,11 +143,11 @@ function ReportsContent({ user, personalOnly }) {
     if (!showList) { setList({ items: [], total: 0, loading: false, error: '' }); return; }
     const ticket = ++reload.current;
     setList((l) => ({ ...l, loading: true, error: '' }));
-    const read = personalOnly ? listPersonalReports({ status: filters.status, page, pageSize }) : listReports({ status: filters.status, page, pageSize });
+    const read = personalOnly ? listPersonalReports({ status: listFilters.status, page, pageSize }) : listReports({ ...listFilters, page, pageSize });
     read
       .then((data) => { if (ticket === reload.current) setList({ items: data.items ?? [], total: data.total ?? 0, loading: false, error: '' }); })
       .catch((failure) => { if (ticket === reload.current) setList({ items: [], total: 0, loading: false, error: failureMessage(failure) }); });
-  }, [filters, page, pageSize, personalOnly, showList]);
+  }, [listFilters, page, pageSize, personalOnly, showList]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- read the list again when the filters or page change
   useEffect(() => { load(); }, [load]);
 
@@ -153,7 +156,7 @@ function ReportsContent({ user, personalOnly }) {
   async function open(target) {
     setOpening(true); setError('');
     try {
-      if (personalOnly || target.kind === 'transaction') {
+      if (personalOnly || target.kind === 'transaction' || target.kind === 'person') {
         const full = target.figures || target.report ? target : await getPersonalReport(target.report_id);
         setViewedReport(full.kind === 'transaction' ? transactionEntry(full) : personalEntry(full));
         router.push(`/reports/view?personal=${encodeURIComponent(full.report_id)}`);
@@ -169,11 +172,16 @@ function ReportsContent({ user, personalOnly }) {
     }
   }
 
+  // A staff member's report is generated and kept as a draft at once; Done opens it.
   function openSavedPersonalReport(saved) {
     setReportModalOpen(false);
     resetListToFirstPage();
     setViewedReport(saved.kind === 'transaction' ? transactionEntry(saved) : personalEntry(saved));
-    router.push(`/reports/view?personal=${encodeURIComponent(saved.report_id)}`);
+    showActionSuccess({
+      title: 'Report generated',
+      message: 'Your report was generated and kept as a draft. Select Done to open it.',
+      onDone: () => router.push(`/reports/view?personal=${encodeURIComponent(saved.report_id)}`),
+    });
   }
   const setDraftField = (key) => (event) => setDraft((d) => ({ ...d, [key]: event.target.value }));
 
@@ -238,7 +246,9 @@ function ReportsContent({ user, personalOnly }) {
     if (!canGenerate) {
       setShowFieldErrors(true);
       const ids = { officeId: 'rf-office', periodType: 'rf-period', termValue: 'rf-term', date: 'rf-from', from: 'rf-from', to: 'rf-to' };
-      document.getElementById(ids[Object.keys(fieldErrors)[0]])?.focus();
+      const first = ids[Object.keys(fieldErrors)[0]];
+      document.getElementById(first)?.focus();
+      showInvalidForm({ title: 'Unable to generate report', focus: first });
       return;
     }
     generatingRef.current = true;
@@ -255,9 +265,15 @@ function ReportsContent({ user, personalOnly }) {
       setReportModalOpen(false);
       resetListToFirstPage();
       setViewedReport({ kind: 'office', report: result, generatedBy: user.fullName });
-      router.push('/reports/view');
+      // Generate only makes a preview (nothing is saved yet): "Report generated", and Done opens that preview.
+      showActionSuccess({
+        title: 'Report generated',
+        message: 'The preview is ready. It is not saved until you save or publish it. Select Done to open it.',
+        onDone: () => router.push('/reports/view'),
+      });
     } catch (failure) {
-      setGenError(failureMessage(failure));
+      // The dialog stays open with every choice kept; generating a preview is a read, so Try again simply asks again.
+      showActionFailure({ title: 'Unable to generate report', err: failure, message: failureMessage(failure), retry: generate, repeatable: true, focus: 'report-generate-confirm' });
     } finally {
       generatingRef.current = false;
       setGenerating(false);
@@ -274,9 +290,8 @@ function ReportsContent({ user, personalOnly }) {
     setDeleting(true);
     setDeleteError('');
     try {
-      // Transaction Reports are personal reports even in the combined manager list; all other rows use the
-      // office-report endpoint. Both server endpoints independently refuse non-draft reports.
-      if (personalOnly || deleteTarget.kind === 'transaction') await deletePersonalReport(deleteTarget.report_id);
+      // Person and Transaction Reports use the personal-report endpoint. Both endpoints refuse non-draft reports.
+      if (personalOnly || ['transaction', 'person'].includes(deleteTarget.kind)) await deletePersonalReport(deleteTarget.report_id);
       else await deleteReport(deleteTarget.report_id);
       setDeleteTarget(null);
       setError('');
@@ -305,28 +320,46 @@ function ReportsContent({ user, personalOnly }) {
     );
   }
 
+  // Report type first; for a Report by Person, the one staff member it covers underneath (the subject - never the
+  // creator, who has the Generated by column, or the publisher). Long names wrap instead of widening the table.
+  function reportTypeCell(r) {
+    const subject = reportSubjectName(r);
+    return (
+      <div className="min-w-0">
+        <span className="td-primary">{reportTypeLabel(r)}</span>
+        {subject ? <div className="td-secondary whitespace-normal break-words" data-testid={`report-subject-${r.report_id}`}>{subject}</div> : null}
+      </div>
+    );
+  }
+
   const officeColumns = [
     ...(manage ? [
-      { key: 'kind', header: 'Report', render: (r) => r.kind === 'transaction' ? 'Transaction Report' : <div>Office Report<div className="text-xs text-slate-500">{r.generated_by && user.id && String(r.generated_by).toLowerCase() === String(user.id).toLowerCase() ? 'Generated by you' : `Generated by ${r.generated_by_name || 'Unknown'}`}</div></div> },
-      { key: 'person', header: 'Staff member', render: (r) => r.kind === 'transaction' ? (r.person_name ?? '—') : '—' },
+      { key: 'kind', header: 'Report', className: 'break-words', render: reportTypeCell },
+      { key: 'generated_by', header: 'Generated by', className: 'break-words', render: (r) => <span data-testid={`report-generated-by-${r.report_id}`}>{reportCreatorName(r, user)}</span> },
     ] : []),
     { key: 'office', header: 'Office', render: (r) => <span className="td-primary">{reportScopeLabel({ ...r, office_name: r.office_name ?? officeName.get(r.office_id) })}</span> },
-    { key: 'period', header: 'Period', render: (r) => r.kind === 'transaction' ? formatDateRange(r.from, r.to) : `${periodTypeLabel(r.period_type)}, ${periodText(r)}` },
+    { key: 'period', header: 'Period', render: (r) => ['transaction', 'person'].includes(r.kind) ? formatDateRange(r.from, r.to) : `${periodTypeLabel(r.period_type)}, ${periodText(r)}` },
     { key: 'version', header: 'Version', align: 'right', className: 'tabular-nums', render: (r) => r.version ?? '—' },
-    { key: 'status', header: 'Status', render: (r) => <StatusBadge variant={r.status}>{STATUS_LABEL[r.status] ?? r.status}</StatusBadge> },
+    { key: 'status', header: 'Status', render: (r) => <StatusBadge variant={r.status}>{reportStatusLabel(r)}</StatusBadge> },
     { key: 'generated', header: 'Generated', className: 'whitespace-nowrap tabular-nums', render: (r) => <span data-testid={`report-generated-${r.report_id}`}>{formatDateTime(r.generated_at) || '-'}</span> },
     { key: 'published', header: 'Published', className: 'tabular-nums', render: (r) => (r.published_at ? formatDate(r.published_at.slice(0, 10)) : '-') },
     { key: 'open', header: <span className="sr-only">Actions</span>, align: 'right', render: actionMenu },
   ];
   const personalColumns = [
-    { key: 'kind', header: 'Report', render: (r) => <span className="td-primary">{r.kind === 'transaction' ? 'Transaction Report' : 'Report by Person'}</span> },
+    { key: 'kind', header: 'Report', className: 'break-words', render: reportTypeCell },
     { key: 'period', header: 'Period', render: (r) => formatDateRange(r.from, r.to) },
-    { key: 'status', header: 'Status', render: (r) => <StatusBadge variant={r.status}>{STATUS_LABEL[r.status] ?? r.status}</StatusBadge> },
+    { key: 'status', header: 'Status', render: (r) => <StatusBadge variant={r.status}>{reportStatusLabel(r)}</StatusBadge> },
     { key: 'generated', header: 'Generated', className: 'whitespace-nowrap tabular-nums', render: (r) => <span data-testid={`report-generated-${r.report_id}`}>{formatDateTime(r.generated_at) || '-'}</span> },
     { key: 'uploaded', header: 'Uploaded', className: 'tabular-nums', render: (r) => (r.published_at ? formatDate(r.published_at.slice(0, 10)) : '-') },
     { key: 'open', header: <span className="sr-only">Actions</span>, align: 'right', render: actionMenu },
   ];
   const statuses = Object.entries(STATUS_LABEL).filter(([value]) => personalOnly ? !['SUPERSEDED', 'SAVED'].includes(value) : true);
+  const listOfficeOptions = user.role === ROLES.OFFICE_HEAD
+    ? (user.officeId ? [{ office_id: user.officeId, office_name: officeName.get(user.officeId) ?? 'My office' }] : [])
+    : offices;
+  const hasListFilters = Boolean(listFilters.status || listFilters.officeId || listFilters.reportType);
+  const changeListFilter = (key, value) => { setFilters((current) => ({ ...current, [key]: value })); setPage(1); };
+  const clearListFilters = () => { setFilters({ status: '', officeId: '', reportType: '' }); setPage(1); };
 
   return (
     <div className="space-y-4">
@@ -363,12 +396,32 @@ function ReportsContent({ user, personalOnly }) {
         {showList ? (
           <div className="w-full sm:w-56">
             <label htmlFor="report-status-filter" className="label">Status</label>
-            <select id="report-status-filter" className="input select-chevron" value={filters.status}
-              onChange={(event) => { setFilters({ status: event.target.value }); setPage(1); }}>
+            <select id="report-status-filter" className="input select-chevron" value={listFilters.status}
+              onChange={(event) => changeListFilter('status', event.target.value)}>
               <option value="">All</option>
               {statuses.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </div>
+        ) : null}
+        {manage ? (
+          <>
+            <div className="w-full sm:w-56">
+              <label htmlFor="report-office-filter" className="label">Office</label>
+              <select id="report-office-filter" className="input select-chevron" value={listFilters.officeId}
+                onChange={(event) => changeListFilter('officeId', event.target.value)}>
+                <option value="">{user.role === ROLES.OFFICE_HEAD ? 'All available offices' : 'All offices'}</option>
+                {listOfficeOptions.map((office) => <option key={office.office_id} value={office.office_id}>{office.office_name}</option>)}
+              </select>
+            </div>
+            <div className="w-full sm:w-56">
+              <label htmlFor="report-type-filter" className="label">Report type</label>
+              <select id="report-type-filter" className="input select-chevron" value={listFilters.reportType}
+                onChange={(event) => changeListFilter('reportType', event.target.value)}>
+                <option value="">All reports</option>
+                {REPORT_LIST_TYPES.filter((type) => !type.adminOnly || user.role === ROLES.SUPER_ADMIN).map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
+              </select>
+            </div>
+          </>
         ) : null}
       </FilterBar>
       {showList ? (
@@ -379,13 +432,13 @@ function ReportsContent({ user, personalOnly }) {
           keyExtractor={(r) => r.report_id}
           loading={list.loading}
           error={list.error || null}
-          emptyVariant={filters.status ? 'search' : 'neutral'}
-          emptyIcon={filters.status ? 'search' : 'document'}
-          emptyTitle={filters.status ? 'No Matching Reports Found' : (personalOnly ? 'No Personal Reports Yet' : (manage ? 'No Reports Yet' : 'No Published Reports Yet'))}
-          emptyMessage={filters.status ? 'No reports match the selected status filter.' : (personalOnly ? 'Generate your report to save it as a draft.' : (manage ? 'No reports yet. Generate one above.' : 'No published reports yet.'))}
-          emptyActionLabel={filters.status ? 'Clear Filter' : (canGenerateForRole ? (personalOnly ? 'Generate Report' : 'Generate Report') : null)}
-          onEmptyAction={filters.status ? () => { setFilters({ status: '' }); setPage(1); } : (canGenerateForRole ? openGenerateModal : null)}
-          emptyActionVariant={filters.status ? 'secondary' : 'primary'}
+          emptyVariant={hasListFilters ? 'search' : 'neutral'}
+          emptyIcon={hasListFilters ? 'search' : 'document'}
+          emptyTitle={hasListFilters ? 'No Matching Reports Found' : (personalOnly ? 'No Personal Reports Yet' : (manage ? 'No Reports Yet' : 'No Published Reports Yet'))}
+          emptyMessage={hasListFilters ? 'No reports match the selected filters.' : (personalOnly ? 'Generate your report to save it as a draft.' : (manage ? 'No reports yet. Generate one above.' : 'No published reports yet.'))}
+          emptyActionLabel={hasListFilters ? 'Clear Filters' : (canGenerateForRole ? 'Generate Report' : null)}
+          onEmptyAction={hasListFilters ? clearListFilters : (canGenerateForRole ? openGenerateModal : null)}
+          emptyActionVariant={hasListFilters ? 'secondary' : 'primary'}
           minWidth="44rem"
           pagination={{ page, pageSize, total: list.total, onPage: setPage, onPageSizeChange: (n) => { setPageSize(n); setPage(1); } }}
         />
@@ -418,7 +471,7 @@ function ReportsContent({ user, personalOnly }) {
           title={
             effectiveReportFor === 'person' ? 'Report by person'
               : effectiveReportFor === 'my_log' ? 'Transaction Report'
-                : 'Generate office report'
+                : 'Generate service transaction report'
           }
           showClose={!generating && !personFormState.loading && !myLogFormState.loading}
           returnFocusRef={generateButtonRef}
@@ -436,7 +489,7 @@ function ReportsContent({ user, personalOnly }) {
             ) : (
               <>
                 <Button variant="secondary" onClick={() => setReportModalOpen(false)} disabled={generating}>Cancel</Button>
-                <Button onClick={generate} loading={generating} loadingLabel="Generating…" disabled={generating} data-testid="report-generate-confirm">Generate Report</Button>
+                <Button id="report-generate-confirm" onClick={generate} loading={generating} loadingLabel="Generating…" disabled={generating} data-testid="report-generate-confirm">Generate Report</Button>
               </>
             )
           }

@@ -2,7 +2,7 @@
 
 import { useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
-import { landingForRole } from 'ccms-shared/nav';
+import { DASHBOARD_PATH } from 'ccms-shared/nav';
 import ErrorBanner from '../../components/feedback/ErrorBanner.js';
 import Button from '../../components/ui/Button.js';
 import { BRAND } from '../../lib/constants/brand.js';
@@ -34,7 +34,7 @@ export default function AccessPendingPage() {
       if (user) {
         // A client-side navigation, not a full reload: the token is already set, so the next page can paint
         // straight away instead of flashing a blank tab while the whole app re-downloads and re-initializes.
-        router.push(landingForRole(user.role));
+        router.push(DASHBOARD_PATH);
         return;
       }
       const code = sessionRejection();

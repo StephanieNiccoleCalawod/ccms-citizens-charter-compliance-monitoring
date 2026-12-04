@@ -154,14 +154,17 @@ describe('Phase 3 global SearchInput and FilterBar adoption', () => {
 });
 
 describe('the chance-of-finishing-late toolbar', () => {
-  it('is compact on desktop and stacks full-width controls on narrow screens', () => {
+  it('uses the shared full-width filter panel and standard search field', () => {
     const lateRisk = read('src/components/analytics/LateRiskSection.js');
-    const toolbar = lateRisk.slice(lateRisk.indexOf('data-testid="late-risk-toolbar"'), lateRisk.indexOf('{!activeOfficeId ?'));
-    assert.ok(toolbar.includes('lg:inline-flex lg:w-fit'), 'the white toolbar fits its controls on desktop');
-    assert.ok(toolbar.includes('w-full lg:w-[21.25rem]'), 'the search field is about 340 px on desktop');
-    assert.ok(toolbar.includes('w-full lg:w-[11.25rem]'), 'the risk selector is about 180 px on desktop');
-    assert.ok(!toolbar.includes('flex-1'), 'the search field does not grow across the page');
-    assert.ok(toolbar.includes('flex-col gap-3') && toolbar.includes('lg:flex-row'), 'controls stack on narrow screens with a 12 px desktop gap');
+    const toolbar = lateRisk.slice(lateRisk.indexOf('<FilterBar\n        label="Deadline risk controls"'), lateRisk.indexOf('{!activeOfficeId ?'));
+    assert.ok(toolbar.includes('data-testid="late-risk-toolbar"'));
+    assert.ok(toolbar.includes('<label htmlFor="late-risk-search" className="label">Search</label>'));
+    assert.ok(toolbar.includes('<SearchInput') && !toolbar.includes('customPlaceholder='), 'uses the standard search field');
+    assert.ok(toolbar.includes('w-full sm:w-56') && toolbar.includes('w-full sm:w-48'), 'fields stack on narrow screens');
+    assert.ok(!toolbar.includes('w-fit'), 'the panel is not constrained to its controls');
+    const filterBar = read('src/components/forms/FilterBar.js');
+    assert.match(filterBar, /className=\{`card p-5 sm:p-6/);
+    assert.match(filterBar, /flex flex-wrap/);
 
     const riskSelect = read('src/components/analytics/RiskLevelDropdown.js');
     assert.ok(riskSelect.includes('flex w-full items-center'), 'the selector fills its responsive toolbar slot');

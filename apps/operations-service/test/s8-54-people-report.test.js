@@ -61,6 +61,23 @@ test('All offices returns separate eligible staff rows including zero activity',
   });
   assert.deepEqual(out.items.map((p) => [p.person_id, p.handled, p.on_time, p.cancelled]), [[b, 1, 0, 1], [a, 2, 1, 0]]);
 });
+test('All offices: each person carries their office from the roster, ordered by office, then person; zero activity keeps the row', async () => {
+  const officeX = '11111111-1111-4111-8111-111111111111', officeY = '22222222-2222-4222-8222-222222222222';
+  const zed = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', ana = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', ben = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
+  const db = { query: async () => [{ is_total: true, handled: 2 }, { is_total: false, person_id: zed, handled: 2, on_time: 1 }] };
+  const out = await readPeopleReport(db, adminUser, new URLSearchParams({ scope: 'office', whole_office: 'true', from: '2026-10-01', to: '2026-10-31' }), {
+    roster: async () => [{ account_id: zed, full_name: 'Zed', office_id: officeX }, { account_id: ben, full_name: 'Ben', office_id: officeY }, { account_id: ana, full_name: 'Ana', office_id: officeY }],
+    complaintCounts: async () => null,
+  });
+  assert.deepEqual(out.items.map((p) => [p.person_name, p.office_id, p.handled]), [['Zed', officeX, 2], ['Ana', officeY, 0], ['Ben', officeY, 0]]);
+});
+test('One office: every row carries that office', async () => {
+  const db = { query: async () => [{ is_total: true, handled: 0 }] };
+  const out = await readPeopleReport(db, adminUser, new URLSearchParams({ scope: 'all_staff', office_id: other, from: '2026-10-01', to: '2026-10-31' }), {
+    roster: async () => [{ account_id: person, full_name: 'Solo' }], complaintCounts: async () => null,
+  });
+  assert.deepEqual(out.items.map((p) => [p.person_name, p.office_id]), [['Solo', other]]);
+});
 test('S8-54 strict real dates and scope prevent silently broader filters', () => {
   for (const over of [{ from: '2026-02-30' }, { from: '0000-01-01' }, { from: '2026-11-01' }, { scope: 'everyone' }, { seeded: 'true' }]) {
     assert.throws(() => parsePeopleReport(query(over), user), (e) => e.status === 400);

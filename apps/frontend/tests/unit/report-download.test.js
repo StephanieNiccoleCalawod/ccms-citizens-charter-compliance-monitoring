@@ -1,35 +1,71 @@
 ﻿import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { unzipSync, strFromU8 } from 'fflate';
+import { peopleReportTable, transactionReportTable } from 'ccms-shared/report-tables';
 import { exportBlob, exportCsv, personExport, serviceDetailExport, transactionExport } from '../../src/lib/ui/report-download.js';
 
-async function xml(data, format, path) {
+async function files(data, format) {
   const blob = await exportBlob(data, format);
-  const files = unzipSync(new Uint8Array(await blob.arrayBuffer()));
-  return strFromU8(files[path]);
+  const all = unzipSync(new Uint8Array(await blob.arrayBuffer()));
+  return Object.fromEntries(Object.entries(all).map(([name, bytes]) => [name, name.endsWith('.xml') ? strFromU8(bytes) : bytes]));
 }
+const xml = async (data, format, path) => (await files(data, format))[path];
+const OFFICE_NAMES = new Map([['o1', 'Registrar'], ['o2', 'Accounting Office']]);
 
-test('person exports retain displayed row order, scope, dates, and empty and zero metrics', async () => {
+test('Report by Person, all offices: Office then Person in every format, sorted by office then person, "—" for no records, detail kept in CSV/Excel only', async () => {
   const report = { scope: 'office', office_id: null, from: '2026-12-01', to: '2026-12-04', generated_at: '2026-12-04T10:00:00Z', items: [
-    { person_id: 'a', person_name: 'Ana Cruz', handled: 0 },
-    { person_id: 'b', person_name: 'Ben Cruz', handled: 1, on_time: 0, on_time_percent: 0, late: 1, median_working_minutes: 0, paused_minutes: 0, cancelled: 0, auto_closed: 0, open: 0 },
+    { person_id: 'a', person_name: 'Ana Cruz', office_id: 'o2', handled: 0 },
+    { person_id: 'b', person_name: 'Ben Cruz', office_id: 'o1', handled: 1, on_time: 0, on_time_percent: 0, early: 0, early_percent: 0, late: 1, median_working_minutes: 0, paused_minutes: 0, cancelled: 0, auto_closed: 0, open: 0 },
   ] };
-  const data = personExport(report, { generatedBy: 'Head', status: 'DRAFT' });
-  assert.deepEqual(data.rows.map((r) => [r[0], r[1], r[2], r[5]]), [['Ana Cruz', '-', '-', '-'], ['Ben Cruz', '1', '0 (0%)', '0 min']]);
+  const data = personExport(report, { generatedBy: 'Head', status: 'DRAFT', officeNames: OFFICE_NAMES });
+  // CSV/Excel: the detailed list (Office, Person, Handled, Finished on time, Finished early, ..., Typical processing time, ...).
+  assert.deepEqual(data.headings, ['Office', 'Person', 'Handled', 'Finished on time', 'Finished early', 'Finished late', 'Typical processing time', 'Paused time', 'Closed automatically', 'Cancelled', 'Open now', 'Rating (answers)', 'Complaints']);
+  assert.deepEqual(data.rows.map((r) => r.slice(0, 7)), [['Accounting Office', 'Ana Cruz', '—', '—', '—', '—', '—'], ['Registrar', 'Ben Cruz', '1', '0 (0%)', '0 (0%)', '1', '0 min']]);
+  // Print/Word/screen: the shared eight-column table.
+  assert.deepEqual(data.table.headings, ['Office', 'Person', 'Handled', 'Finished on time', 'Finished early', 'Finished late', 'Rating (answers)', 'Complaints']);
+  assert.deepEqual(data.table, peopleReportTable(report, { officeNames: OFFICE_NAMES }));
   for (const text of [exportCsv(data), await xml(data, 'xlsx', 'xl/sharedStrings.xml'), await xml(data, 'docx', 'word/document.xml')]) {
-    for (const value of ['Staff Accomplishment Report', 'All offices', 'Ana Cruz', 'Ben Cruz', 'Draft']) assert.ok(text.includes(value), value);
-    assert.ok(text.indexOf('Ana Cruz') < text.indexOf('Ben Cruz'));
+    for (const value of ['Staff Accomplishment Report', 'All offices', 'Ana Cruz', 'Ben Cruz', 'Accounting Office', 'Registrar', 'Draft', 'Date created', '12/04/2026 6:00 PM']) assert.ok(text.includes(value), value);
+    assert.ok(text.indexOf('Ana Cruz') < text.indexOf('Ben Cruz'), 'Accounting Office before Registrar');
+    assert.ok(!text.includes('Generated:'), 'the header says Date created');
   }
   assert.ok(exportCsv(data).includes('Typical processing time'));
-  assert.ok(!(await xml(data, 'docx', 'word/document.xml')).includes('Typical processing time'));
-  assert.deepEqual(data.printHeadings, ['Person', 'Handled', 'Finished on time', 'Finished early', 'Finished late', 'Rating (answers)', 'Complaints']);
+  const word = await files(data, 'docx');
+  assert.ok(!word['word/document.xml'].includes('Typical processing time'), 'Word has the print columns only');
+  assert.match(word['word/document.xml'], /w:orient="portrait"/);
+  assert.match(word['word/document.xml'], /<w:tblHeader\/>/, 'the maroon heading row repeats on later pages');
+  assert.match(word['word/document.xml'], /w:fill="800000"/);
+  const header = Object.entries(word).find(([n]) => /^word\/header\d*\.xml$/.test(n))[1];
+  const footer = Object.entries(word).find(([n]) => /^word\/footer\d*\.xml$/.test(n))[1];
+  assert.ok(header.includes('POLYTECHNIC UNIVERSITY OF THE PHILIPPINES') && header.includes('QUEZON CITY CAMPUS'), 'PUP letterhead');
+  assert.ok(footer.includes('quezoncity@pup.edu.ph'), 'PUP footer');
+  assert.ok(word['word/document.xml'].includes('Super Admin'), 'all offices: prepared by the Super Admin, as in print');
 });
 
-test('transaction exports include preview rows, totals, period, and draft label', async () => {
-  const data = transactionExport({ header: { title: 'Transaction Report', from: '2026-12-01', to: '2026-12-04', generated_at: '2026-12-04T10:00:00Z' }, totals: { transactions: 1, completed: 1 }, transactions: [{ tracking_no: 'TX-1', service_name: 'Registration', status: 'COMPLETED', result: 'ON_TIME', working_minutes: 0 }] }, { officeName: 'Registrar', status: 'DRAFT' });
+test('Report by Person, one office: no Office column; the office is in the header', () => {
+  const report = { scope: 'all_staff', office_id: 'o1', from: '2026-12-01', to: '2026-12-04', items: [{ person_id: 'b', person_name: 'Ben', office_id: 'o1', handled: 2, on_time: 2, on_time_percent: 100, early: 1, early_percent: 50, late: 0 }] };
+  const data = personExport(report, { officeName: 'Registrar', generatedBy: 'Head' });
+  assert.deepEqual(data.table.headings, ['Person', 'Handled', 'Finished on time', 'Finished early', 'Finished late', 'Rating (answers)', 'Complaints']);
+  assert.deepEqual(data.table.rows[0].cells, ['Ben', '2', '2 (100%)', '1 (50%)', '0', '—', '—']);
+  assert.equal(data.subtitle, 'Every staff member, Registrar');
+});
+
+test('Transaction Report: the same five columns in CSV, Excel and Word, with Date created, totals, period and draft label', async () => {
+  const report = { header: { title: 'Transaction Report', from: '2026-12-01', to: '2026-12-04', generated_at: '2026-12-04T10:00:00Z' }, totals: { transactions: 2, completed: 2 },
+    transactions: [
+      { tracking_no: 'TX-1', service_name: 'Registration', status: 'COMPLETED', result: 'EARLY', variance_minutes: -10, working_minutes: 0, created_manila: '2026-12-02 09:00', started_manila: '2026-12-02 09:00', ended_manila: '2026-12-02 09:00' },
+      { tracking_no: 'TX-2', service_name: 'Back-dated paper entry', status: 'COMPLETED', result: 'LATE', variance_minutes: 75, working_minutes: 135, created_manila: null, started_manila: '2026-12-01 08:00', ended_manila: '2026-12-01 10:15' },
+    ] };
+  const data = transactionExport(report, { officeName: 'Registrar', status: 'DRAFT' });
+  assert.deepEqual(data.headings, ['Transaction number', 'Service', 'Date created', 'Working time', 'Result']);
+  assert.deepEqual(data.table, transactionReportTable(report));
+  assert.deepEqual(data.rows[1], ['TX-2', 'Back-dated paper entry', '—', '2 h 15 min', 'Late']);
+  assert.ok(data.rows.every((r) => r.length === 5));
   for (const text of [exportCsv(data), await xml(data, 'xlsx', 'xl/sharedStrings.xml'), await xml(data, 'docx', 'word/document.xml')]) {
-    for (const value of ['Registrar', 'Draft', 'Transactions: 1', 'TX-1', 'Registration', '0 min']) assert.ok(text.includes(value), value);
+    for (const value of ['Registrar', 'Draft', 'Transactions', 'TX-1', 'Registration', '0 min', 'Early', 'Date created', '12/02/2026 9:00 AM']) assert.ok(text.includes(value), value);
+    for (const gone of ['Started', 'Ended', '12/01/2026 8:00 AM', '(10 min)', '(1 h 15 min)']) assert.ok(!text.includes(gone), gone);
   }
+  assert.ok(exportCsv(data).includes('Transactions: 2'));
 });
 
 test('service detail Excel and Word exports contain both transaction and monthly tables', async () => {

@@ -41,3 +41,10 @@ export async function listActiveAccounts() {
   }
   return items;
 }
+
+// Add Account form (Super Admin), for an email that has no CCCMS account yet:
+//   POST /api/identity/accounts/clerk-lookup     { email } -> { email, matches, invitation, account }   (read only; nothing saved)
+//   POST /api/identity/accounts/clerk-invitation { ...account fields } -> 201 { account, invitation: { sent, ... } }
+//        409 CLERK_USER_EXISTS / CLERK_INVITATION_PENDING (details.status) when nothing was saved.
+export const findClerkLoginByEmail = (email) => apiFetch(`${ACCOUNTS_API}/clerk-lookup`, { method: 'POST', body: { email } });
+export const createAccountWithClerkInvitation = (body) => apiFetch(`${ACCOUNTS_API}/clerk-invitation`, { method: 'POST', body });

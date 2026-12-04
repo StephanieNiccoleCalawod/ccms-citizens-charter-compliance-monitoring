@@ -1,5 +1,6 @@
 'use client';
 
+import { showActionFailure, showActionSuccess } from '../../lib/ui/action-result.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { ROLES } from 'ccms-shared/roles';
@@ -47,17 +48,20 @@ function Detail({ complaint, role, onChanged }) {
     if (found) return;
     busyRef.current = true;
     setBusy('resolve'); setError('');
-    try { onChanged(await resolveComplaint(complaint.complaint_id, reply.trim())); setConfirm(false); setReply(''); notify.success('Complaint resolved.'); } catch (failure) { setError(failureMessage(failure)); setConfirm(false); } finally { busyRef.current = false; setBusy(''); }
+    try {
+      onChanged(await resolveComplaint(complaint.complaint_id, reply.trim()));
+      setConfirm(false); setReply('');
+      showActionSuccess({ title: 'Reply sent', message: 'The complaint was resolved and the reply was sent.' });
+    } catch (failure) {
+      setConfirm(false);
+      // The reply stays in the box. Resolving twice is refused by the server (already resolved), so Try again is safe.
+      showActionFailure({ title: 'Unable to send reply', err: failure, message: failureMessage(failure), retry: resolve, repeatable: true });
+    } finally { busyRef.current = false; setBusy(''); }
   }
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
-          {actions.acknowledge ? <Button disabled={Boolean(busy)} loading={busy === 'ack'} loadingLabel="Acknowledging…" onClick={acknowledge} data-testid="complaint-acknowledge">Acknowledge</Button> : null}
-          {actions.resolve ? <Button disabled={Boolean(busy)} onClick={() => { setProblem(''); setConfirm(true); }} data-testid="complaint-resolve">Resolve with a reply</Button> : null}
-        </div>
-      </div>
+      {actions.acknowledge ? <Button disabled={Boolean(busy)} loading={busy === 'ack'} loadingLabel="Acknowledging…" onClick={acknowledge} data-testid="complaint-acknowledge">Acknowledge</Button> : null}
       <ErrorBanner message={error} onDismiss={() => setError('')} />
       <article className={`card space-y-4 p-6 ${complaint.overdue ? 'border-red-400' : ''}`} data-testid="complaint-sheet">
         <header className="border-b border-slate-200 pb-3">
@@ -82,6 +86,11 @@ function Detail({ complaint, role, onChanged }) {
         <section><h3 className="text-sm font-semibold">What the citizen wrote</h3><p className="mt-1 whitespace-pre-wrap text-sm" data-testid="complaint-description">{complaint.description}</p></section>
         {complaint.reply ? <section><h3 className="text-sm font-semibold">Reply</h3><p className="mt-1 whitespace-pre-wrap text-sm" data-testid="complaint-reply">{complaint.reply}</p></section> : null}
       </article>
+      {actions.resolve ? (
+        <div className="flex justify-end">
+          <Button disabled={Boolean(busy)} onClick={() => { setProblem(''); setConfirm(true); }} data-testid="complaint-resolve">Resolve with a reply</Button>
+        </div>
+      ) : null}
       <ConfirmDialog open={confirm} title="Resolve this complaint" confirmLabel="Resolve" busy={busy === 'resolve'} busyLabel="Resolving…" onConfirm={resolve} onCancel={() => setConfirm(false)}
         message="Write the reply to the complaint. A resolved complaint cannot be reopened.">
         <label htmlFor="complaint-reply" className="label mt-3">Reply<RequiredMark /></label>

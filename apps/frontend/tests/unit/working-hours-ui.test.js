@@ -183,7 +183,12 @@ describe('the "Add working hours" modal: the weekly schedule only', () => {
     assert.match(modal, /setConflict\(failure\)/);
     assert.match(modal, /Reload latest schedule/);
     const failed = modal.slice(modal.indexOf('  function failed(err)'), modal.indexOf('  const confirmSave'));
-    assert.doesNotMatch(failed, /saveCampusSchedule|saveOfficeSchedule|apply\(/, 'the failure handler neither retries nor replaces the edits');
+    assert.doesNotMatch(failed, /saveCampusSchedule|saveOfficeSchedule/, 'the failure handler never sends by itself');
+    // A conflict never retries or reloads by itself; only an unclear failure's Try again checks what is saved (and applies it
+    // only when it already matches what was sent).
+    const conflict = failed.slice(failed.indexOf("failure.kind === 'conflict'"), failed.indexOf("failure.kind === 'invalid'"));
+    assert.doesNotMatch(conflict, /retry|apply\(/);
+    assert.doesNotMatch(failed, /checkOutcome|repeatable/);
   });
 
   it('keeps the unsaved-changes guard and blocks closing while saving', () => {

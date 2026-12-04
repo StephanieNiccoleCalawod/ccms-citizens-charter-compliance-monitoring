@@ -159,11 +159,12 @@ describe('the Add and Edit forms and the pages (source checks, not a browser)', 
     assert.ok(form.includes('apiErrors.fields.service_abbr ? errors : null'));
   });
   it('after a save the message carries the code Core returned, errors use the safe mapping, and nothing is shown as saved on an error', () => {
-    assert.ok(list.includes("`${savedMessage('Service', 'created')} Its code is ${data.service.service_code}.`"));
+    assert.ok(list.includes('Its code is ${data.service.service_code}.'));
     assert.ok(list.includes('serviceSaveError(err)'));
     assert.ok(detail.includes('serviceSaveError(err)'));
     const catchAt = list.indexOf('const { details, message } = serviceSaveError(err);');
     assert.ok(!list.slice(catchAt - 200, catchAt + 400).includes('notify.success'));
+    assert.ok(!list.slice(catchAt, list.indexOf('checkOutcome', catchAt)).includes('showActionSuccess'), 'nothing is shown as saved on an error (until the check finds it)');
   });
   it('only the Super Admin gets Add and Edit', () => {
     assert.ok(list.includes('{isAdmin ? ('));

@@ -69,7 +69,12 @@ export function dashboardTrendPulse(overview) {
   const change = current !== null && previous !== null ? round1(current - previous) : null;
   const monthly = Array.isArray(overview?.calculations?.monthly) ? overview.calculations.monthly : [];
   const calculation = combineCalculations(monthly.map((m) => m?.total));
-  return { current, previous, change, trend, calculation };
+  // The chart's "On-Time Completed" tile needs the completed total and, when Oversight sends it, the exact on-time count.
+  const results = pulse.results === null || pulse.results === undefined ? null : Number(pulse.results);
+  const onTimeCount = pulse.on_time_count === null || pulse.on_time_count === undefined || !Number.isFinite(Number(pulse.on_time_count))
+    ? null
+    : Number(pulse.on_time_count);
+  return { current, previous, change, trend, calculation, results, onTimeCount };
 }
 
 /** Builds the 4 top KPI summary cards from live Oversight pulse + Operations late-risk counts. */

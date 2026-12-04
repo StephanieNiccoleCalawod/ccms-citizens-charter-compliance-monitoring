@@ -51,12 +51,13 @@ export function GroupRow({ colSpan, children, className = '' }) {
 }
 
 /** The scrolling table: shared burgundy header (head is a <tr>), white body with hairline separators. Wide tables scroll inside the shell. */
-export function Table({ head, children, busy = false, minWidth, label, className = '' }) {
+export function Table({ head, children, busy = false, minWidth, label, className = '', colGroup = null }) {
   return (
     // relative: visually hidden labels (a sr-only header like "Details") are positioned inside this box, so they
     // scroll with the table instead of widening the whole page on a phone.
     <div className="relative overflow-x-auto">
       <table className={`w-full font-sans text-left ${className}`.trim()} style={minWidth ? { minWidth } : undefined} aria-busy={busy || undefined} aria-label={label}>
+        {colGroup}
         <thead className="table-head">{head}</thead>
         <tbody className="divide-y divide-table-divider bg-white">{children}</tbody>
       </table>

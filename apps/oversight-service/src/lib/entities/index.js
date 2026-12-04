@@ -167,6 +167,8 @@ export const Report = new EntitySchema({
     publishedAt: { name: 'published_at', type: 'timestamptz', nullable: true },
     supersedeReason: { name: 'supersede_reason', type: 'varchar', length: 500, nullable: true },
     supersedesReportId: { name: 'supersedes_report_id', type: 'uuid', nullable: true },
+    // Set only on a Super Admin's private saved copy (see migrations/1796800000000-ReportsPrivateCopies.js).
+    ownerId: { name: 'owner_id', type: 'uuid', nullable: true },
   },
 });
 

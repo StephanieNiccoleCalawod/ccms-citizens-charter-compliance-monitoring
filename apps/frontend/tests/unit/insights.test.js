@@ -330,6 +330,11 @@ describe('table helpers', () => {
     assert.equal(normalMetrics.isOverLimit, false);
     assert.equal(normalMetrics.barFillPct, 25);
     assert.equal(normalMetrics.limitText, '1 h 40 min');
+    assert.equal(deriveLateRiskItemMetrics({ share_used: 0, working_minutes_left: 100 }).barFillPct, 0);
+    assert.equal(deriveLateRiskItemMetrics({ share_used: -0.1, working_minutes_left: 100 }).barFillPct, 0);
+    const timedOverdue = deriveLateRiskItemMetrics({ share_used: 1103.78, limit_minutes: 9, elapsed_working_minutes: 9934, working_minutes_left: 0 });
+    assert.equal(timedOverdue.barFillPct, 100);
+    assert.equal(timedOverdue.overdueText, 'Overdue by 165 h 25 min (working time)');
 
     const sortedByMins = sortQueueItems([
       { tracking_no: 'B', level: 'HIGH', working_minutes_left: 50, probability: 0.9 },

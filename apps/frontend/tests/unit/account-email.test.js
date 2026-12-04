@@ -83,6 +83,7 @@ describe('account email blur, change, server error mapping, and focus helpers', 
     assert.deepEqual(nextEmailErrorsOnBlur({}, '   ', true), { email: EMAIL_REQUIRED_MESSAGE });
     assert.deepEqual(nextEmailErrorsOnBlur({}, 'bad-email', true), { email: EMAIL_INVALID_MESSAGE });
     assert.deepEqual(nextEmailErrorsOnBlur({ email: EMAIL_INVALID_MESSAGE, full_name: 'Required' }, '  ok@pup.edu.ph  ', true), { full_name: 'Required' });
+    assert.deepEqual(nextEmailErrorsOnBlur({ email: EMAIL_TAKEN_MESSAGE }, 'dupe@pup.edu.ph', true), { email: EMAIL_TAKEN_MESSAGE }, 'blur when the result modal opens preserves the duplicate error');
 
     // Stale duplicate error clears as soon as user edits email; invalid format clears once valid
     assert.deepEqual(nextEmailErrorsOnChange({ email: EMAIL_TAKEN_MESSAGE }, 'dupe2@'), {});
@@ -130,11 +131,14 @@ describe('Add / Edit Account modal email validation wiring (source checks)', () 
     assert.match(accountsPage, /focusFirstInvalid\(clientErrors\)/);
     assert.match(accountsPage, /focusFirstInvalid\(serverErrors\)/);
     // setForm(null) only appears inside the try block after apiFetch resolves, never in validation return or catch
-    const saveFn = accountsPage.slice(accountsPage.indexOf('async function save('), accountsPage.indexOf('async function runConfirmed('));
-    const tryAt = saveFn.indexOf('try {');
-    const catchAt = saveFn.indexOf('} catch (err) {');
-    assert.ok(saveFn.slice(0, tryAt).indexOf('setForm(null)') === -1, 'client validation leaves modal open');
-    assert.ok(saveFn.slice(tryAt, catchAt).includes('setForm(null)'), 'successful save closes modal');
-    assert.ok(saveFn.slice(catchAt).indexOf('setForm(null)') === -1, 'server error leaves modal open');
+    // The same for Save and for Add Account's "Send invitation" (which also saves the account).
+    for (const [start, end] of [['async function save(', 'async function findInClerk('], ['async function sendInvitation(', 'async function runConfirmed(']]) {
+      const saveFn = accountsPage.slice(accountsPage.indexOf(start), accountsPage.indexOf(end));
+      const tryAt = saveFn.indexOf('try {');
+      const catchAt = saveFn.indexOf('} catch (err) {');
+      assert.ok(saveFn.slice(0, tryAt).indexOf('setForm(null)') === -1, `${start}: client validation leaves modal open`);
+      assert.ok(saveFn.slice(tryAt, catchAt).includes('setForm(null)'), `${start}: success closes modal`);
+      assert.ok(saveFn.slice(catchAt).indexOf('setForm(null)') === -1, `${start}: server error leaves modal open`);
+    }
   });
 });

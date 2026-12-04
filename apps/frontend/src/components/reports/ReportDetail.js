@@ -3,9 +3,10 @@
 import { useRef, useState } from 'react';
 import { ROLES } from 'ccms-shared/roles';
 import { downloadOfficePreview, downloadReportCsv, downloadReportDocx, downloadReportXlsx, startNewVersion } from '../../lib/api/reports.js';
+import { OFFICE_REPORT_NOTES, officeReportScope, officeReportTable } from 'ccms-shared/report-tables';
 import { formatDateTime } from '../../lib/ui/date-format.js';
 import {
-  REASON_MAX, STATUS_LABEL, canManageReports, failureMessage, figureRows, periodSentence, publishedByText, reasonError, reportActions, reportScopeLabel, versionBanner, versionText,
+  REASON_MAX, canManageReports, failureMessage, periodSentence, publishedByText, reasonError, reportActions, reportStatusLabel, versionBanner, versionText,
 } from '../../lib/ui/reports.js';
 import ConfirmDialog from '../dialogs/ConfirmDialog.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
@@ -14,41 +15,23 @@ import Button from '../ui/Button.js';
 import DownloadReportMenu from './DownloadReportMenu.js';
 import StatusBadge from '../ui/StatusBadge.js';
 import StatusBanner from '../feedback/StatusBanner.js';
-import TableShell, { Table, Th } from '../ui/TableShell.js';
+import ReportTable from './ReportTable.js';
 import RatingsSection from '../ratings/RatingsSection.js';
 import LockedNotice from '../access/LockedNotice.js';
 import { canRequestAccess } from '../../lib/ui/access.js';
 import SignatureLines from './SignatureLines.js';
 
-/** The one figures table, reused as-is for the on-screen view and the printed document - same rows, same totals, one calculation. */
-function FiguresTable({ report, printable = false }) {
-  const rows = figureRows(report);
-  const heads = printable ? ['Received', 'On time', 'Late', 'On-time rate', 'Finished early'] : ['Received', 'On time', 'Late', 'Late (auto-closed)', 'On-time rate', 'Cancelled', 'Auto-closed (unclaimed)', 'Open now', 'Not in student registry', 'Queue wait'];
-  return (
-    <div data-testid="report-figures">
-      <TableShell>
-        <Table label="Report figures" minWidth="56rem" head={<tr><Th>Service</Th>{heads.map((h) => <Th key={h} align="right">{h}</Th>)}</tr>}>
-          {rows.map((r) => (
-            <tr key={r.key} className={r.total ? 'tr-summary font-bold' : 'tr-row'}>
-              <td className={`td ${r.total ? 'font-bold' : 'td-primary'}`}>{r.label}</td>
-              {(printable ? [r.received, r.onTime, r.late, r.rate, r.early] : [r.received, r.onTime, r.late, r.closedAutomatically, r.rate, r.cancelled, r.autoClosed, r.pending, r.notInRegistry, r.queueWait]).map((v, i) => <td key={i} className={`td text-right tabular-nums${!r.total && i === 4 ? ' font-semibold' : ''}`}>{v}</td>)}
-            </tr>
-          ))}
-        </Table>
-      </TableShell>
-    </div>
-  );
+/** The one figures table (ccms-shared/report-tables): the same seven columns, rows, values and total on the screen, the
+ * printed page and the Word file. Cancelled, open, registry and queue-wait figures stay in the CSV and Excel downloads. */
+function FiguresTable({ report }) {
+  return <ReportTable table={officeReportTable(report)} label="Report figures" testId="report-figures" />;
 }
 
-/** The report's methodology notes: the same text, whether the caller wraps it in a collapsible <details> (on screen) or shows it plainly (the printed document, which has no way to expand a closed disclosure). */
+/** The report's notes, on the screen only (inside a <details>). The printed page shows no notes; the Word file still lists them. */
 function ReportNotesList({ report }) {
   return (
     <ul className="list-disc space-y-1 pl-5">
-      <li>Received counts transactions by start date; On time and Late count completed transactions by end date.</li>
-      <li>Late (auto-closed): transactions closed automatically after exceeding the standard; these are included in Late.</li>
-      <li>Auto-closed (unclaimed): open transactions closed automatically without completion.</li>
-      <li>Open now: transactions still in progress or on hold when the report was generated. Not in student registry: client references not matched in the student registry.</li>
-      <li>Queue wait: minutes from taking a queue ticket to the start of the transaction, for transactions started with a ticket. It is not part of compliance.</li>
+      {OFFICE_REPORT_NOTES.map((note) => <li key={note}>{note}</li>)}
       {report.figures?.basis ? <li>{report.figures.basis}</li> : null}
     </ul>
   );
@@ -120,23 +103,25 @@ export default function ReportDetail({ report, role, onOpen, onSave, onPublish, 
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h1 className="title-page">Office Accomplishment Report</h1>
-            <p className="mt-0.5 text-base font-semibold text-ink">{reportScopeLabel(report)}</p>
+            <p className="mt-0.5 text-base font-semibold text-ink">{officeReportScope(report)}</p>
           </div>
-          <StatusBadge variant={report.status} data-testid="report-status-badge">{report.status === 'PREVIEW' ? 'Unsaved preview' : (STATUS_LABEL[report.status] ?? report.status)}</StatusBadge>
+          <StatusBadge variant={report.status} data-testid="report-status-badge">{reportStatusLabel(report)}</StatusBadge>
         </div>
         <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2 lg:grid-cols-3">
           <div><dt className="inline font-semibold">Period: </dt><dd className="inline">{periodSentence(report)}</dd></div>
           <div><dt className="inline font-semibold">Version: </dt><dd className="inline">{versionText(report).replace('Version ', '')}</dd></div>
-          <div><dt className="inline font-semibold">Generated: </dt><dd className="inline">{formatDateTime(report.generated_at)}</dd></div>
+          <div><dt className="inline font-semibold">Date created: </dt><dd className="inline" data-testid="report-date-created">{formatDateTime(report.generated_at) || '—'}</dd></div>
           {report.published_at ? <div><dt className="inline font-semibold">Published: </dt><dd className="inline" data-testid="report-published-by">{role !== ROLES.OFFICE_STAFF ? publishedByText(report) : formatDateTime(report.published_at)}</dd></div> : null}
         </dl>
-        {report.status === 'DRAFT' ? <p className="font-semibold text-amber-800">Draft: the figures are not official until the report is published.</p> : null}
+        {report.private_copy
+          ? <p className="font-semibold text-amber-800" data-testid="report-private-copy">Your private copy: only you can see it. It is not an official report and is never published.</p>
+          : report.status === 'DRAFT' ? <p className="font-semibold text-amber-800">Draft: the figures are not official until the report is published.</p> : null}
         {report.supersede_reason ? <p><span className="font-semibold">Reason for this version: </span>{report.supersede_reason}</p> : null}
       </header>
 
       <div className="card space-y-4 p-4 sm:p-6 print:hidden" data-testid="report-onscreen-body">
         <FiguresTable report={report} />
-        <RatingsSection officeId={report.office_id} from={report.period_from} to={report.period_to} />
+        <RatingsSection officeId={report.office_id} serviceId={report.service_id} from={report.from} to={report.to} />
         <details className="rounded-lg border border-line bg-surface-muted p-3 text-sm text-ink-muted" data-testid="report-notes">
           <summary className="cursor-pointer font-semibold text-ink">Report notes</summary>
           <div className="mt-2"><ReportNotesList report={report} /></div>
@@ -147,19 +132,19 @@ export default function ReportDetail({ report, role, onOpen, onSave, onPublish, 
       <article className="report-print-area hidden card space-y-4 p-6 print:block" data-testid="report-sheet">
         <header className="border-b border-slate-200 pb-3">
           <h2 className="title-section">Office Accomplishment Report</h2>
-          <p className="text-sm font-semibold">{reportScopeLabel(report)}</p>
+          <p className="text-sm font-semibold">{officeReportScope(report)}</p>
         </header>
         <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
           <div><dt className="inline font-semibold">Period: </dt><dd className="inline">{periodSentence(report)}</dd></div>
-          <div><dt className="inline font-semibold">Version: </dt><dd className="inline">{versionText(report).replace('Version ', '')} ({STATUS_LABEL[report.status] ?? report.status})</dd></div>
-          <div><dt className="inline font-semibold">Generated: </dt><dd className="inline">{formatDateTime(report.generated_at)}</dd></div>
+          <div><dt className="inline font-semibold">Version: </dt><dd className="inline">{versionText(report).replace('Version ', '')} ({reportStatusLabel(report)})</dd></div>
+          <div><dt className="inline font-semibold">Date created: </dt><dd className="inline" data-testid="report-sheet-date-created">{formatDateTime(report.generated_at) || '—'}</dd></div>
           {report.published_at ? <div><dt className="inline font-semibold">Published: </dt><dd className="inline">{role !== ROLES.OFFICE_STAFF ? publishedByText(report) : formatDateTime(report.published_at)}</dd></div> : null}
           {report.status === 'DRAFT' ? <div className="sm:col-span-2 font-semibold text-amber-800">Draft: the figures are not official until the report is published.</div> : null}
           {report.supersede_reason ? <div className="sm:col-span-2"><dt className="inline font-semibold">Reason for this version: </dt><dd className="inline">{report.supersede_reason}</dd></div> : null}
         </dl>
-        <FiguresTable report={report} printable />
-        <RatingsSection officeId={report.office_id} from={report.period_from} to={report.period_to} />
-        <div className="text-xs text-ink-muted"><ReportNotesList report={report} /></div>
+        <FiguresTable report={report} />
+        {/* One Service rating line directly under the table; the printed page carries no notes list (they stay on screen under "Report notes"). */}
+        <RatingsSection officeId={report.office_id} serviceId={report.service_id} from={report.from} to={report.to} compact />
         <SignatureLines allOffices={report.office_id === null} />
       </article>
 

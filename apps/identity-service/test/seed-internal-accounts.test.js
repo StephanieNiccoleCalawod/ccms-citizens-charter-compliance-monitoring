@@ -27,7 +27,9 @@ describe('GET /internal/office-accounts', () => {
     assert.ok(ids.includes(head.accountId) && ids.includes(staff.accountId));
     assert.equal(ids.includes(inactive.accountId), false);
     assert.deepEqual(ids, [...ids].sort());
-    assert.ok(r.body.items.every((a) => Object.keys(a).sort().join() === 'account_id,full_name,position,role'));
+    // office_id lets the all-offices Report by Person show each person's office (report-table handoff, December 4, 2026).
+    assert.ok(r.body.items.every((a) => Object.keys(a).sort().join() === 'account_id,full_name,office_id,position,role'));
+    assert.ok(r.body.items.every((a) => a.office_id === OFFICE_A));
     assert.equal(JSON.stringify(r.body).includes('@'), false);
   });
 

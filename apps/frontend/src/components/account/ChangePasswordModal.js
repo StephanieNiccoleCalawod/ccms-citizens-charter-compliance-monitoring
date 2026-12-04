@@ -1,5 +1,6 @@
 'use client';
 
+import { showActionFailure, showActionSuccess } from '../../lib/ui/action-result.js';
 import { useState } from 'react';
 import ConfirmDialog from '../dialogs/ConfirmDialog.js';
 import PasswordField from '../forms/PasswordField.js';
@@ -7,7 +8,6 @@ import { FieldError, RequiredMark } from '../forms/Field.js';
 import StatusBanner from '../feedback/StatusBanner.js';
 import { changeMyPassword } from '../../lib/api/account.js';
 import { passwordFormErrors, passwordServerErrors } from '../../lib/ui/account.js';
-import { notify } from '../../lib/ui/notify.js';
 
 const EMPTY_VALUES = { current: '', next: '', confirm: '' };
 
@@ -48,11 +48,13 @@ export default function ChangePasswordModal({ open, onClose, returnFocusRef, sav
       await save({ current: values.current, next: values.next });
       reset();
       onClose();
-      notify.success('Password changed. Your other sessions have been signed out.');
+      showActionSuccess({ title: 'Password changed', message: 'Your other sessions have been signed out.' });
     } catch (err) {
       const fields = passwordServerErrors(err.details);
       if (Object.keys(fields).length) setErrors(fields);
-      else setBanner(err.message || 'Something went wrong. Please try again.');
+      // The form keeps what was typed. A change that may have gone through is not sent again (the old password would no
+      // longer work): the dialog asks to check first.
+      showActionFailure({ title: 'Unable to change password', err: Object.keys(fields).length ? { ...err, message: err?.message, details: fields } : err, message: err.message, retry: handleConfirm, focus: 'current-password' });
     } finally {
       setBusy(false);
     }

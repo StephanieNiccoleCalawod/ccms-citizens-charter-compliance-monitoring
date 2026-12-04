@@ -7,8 +7,9 @@ import { appNavForRole } from '../../src/lib/auth/permissions.js';
 import { getMyLog } from '../../src/lib/api/reports.js';
 import { formatManilaStamp } from '../../src/lib/ui/date-format.js';
 import {
-  MAX_LOG_DAYS, myLogErrors, myLogNotedByTitle, myLogPreparedByText, myLogResultCounts, myLogRow, myLogRows, myLogShowNotedBy,
+  MAX_LOG_DAYS, myLogErrors, myLogNotedByTitle, myLogPreparedByText, myLogResultCounts, myLogShowNotedBy,
 } from '../../src/lib/ui/my-log.js';
+import { transactionReportTable, transactionResultText } from 'ccms-shared/report-tables';
 
 const read = (path) => readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), 'utf8');
 
@@ -35,7 +36,7 @@ describe('myLogErrors (UAT-06)', () => {
   });
 });
 
-describe('myLogRow / myLogRows (UAT-06)', () => {
+describe('Transaction Report table and result counts (UAT-06)', () => {
   const row = { tracking_no: 'CAMP-ADMIN-CLR-001-9999-0001', service_name: 'Issuance of Clearance', my_part: 'STARTED_AND_ENDED', status: 'COMPLETED', started_manila: '2026-11-24 09:00', ended_manila: '2026-11-24 10:30', result: 'ON_TIME' };
 
   it('counts saved result classifications exclusively and ignores incomplete or unclassified rows', () => {
@@ -47,52 +48,52 @@ describe('myLogRow / myLogRows (UAT-06)', () => {
     assert.deepEqual(myLogResultCounts({ totals: { early: 2, on_time: 3, late: 4 } }), { early: 2, on_time: 3, late: 4 });
   });
 
-  it('carries the transaction number and service name, never a client name, e-mail or student number', () => {
-    const shaped = myLogRow(row);
-    assert.equal(shaped.tracking_no, 'CAMP-ADMIN-CLR-001-9999-0001');
-    assert.equal(shaped.service_name, 'Issuance of Clearance');
-    for (const key of Object.keys(shaped)) assert.doesNotMatch(key, /client|email|student/i);
+  // The table itself is the shared definition (ccms-shared/report-tables): the same five columns on screen, in print,
+  // Word, CSV and Excel.
+  const cells = (r) => transactionReportTable({ transactions: [r] }).rows[0].cells;
+  const col = (name) => transactionReportTable({}).headings.indexOf(name);
+
+  it('has exactly the five columns in order and carries the transaction number and service name, never a client field', () => {
+    assert.deepEqual(transactionReportTable({}).headings, ['Transaction number', 'Service', 'Date created', 'Working time', 'Result']);
+    assert.equal(cells(row).length, 5);
+    const shaped = cells(row);
+    assert.equal(shaped[0], 'CAMP-ADMIN-CLR-001-9999-0001');
+    assert.equal(shaped[1], 'Issuance of Clearance');
+    assert.ok(!JSON.stringify(transactionReportTable({ transactions: [row] })).match(/client|email|student/i));
   });
 
-  it('shows plain words for "my part" and the result', () => {
-    assert.equal(myLogRow(row).my_part, 'Started and ended');
-    assert.equal(myLogRow({ ...row, my_part: 'STARTED' }).my_part, 'Started');
-    assert.equal(myLogRow({ ...row, my_part: 'ENDED' }).my_part, 'Ended');
-    assert.equal(myLogRow(row).outcome, 'On time');
-    assert.equal(myLogRow({ ...row, result: 'LATE' }).outcome, 'Late');
-    assert.equal(myLogRow({ ...row, result: 'EARLY' }).outcome, 'Early');
+  it('Date created is the stored creation time (Asia/Manila), not the start; a row without one shows an em dash', () => {
+    const backdated = { ...row, created_manila: '2026-11-26 14:05', started_manila: '2026-11-20 08:00' };
+    assert.equal(cells(backdated)[col('Date created')], '11/26/2026 2:05 PM');
+    assert.equal(cells(backdated)[col('Date created')], formatManilaStamp('2026-11-26 14:05'));
+    assert.equal(cells(row)[col('Date created')], '—');
+    assert.equal(col('Started'), -1);
+    assert.equal(col('Ended'), -1);
   });
 
-  it('shows the working-time variance for new results while keeping old snapshots readable', () => {
-    assert.equal(myLogRow({ ...row, result: 'EARLY', variance_minutes: -10 }).outcome, 'Early (10 min)');
-    assert.equal(myLogRow({ ...row, result: 'LATE', variance_minutes: 75 }).outcome, 'Late (1 h 15 min)');
-    assert.equal(myLogRow({ ...row, result: 'LATE', variance_minutes: 960, standard_unit: 'days', variance_days: 2 }).outcome, 'Late (2 days)');
-    assert.equal(myLogRow({ ...row, result: 'ON_TIME', variance_minutes: 0 }).outcome, 'On time');
+  it('shows the result as Early, On time or Late only', () => {
+    assert.equal(transactionResultText(row), 'On time');
+    assert.equal(transactionResultText({ ...row, result: 'LATE' }), 'Late');
+    assert.equal(transactionResultText({ ...row, result: 'EARLY' }), 'Early');
+    assert.equal(transactionResultText({ ...row, result: 'EARLY', variance_minutes: -10 }), 'Early');
+    assert.equal(transactionResultText({ ...row, result: 'LATE', variance_minutes: 75 }), 'Late');
+    assert.equal(transactionResultText({ ...row, result: 'LATE', variance_minutes: 960, standard_unit: 'days', variance_days: 2 }), 'Late');
+    assert.equal(transactionResultText({ ...row, result: 'ON_TIME', variance_minutes: 0 }), 'On time');
   });
 
   it('uses an em dash when there is no completed timing result', () => {
-    for (const status of ['IN_PROGRESS', 'ON_HOLD', 'CANCELLED']) {
-      assert.equal(myLogRow({ ...row, status }).outcome, '—');
-    }
-    for (const result of [null, 'PENDING', undefined]) {
-      assert.equal(myLogRow({ ...row, result }).outcome, '—');
-    }
+    for (const status of ['IN_PROGRESS', 'ON_HOLD', 'CANCELLED']) assert.equal(transactionResultText({ ...row, status }), '—');
+    for (const result of [null, 'PENDING', undefined]) assert.equal(transactionResultText({ ...row, result }), '—');
   });
 
-  it('the times read as 12-hour, written dates (through formatManilaStamp)', () => {
-    const shaped = myLogRow(row);
-    assert.equal(shaped.started, '11/24/2026 9:00 AM');
-    assert.equal(shaped.ended, '11/24/2026 10:30 AM');
-  });
-
-  it('includes formatted working time (and dash when not yet measured)', () => {
-    assert.equal(myLogRow({ ...row, working_minutes: 150 }).working_time, '2 h 30 min');
-    assert.equal(myLogRow({ ...row, working_minutes: null }).working_time, '—');
+  it('includes formatted working time (and an em dash when not yet measured)', () => {
+    assert.equal(cells({ ...row, working_minutes: 150 })[col('Working time')], '2 h 30 min');
+    assert.equal(cells({ ...row, working_minutes: null })[col('Working time')], '—');
   });
 
   it('an empty or missing report gives an empty table, not a crash', () => {
-    assert.deepEqual(myLogRows(null), []);
-    assert.deepEqual(myLogRows({}), []);
+    assert.deepEqual(transactionReportTable(null).rows, []);
+    assert.deepEqual(transactionReportTable({}).rows, []);
   });
 });
 
@@ -152,10 +153,10 @@ describe('wiring: Transaction Report on the Reports page', () => {
   const reportsPage = read('src/components/reports/ReportsPage.js');
   const reportView = read('src/components/reports/ReportView.js');
 
-  it('gives Office Staff their own Transaction Report and gives Super Admin/Office Head only Office Report and Report by Person choices', () => {
+  it('gives Office Staff their own Transaction Report and gives Super Admin/Office Head only Service Transaction Report and Report by Person choices', () => {
     assert.match(reportsPage, /import MyLogReport from '\.\/MyLogReport\.js';/);
     assert.match(reportsPage, /staffTransactionReports = user\.role === ROLES\.OFFICE_STAFF/);
-    assert.match(reportsPage, /\{ value: 'office', label: 'Office Report' \}, \{ value: 'person', label: 'Report by Person' \}/);
+    assert.match(reportsPage, /\{ value: 'office', label: 'Service Transaction Report' \}, \{ value: 'person', label: 'Report by Person' \}/);
     assert.match(reportsPage, /\{ value: 'my_log', label: 'Transaction Report' \}/);
     assert.doesNotMatch(reportsPage, /My transaction log/);
   });

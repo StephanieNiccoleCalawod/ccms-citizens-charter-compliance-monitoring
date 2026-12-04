@@ -185,3 +185,18 @@ export function invitationRefOf(user) {
   const ref = user?.public_metadata?.cccms?.invitation;
   return typeof ref === 'string' && ref.length >= 32 && ref.length <= 128 ? ref : null;
 }
+
+/**
+ * Pending Clerk invitations for exactly `email` (read only, R4): the Add Account form tells the Super Admin that this person
+ * was already invited (by CCCMS or by another system on the shared instance) instead of sending a second invitation. One
+ * exact address per call (R6): Clerk's `query` is a partial match, so only invitations to that same address are kept.
+ */
+export async function findPendingInvitations(settings, email) {
+  const exact = norm(email);
+  if (!exact) return [];
+  const list = await call(settings, `/v1/invitations?status=pending&query=${encodeURIComponent(exact)}&limit=10`);
+  const items = Array.isArray(list) ? list : Array.isArray(list?.data) ? list.data : [];
+  return items
+    .filter((i) => typeof i?.id === 'string' && norm(i.email_address) === exact && (i.status ?? 'pending') === 'pending')
+    .map((i) => ({ invitation_id: i.id, invited_at: Number.isFinite(i.created_at) ? new Date(i.created_at).toISOString() : null }));
+}

@@ -7,7 +7,7 @@ import PasswordField from '../../components/forms/PasswordField.js';
 import { passwordStatus } from '../../lib/ui/password-guidance.js';
 import SubmitButton from '../../components/ui/SubmitButton.js';
 import { notify } from '../../lib/ui/notify.js';
-import { MESSAGES, saveFailureMessage, savedMessage } from '../../lib/ui/save-feedback.js';
+import { saveFailureMessage } from '../../lib/ui/save-feedback.js';
 import SearchInput from '../../components/forms/SearchInput.js';
 import FilterBar from '../../components/forms/FilterBar.js';
 import Button from '../../components/ui/Button.js';
@@ -34,7 +34,10 @@ import { ACCOUNTS_API } from '../../lib/api/identity.js';
 import { OFFICES_API } from '../../lib/api/catalogue.js';
 import { apiFetch } from '../../lib/auth/session.js';
 import { authProvider, clerkEnabled } from '../../lib/auth/provider.js';
-import { accountPasswordMode } from '../../lib/ui/clerk-access.js';
+import { ADD_ACCOUNT_CLERK_CODES, accountPasswordMode, addAccountClerkStatus, clerkToolsNote, invitationOutcome, prefillFullName } from '../../lib/ui/clerk-access.js';
+import { createAccountWithClerkInvitation, findClerkLoginByEmail, listClerkLinks, sendClerkInvitationForAccount } from '../../lib/api/clerk-access.js';
+import { showActionFailure, showActionSuccess, showInvalidForm } from '../../lib/ui/action-result.js';
+import { formatDateTime } from '../../lib/ui/date-format.js';
 import { useFormDirty } from '../../lib/ui/useFormDirty.js';
 import { useDiscardGuard } from '../../lib/ui/useDiscardGuard.js';
 import { POSITION_MAX, accountBody, accountToForm, accountsParams, positionCounter, positionError, positionLabel } from '../../lib/ui/account-position.js';
@@ -51,6 +54,17 @@ function AccountsManager() {
   // Clerk sign-in: while it is on, the initial password is optional (empty = the person signs in with their PUP account and
   // Identity stores no password). Legacy: required, as before. The create payload itself is unchanged.
   const clerkMode = accountPasswordMode({ provider: authProvider(), clerkOn: clerkEnabled() });
+  // Add Account, Clerk actions: "Find in Clerk" (directory on) and "Send invitation" (invitations on); Identity says which are
+  // switched on (GET /clerk-access/links). Both are Super Admin only on the server, like creating an account.
+  const [clerkTools, setClerkTools] = useState({ loaded: false, failed: false, directory: false, invitations: false });
+  const [clerkCheck, setClerkCheck] = useState(null); // { loading, email, status?, error?, notice? } for the email in the form
+  const [inviting, setInviting] = useState(false);
+  useEffect(() => {
+    if (!clerkEnabled()) return;
+    listClerkLinks()
+      .then((links) => setClerkTools({ loaded: true, failed: false, directory: links?.directory === true, invitations: links?.invitations === true }))
+      .catch(() => setClerkTools({ loaded: true, failed: true, directory: false, invitations: false })); // the buttons stay disabled; Save works as before
+  }, []);
   const [filters, setFilters] = useState({ ...NO_FILTERS });
   const [appliedQuery, setAppliedQuery] = useState('');
   const [page, setPage] = useState(1);
@@ -158,6 +172,7 @@ function AccountsManager() {
     rememberTrigger();
     emailInteractedRef.current = false;
     setFieldErrors({});
+    setClerkCheck(null);
     setForm(
       account ? accountToForm(account) : { ...EMPTY_FORM },
     );
@@ -172,9 +187,8 @@ function AccountsManager() {
     if (first) document.getElementById(first)?.focus();
   }
 
-  async function save(event) {
-    event.preventDefault();
-    if (busy) return; // one request at a time
+  /** The field checks Save makes before any request (also used by Send invitation). Returns the problems, or null. */
+  function formProblems(title) {
     emailInteractedRef.current = true;
     const emailProblem = accountEmailError(form.email);
     const tooLong = positionError(form.position);
@@ -188,12 +202,32 @@ function AccountsManager() {
       ...(tooLong ? { position: tooLong } : {}),
       ...(password.blocking ? { password: password.message } : {}),
     };
-    if (Object.keys(clientErrors).length > 0) {
-      setFieldErrors(clientErrors);
-      focusFirstInvalid(clientErrors);
-      notify.error(MESSAGES.validation);
-      return;
-    }
+    if (Object.keys(clientErrors).length === 0) return null;
+    setFieldErrors(clientErrors);
+    focusFirstInvalid(clientErrors);
+    showInvalidForm({ title, focus: firstInvalidAccountField(clientErrors) });
+    return clientErrors;
+  }
+
+  /**
+   * A failed save or invitation: the modal stays open with what was typed; field problems show under their fields, and one
+   * result dialog says why. An uncertain creation must be checked manually.
+   */
+  function showFailure(err, { title, retry, repeatable = false }) {
+    const serverErrors = accountServerFieldErrors(err);
+    setFieldErrors(serverErrors);
+    focusFirstInvalid(serverErrors);
+    const fieldErr = Object.keys(serverErrors).length && err?.status === 409 ? { ...err, message: err?.message, details: serverErrors } : err;
+    showActionFailure({ title, err: fieldErr, message: err?.message, focus: firstInvalidAccountField(serverErrors) ?? 'email', retry, repeatable });
+  }
+
+  const resubmit = () => document.getElementById('account-form')?.requestSubmit();
+
+  async function save(event) {
+    event.preventDefault();
+    if (busy) return; // one request at a time
+    const title = form.id ? 'Unable to update account' : 'Unable to save account';
+    if (formProblems(title)) return;
     setBusy(true);
     setFieldErrors({});
     try {
@@ -201,18 +235,97 @@ function AccountsManager() {
       if (form.id) await apiFetch(`${ACCOUNTS_API}/${form.id}`, { method: 'PUT', body });
       else await apiFetch(ACCOUNTS_API, { method: 'POST', body: { ...body, password: form.password } });
       setForm(null);
-      notify.success(savedMessage('Account', form.id ? 'updated' : 'created')); // only after the server confirmed
+      // Only after the server confirmed it; one result dialog, no toast.
+      showActionSuccess(form.id
+        ? { title: 'Account updated', message: `${form.full_name.trim() || 'The account'} was updated.` }
+        : { title: 'Account created', message: `The account for ${form.email.trim()} was saved.` });
       await load();
     } catch (err) {
-      const serverErrors = accountServerFieldErrors(err);
-      setFieldErrors(serverErrors);
-      focusFirstInvalid(serverErrors);
-      // The modal stays open with what was typed; field problems show under their fields, and one notification says it failed.
-      notify.error(saveFailureMessage(err, err.message));
+      // An uncertain new account must be checked manually before submitting again.
+      showFailure(err, { title, retry: resubmit });
     } finally {
       setBusy(false);
     }
   }
+
+  // "Find in Clerk": checks the email, then asks Identity which Clerk account uses it. Read only: the account is not saved.
+  async function findInClerk() {
+    if (busy || clerkCheck?.loading) return;
+    emailInteractedRef.current = true;
+    const problem = accountEmailError(form.email);
+    if (problem) {
+      setFieldErrors((current) => ({ ...current, email: problem }));
+      document.getElementById('email')?.focus();
+      return;
+    }
+    const email = form.email;
+    setClerkCheck({ loading: true, email });
+    try {
+      const status = await findClerkLoginByEmail(email);
+      setClerkCheck({ loading: false, email, status });
+      // A found name fills Full name only while it is still empty.
+      setForm((current) => (current ? { ...current, full_name: prefillFullName(current.full_name, status) } : current));
+    } catch (err) {
+      const message = saveFailureMessage(err, 'Clerk could not be checked right now. Please try again.');
+      setClerkCheck({ loading: false, email, error: message });
+      notify.error(message);
+    }
+  }
+
+  // "Send invitation": the same checks as Save, then Identity saves the account and sends its Clerk invitation. When the
+  // email already has a Clerk account or a waiting invitation, nothing is saved and the status shows under the email.
+  async function sendInvitation() {
+    if (busy) return; // one request at a time: a second click cannot send a second invitation
+    if (formProblems('Unable to send invitation')) return;
+    const email = form.email;
+    setBusy(true);
+    setInviting(true);
+    setFieldErrors({});
+    try {
+      const body = accountBody(form, { officeBound: isOfficeBound(form.role) });
+      const result = await createAccountWithClerkInvitation({ ...body, password: form.password });
+      setForm(null);
+      invitationResult(result);
+      await load();
+    } catch (err) {
+      if (ADD_ACCOUNT_CLERK_CODES.includes(err?.code)) {
+        // Nothing was saved: the status shows under the email, and the dialog says why. Sending again would be refused the same way.
+        setClerkCheck({ loading: false, email, status: err.details?.status ?? null, notice: err.message });
+        showActionFailure({ title: 'Unable to send invitation', err, message: err.message, focus: 'email' });
+      } else {
+        showFailure(err, { title: 'Unable to send invitation', retry: () => sendInvitation() });
+      }
+    } finally {
+      setInviting(false);
+      setBusy(false);
+    }
+  }
+
+  // The account is saved; the invitation was sent, or Clerk did not take it (then Try again sends it for that account: the
+  // server refuses a second open invitation, so it is safe).
+  function invitationResult(result) {
+    const outcome = invitationOutcome(result);
+    if (outcome.ok) {
+      showActionSuccess({ title: 'Invitation sent', message: outcome.message });
+      return;
+    }
+    const accountId = result?.account?.account_id;
+    notify.failed({
+      title: 'Invitation not sent',
+      message: outcome.message,
+      onRetry: accountId ? async () => {
+        try {
+          const sent = await sendClerkInvitationForAccount(accountId);
+          invitationResult({ account: result.account, invitation: { sent: true, invited_at: sent?.invited_at } });
+        } catch (err) {
+          invitationResult({ account: result.account, invitation: { sent: false, message: err?.message } });
+        }
+      } : null,
+    });
+  }
+
+  // Add Account only (not Edit), while Clerk sign-in is on.
+  const showClerkActions = Boolean(form && !form.id && clerkEnabled());
 
   async function runConfirmed() {
     const { type, account } = confirm;
@@ -397,9 +510,24 @@ function AccountsManager() {
         dirty={formDirty}
         onClose={busy ? undefined : formGuard.requestClose}
         footer={
+          // Cancel on the left; Find in Clerk, Send invitation and Save grouped on the right, in that order. The footer stays
+          // visible while the form scrolls (Modal), and on a narrow screen the group wraps in the same order.
           <>
-            <button type="button" className="btn-secondary" onClick={formGuard.requestClose} disabled={busy}>Cancel</button>
-            <SubmitButton form="account-form" busy={busy} label="Save" busyLabel={form?.id ? 'Updating…' : 'Creating…'} />
+            {showClerkActions ? <AddAccountClerkNotes tools={clerkTools} /> : null}
+            <button type="button" className="btn-secondary mr-auto" onClick={formGuard.requestClose} disabled={busy}>Cancel</button>
+            <div className="flex min-w-0 max-w-full flex-wrap justify-end gap-2" data-testid="account-footer-actions">
+              {showClerkActions ? (
+                <AddAccountClerkButtons
+                  tools={clerkTools}
+                  check={clerkCheck}
+                  busy={busy}
+                  inviting={inviting}
+                  onFind={findInClerk}
+                  onInvite={sendInvitation}
+                />
+              ) : null}
+              <SubmitButton form="account-form" busy={busy && !inviting} disabled={inviting} label="Save" busyLabel={form?.id ? 'Updating…' : 'Creating…'} />
+            </div>
           </>
         }
       >
@@ -412,7 +540,7 @@ function AccountsManager() {
                 {fieldErrors.employee_no ? <p className="mt-1 text-xs text-red-700">{fieldErrors.employee_no}</p> : null}
               </div>
               <div>
-                <label className="label" htmlFor="full_name">Full name<RequiredMark /></label>
+                <label className="label" htmlFor="full_name">Name<RequiredMark /></label>
                 <input id="full_name" className="input" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} required />
                 {fieldErrors.full_name ? <p className="mt-1 text-xs text-red-700">{fieldErrors.full_name}</p> : null}
               </div>
@@ -430,6 +558,8 @@ function AccountsManager() {
                   emailInteractedRef.current = true;
                   setForm((current) => (current ? { ...current, email } : current));
                   setFieldErrors((current) => nextEmailErrorsOnChange(current, email));
+                  // A Clerk result belongs to the email it was found for.
+                  setClerkCheck((current) => (current && !current.loading && current.email.trim().toLowerCase() !== email.trim().toLowerCase() ? null : current));
                 }}
                 onBlur={(e) => setFieldErrors((current) => nextEmailErrorsOnBlur(current, e.target.value, emailInteractedRef.current))}
                 aria-required="true"
@@ -438,6 +568,7 @@ function AccountsManager() {
                 required
               />
               <FieldError id="email-error">{fieldErrors.email}</FieldError>
+              {showClerkActions ? <AddAccountClerkStatus check={clerkCheck} /> : null}
             </div>
             <div>
               <div className="flex items-baseline justify-between gap-2">
@@ -480,18 +611,17 @@ function AccountsManager() {
                 </div>
               ) : null}
             </div>
-            {!form.id ? (
+            {/* The initial password is asked only in the password-only (legacy) sign-in, where Identity needs one. While Clerk
+                sign-in is on, the field and its guidance are not shown: the new account is created without a password and the
+                person signs in with their PUP account (Clerk). The create payload is unchanged (an empty password). */}
+            {!form.id && !clerkMode.passwordOptional ? (
               <PasswordField
                 value={form.password}
                 onChange={(password) => setForm({ ...form, password })}
                 error={fieldErrors.password ?? null}
-                required={!clerkMode.passwordOptional}
-                label={clerkMode.passwordOptional ? 'Initial password (optional)' : 'Initial password'}
-                helper={
-                  clerkMode.passwordOptional
-                    ? 'Leave it empty if the person will sign in with their PUP account. Fill it in only for someone who will use the email and password sign-in.'
-                    : 'The person can change it through a reset link.'
-                }
+                required
+                label="Initial password"
+                helper="The person can change it through a reset link."
               />
             ) : null}
           </form>
@@ -514,6 +644,52 @@ function AccountsManager() {
         onConfirm={runConfirmed}
         onCancel={() => setConfirm(null)}
       />
+    </div>
+  );
+}
+
+/**
+ * Add Account footer: "Find in Clerk" and "Send invitation", before Save. Send invitation is not offered once the email is
+ * known to have a Clerk account or a waiting invitation; a switched-off action is disabled (AddAccountClerkNotes says why).
+ */
+function AddAccountClerkButtons({ tools, check, busy, inviting, onFind, onInvite }) {
+  const view = addAccountClerkStatus(check?.status);
+  const blocked = view.found || Boolean(check?.status?.invitation);
+  return (
+    <>
+      <Button variant="secondary" disabled={busy || !tools.directory} loading={check?.loading === true} loadingLabel="Finding…" onClick={onFind} data-testid="account-find-in-clerk">
+        Find in Clerk
+      </Button>
+      <Button disabled={(busy && !inviting) || check?.loading === true || blocked || !tools.invitations} loading={inviting} loadingLabel="Sending…" onClick={onInvite} data-testid="account-send-invitation">
+        Send invitation
+      </Button>
+    </>
+  );
+}
+
+/** Above the footer buttons: why a Clerk action is off (Save still works), and what Send invitation does. Full width. */
+function AddAccountClerkNotes({ tools }) {
+  const off = tools.loaded ? clerkToolsNote(tools) : '';
+  if (!off && !tools.invitations) return null;
+  return (
+    <div className="basis-full text-right text-xs" data-testid="account-clerk-notes">
+      {off ? <p className="text-amber-800" data-testid="account-clerk-off">{off}</p> : null}
+      {tools.invitations ? <p className="text-slate-500">Send invitation saves this account and emails the person a Clerk invitation. Their first sign-in links it to this account.</p> : null}
+    </div>
+  );
+}
+
+/** Under the Email field: what Find in Clerk (or a refused Send invitation) found for this email. */
+function AddAccountClerkStatus({ check }) {
+  const view = addAccountClerkStatus(check?.status, { formatDate: formatDateTime });
+  return (
+    <div role="status" aria-live="polite" data-testid="account-clerk-status">
+      {check?.error ? <p className="mt-2 text-xs text-red-700">{check.error}</p> : null}
+      {view.lines.length ? (
+        <div className={`mt-2 rounded-lg border px-3 py-2 text-xs ${view.found ? 'border-emerald-200 bg-emerald-50 text-emerald-900' : 'border-slate-200 bg-slate-50 text-slate-700'}`}>
+          {view.lines.map((line) => <p key={line}>{line}</p>)}
+        </div>
+      ) : null}
     </div>
   );
 }

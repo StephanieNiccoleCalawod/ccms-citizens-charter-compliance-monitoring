@@ -43,7 +43,7 @@ describe('the shared app shell: header and sidebar (source checks, not a browser
   it('the page content sits beside the sidebar and the header is a plain 64px bar aligned with the sidebar logo bar', () => {
     assert.ok(shell.includes('min-h-screen bg-page md:flex'));
     assert.ok(shell.includes('flex h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white'));
-    assert.ok(shell.includes('flex h-16 shrink-0 border-b border-white/10 bg-pup-maroon'));
+    assert.ok(shell.includes('flex h-16 shrink-0 border-b border-white/10 bg-maroon-900'));
   });
   it('keeps the CCMS branding and the dynamic user details, role-based navigation and Sign out', () => {
     assert.ok(shell.includes('{BRAND.campus}') && shell.includes('{BRAND.system}') && shell.includes('<BrandMark'));
@@ -66,10 +66,10 @@ describe('the shared app shell: header and sidebar (source checks, not a browser
     assert.ok(shell.includes("? 'bg-pup-maroon-active text-white shadow-sm font-semibold'"));
     assert.ok(shell.includes('absolute left-1 top-1/2 -translate-y-1/2 h-4 w-[3px] rounded-full bg-gold-400'));
   });
-  it('uses the avatar\'s PUP-maroon token with readable hover and keyboard-focus states on the shared Dashboard and Reports sidebar', () => {
-    assert.match(shell, /bg-pup-maroon text-white/);
+  it('uses the darker maroon-900 sidebar background with readable hover and keyboard-focus states on the shared Dashboard and Reports sidebar', () => {
+    assert.match(shell, /bg-maroon-900 text-white/);
     assert.match(shell, /text-white\/90 hover:bg-pup-maroon-active\/60 hover:text-white/);
-    assert.match(shell, /focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:ring-offset-2 focus-visible:ring-offset-pup-maroon/);
+    assert.match(shell, /focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:ring-offset-2 focus-visible:ring-offset-maroon-900/);
     for (const page of ['src/app/page.js', 'src/app/reports/page.js']) assert.ok(read(page).includes('<AppShell'), page);
   });
   it('shows the notification bell (CC055) only through the NotificationBell component and only for roles that have one; no count of its own', () => {

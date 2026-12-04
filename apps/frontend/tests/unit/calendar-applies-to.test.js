@@ -136,7 +136,8 @@ describe('the Holidays tab and the setting panel (source checks, not a browser)'
     assert.ok(holidays.includes('fieldErrors.applies_to') && holidays.includes('fieldErrors.class_mode'));
     assert.ok(holidays.includes('setFieldErrors(err.details ?? {});'));
     const save = holidays.slice(holidays.indexOf('async function save(event)'), holidays.indexOf('async function remove()'));
-    assert.ok(!save.slice(save.indexOf('} catch (err) {')).includes('setForm(null)'));
+    // The form closes on a failure only inside checkOutcome, once the record was found saved.
+    assert.ok(!save.slice(save.indexOf('} catch (err) {')).split('checkOutcome')[0].includes('setForm(null)'));
   });
   it('the filter uses Core\'s own query parameter, only while the setting is on, and resets with Clear filters', () => {
     assert.ok(holidays.includes("&applies_to=${appliesFilter}"));

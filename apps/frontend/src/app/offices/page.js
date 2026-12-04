@@ -1,5 +1,6 @@
 'use client';
 
+import { firstInvalidIn, resubmitForm, showActionFailure, showActionSuccess, showInvalidForm } from '../../lib/ui/action-result.js';
 import { sortNewestFirst } from '../../lib/ui/newest-first.js';
 import SubmitButton from '../../components/ui/SubmitButton.js';
 import { notify } from '../../lib/ui/notify.js';
@@ -106,7 +107,7 @@ export function OfficesManager() {
     const problem = officeCodeProblem(prefix, form.office_code);
     if (problem) {
       setFieldErrors({ office_code: problem });
-      notify.error(saveFailureMessage({ status: 400, details: { office_code: problem } }));
+      showInvalidForm({ title: 'Unable to save office', focus: 'office_code' });
       return;
     }
     busyRef.current = true;
@@ -118,14 +119,22 @@ export function OfficesManager() {
       else await apiFetch(OFFICES_API, { method: 'POST', body });
       clearCatalogueCache();
       setForm(null);
-      notify.success(savedMessage('Office', form.id ? 'updated' : 'created')); // only after the server confirmed
+      // Only after the server confirmed it: one result dialog.
+      showActionSuccess({ title: form.id ? 'Office updated' : 'Office created', message: `${form.office_name.trim()} was saved.` });
       await reload();
     } catch (err) {
       // The service answers 409 for a code or name already in use, 400 with the field that is wrong, 409 when the institution code is
       // missing or the code cannot change; officeSaveError turns those, 403 and network or server failures into plain messages.
       const { fieldErrors: fields, message } = officeSaveError(err, prefix);
       setFieldErrors(fields);
-      notify.error(saveFailureMessage(err, message)); // the form stays open with what was typed
+      // The form stays open with what was typed; an uncertain creation must be checked manually.
+      showActionFailure({
+        title: 'Unable to save office',
+        err: Object.keys(fields).length ? { ...err, message: err?.message, details: fields } : err,
+        message,
+        focus: firstInvalidIn('office-form'),
+        retry: resubmitForm('office-form'),
+      });
     } finally {
       busyRef.current = false;
       setSaving(false);

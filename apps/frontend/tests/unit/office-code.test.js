@@ -79,6 +79,10 @@ describe('what a failed office save says (Core\'s real answers)', () => {
     const r = officeSaveError(apiError(409, 'OFFICE_NAME_EXISTS', 'x', { office_name: 'x' }), 'PUP');
     assert.deepEqual(r.fieldErrors, { office_name: NAME_TAKEN_MESSAGE });
   });
+  it('uses the field in a conflict response even if its code differs', () => {
+    const r = officeSaveError(apiError(409, 'OFFICE_NAME_TAKEN', 'An office with this name already exists.', { office_name: 'Already exists' }), 'PUP');
+    assert.deepEqual(r.fieldErrors, { office_name: NAME_TAKEN_MESSAGE });
+  });
   it('a clash on both shows both messages', () => {
     const r = officeSaveError(apiError(409, 'OFFICE_CODE_EXISTS', 'x', { office_code: 'a', office_name: 'b' }), 'PUP');
     assert.deepEqual(r.fieldErrors, { office_code: CODE_TAKEN_MESSAGE, office_name: NAME_TAKEN_MESSAGE });
@@ -171,7 +175,7 @@ describe('the Offices page and the institution code panel (source checks, not a 
     assert.ok(page.includes("apiFetch(`${OFFICES_API}/${form.id}`, { method: 'PUT', body })"));
     assert.ok(page.includes("apiFetch(OFFICES_API, { method: 'POST', body })"));
     const catchBlock = page.slice(page.indexOf('} catch (err) {\n      // The service answers 409'), page.indexOf('async function setActive'));
-    assert.ok(!catchBlock.includes('setForm(null)'), 'the form stays open with its values');
+    assert.ok(!catchBlock.includes('setForm(null)'), 'the form stays open with its values on failure');
   });
   it('the full office codes from Core are shown in the table, as returned', () => {
     assert.ok(page.includes('<Th>Office code</Th>'));

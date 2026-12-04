@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { SignIn, useAuth, useClerk } from '@clerk/nextjs';
-import { landingForRole } from 'ccms-shared/nav';
+import { DASHBOARD_PATH } from 'ccms-shared/nav';
 import AuthBrandPanel from '../../../../components/auth/AuthBrandPanel.js';
 import ErrorBanner from '../../../../components/feedback/ErrorBanner.js';
 import PageBack from '../../../../components/ui/PageBack.js';
@@ -37,7 +37,7 @@ function ClerkSignInPanel() {
       .then((user) => {
         // A client-side navigation, not a full reload: the token is already set, so the destination paints
         // straight away instead of flashing a blank tab while the whole app re-downloads and re-initializes.
-        if (user) router.push(landingForRole(user.role));
+        if (user) router.push(DASHBOARD_PATH);
         else if (sessionRejection()) redirectToLogin(); // goes to the "No access yet" page with the reason
         else setError('Your sign-in could not be completed. Sign out and sign in again.');
       })

@@ -1,5 +1,6 @@
 'use client';
 
+import { showActionFailure, showActionSuccess } from '../../lib/ui/action-result.js';
 import { useState } from 'react';
 import DiscardChangesDialog from '../dialogs/DiscardChangesDialog.js';
 import Modal from '../modals/Modal.js';
@@ -8,7 +9,6 @@ import SubmitButton from '../ui/SubmitButton.js';
 import StatusBanner from '../feedback/StatusBanner.js';
 import { formatDateTime } from '../../lib/ui/date-format.js';
 import { switchChanges, switchValues } from '../../lib/ui/account.js';
-import { notify } from '../../lib/ui/notify.js';
 import { useDiscardGuard } from '../../lib/ui/useDiscardGuard.js';
 
 /**
@@ -35,9 +35,10 @@ export default function PermissionSwitches({ open, onClose, view, onSaved, save 
       const next = await save(changes);
       setDraft(switchValues(next.switches));
       onSaved(next);
-      notify.success('Permission switches saved.');
+      showActionSuccess({ title: 'Permission switches saved', message: 'The new switch settings are in effect.' });
     } catch (err) {
-      setError(err.message || 'Something went wrong. Please try again.');
+      // Saving the same switch values again is harmless, so Try again sends them again.
+      showActionFailure({ title: 'Unable to save permission switches', err, message: err.message, retry: () => onSubmit({ preventDefault() {} }), repeatable: true });
     } finally {
       setBusy(false);
     }

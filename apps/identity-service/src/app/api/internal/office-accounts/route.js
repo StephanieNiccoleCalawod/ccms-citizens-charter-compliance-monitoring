@@ -16,7 +16,7 @@ export const GET = route(async (request) => {
     throw Errors.validation('Give one office_id', { office_id: 'office_id must be a valid id' });
   }
   const items = await (await getDb()).query(
-    `SELECT account_id, role_key AS role, full_name, position
+    `SELECT account_id, role_key AS role, full_name, position, office_id
        FROM accounts
       WHERE ($1::uuid IS NULL OR office_id = $1) AND is_active = true AND role_key IN ($2, $3)
       ORDER BY account_id`,

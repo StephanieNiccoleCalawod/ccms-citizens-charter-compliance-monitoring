@@ -226,7 +226,8 @@ describe('10. existing calendar workflows are unchanged', () => {
   it('the dates, the working-time and applies-to validation, the success wording and the reload after a save are as before', () => {
     assert.match(screen, /const time = suspensionTimes\(form\.suspended_from, form\.suspended_until\);/);
     assert.match(screen, /\.\.\.appliesToErrors\(enabled, form\.applies_to, form\.class_mode\), \.\.\.time\.errors,/);
-    assert.match(screen, /notify\.success\(savedMessage\(body\.exception_type === 'SUSPENSION' \? 'Suspension' : 'Holiday', form\.id \? 'updated' : 'created'\)\)/);
+    assert.match(screen, /exceptionSaved\(body, Boolean\(form\.id\)\);/);
+    assert.match(screen, /const word = body\.exception_type === 'SUSPENSION' \? 'Suspension' : 'Holiday';/);
     assert.match(screen, /await load\(\);\s*onChanged\?\.\(\);/);
     assert.match(screen, /await apiFetch\(`\$\{EXCEPTIONS_API\}\/\$\{confirm\.exception_id\}`, \{ method: 'DELETE' \}\)/);
     assert.match(screen, /describeEffect\(entry\)/);

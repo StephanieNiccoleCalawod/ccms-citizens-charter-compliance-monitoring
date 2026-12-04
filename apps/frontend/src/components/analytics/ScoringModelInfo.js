@@ -44,7 +44,7 @@ export default function ScoringModelInfo({ model, calculation }) {
         title="How the chance is worked out"
         showClose
         returnFocusRef={buttonRef}
-        widthClass="max-w-md"
+        widthClass="max-w-xl"
         footer={<Button variant="secondary" onClick={() => setOpen(false)}>Close</Button>}
       >
         <div className="space-y-6">

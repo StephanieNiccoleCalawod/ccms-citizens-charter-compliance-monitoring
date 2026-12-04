@@ -29,8 +29,8 @@ export const previewOfficeReport = (body, fetcher = apiFetch) => generateReport(
 export const publishOfficePreview = (publishPreviewToken, fetcher = apiFetch) => generateReport({ publishPreviewToken }, fetcher);
 export const saveOfficeReport = (previewToken, fetcher = apiFetch) => generateReport({ previewToken }, fetcher);
 export const saveExistingOfficeReport = (saveReportId, fetcher = apiFetch) => generateReport({ saveReportId }, fetcher);
-export const listReports = ({ officeId, periodType, status, page, pageSize } = {}, fetcher = apiFetch) =>
-  fetcher(`${REPORTS_API}${toQuery({ office_id: officeId, period_type: periodType, status, page, page_size: pageSize })}`);
+export const listReports = ({ officeId, reportType, periodType, status, page, pageSize } = {}, fetcher = apiFetch) =>
+  fetcher(`${REPORTS_API}${toQuery({ office_id: officeId, report_type: reportType, period_type: periodType, status, page, page_size: pageSize })}`);
 export const getReport = (id, fetcher = apiFetch) => fetcher(one(id));
 export const deleteReport = (id, fetcher = apiFetch) => fetcher(one(id), { method: 'DELETE' });
 export const publishReport = (id, fetcher = apiFetch) => fetcher(`${one(id)}/publish`, { method: 'POST', body: { confirm: true } });

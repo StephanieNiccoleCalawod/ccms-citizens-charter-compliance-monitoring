@@ -183,3 +183,69 @@ export function accountLabel(account) {
   if (!account) return '';
   return account.employee_no ? `${account.full_name} (${account.employee_no})` : account.full_name;
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Add Account form: "Find in Clerk" and "Send invitation" for the email typed in the form (Identity's
+// POST /accounts/clerk-lookup and POST /accounts/clerk-invitation). The status is
+// { email, matches: [{ clerk_user_id, email, name, banned, locked, already_linked }], invitation: { source, invited_at } | null,
+//   account: { account_id, full_name, is_active } | null }.
+
+export const ADD_ACCOUNT_CLERK_CODES = Object.freeze(['CLERK_USER_EXISTS', 'CLERK_INVITATION_PENDING']);
+export const NO_CLERK_ACCOUNT = 'No Clerk account found for this email.';
+
+/** The Clerk login the form can use: the first match that is not linked to another CCCMS account, or null. */
+export const clerkMatchForForm = (status) => (status?.matches ?? []).find((m) => !m.already_linked) ?? null;
+
+/** The full name to prefill from the match, only while the field is still empty. */
+export function prefillFullName(currentName, status) {
+  if (String(currentName ?? '').trim()) return currentName;
+  return clerkMatchForForm(status)?.name || currentName;
+}
+
+/**
+ * The status of one email in plain sentences, for the box under the email field. `found` is true when a Clerk account
+ * uses the email. `formatDate` turns an ISO time into the screen's date format.
+ */
+export function addAccountClerkStatus(status, { formatDate = (iso) => iso } = {}) {
+  if (!status) return { found: false, lines: [] };
+  const matches = status.matches ?? [];
+  const match = clerkMatchForForm(status);
+  const lines = [];
+  if (match) {
+    lines.push(`Clerk account found: ${match.name || 'no name in Clerk'} (${match.email}).`);
+    if (match.banned || match.locked) lines.push('This Clerk account is banned or locked, so the person cannot sign in with it.');
+  } else if (matches.length > 0) {
+    lines.push('A Clerk account uses this email, but it is already linked to another CCCMS account.');
+  } else {
+    lines.push(NO_CLERK_ACCOUNT);
+  }
+  if (status.invitation) {
+    const when = status.invitation.invited_at ? formatDate(status.invitation.invited_at) : '';
+    const sent = when ? ` (sent ${when})` : '';
+    lines.push(status.invitation.source === 'cccms'
+      ? `A CCCMS invitation for this email is waiting to be accepted${sent}.`
+      : `An invitation for this email is already waiting in Clerk${sent}.`);
+  }
+  if (status.account) lines.push(`A CCCMS account already uses this email${status.account.full_name ? ` (${status.account.full_name})` : ''}.`);
+  return { found: matches.length > 0, lines };
+}
+
+/** The success message after "Send invitation": the account is saved; the invitation was sent, or why it was not. */
+export function invitationOutcome(result) {
+  const email = result?.account?.email ?? 'this email';
+  if (result?.invitation?.sent) return { ok: true, message: `Account created. A Clerk invitation was sent to ${email}.` };
+  const why = result?.invitation?.message ? ` ${String(result.invitation.message).replace(/\s*$/, '')}` : '';
+  return { ok: false, message: `Account created, but the invitation was not sent.${why} You can send it from Clerk Sign-in Access.` };
+}
+
+/**
+ * Why the Add Account Clerk buttons are disabled, or '' when both work. Identity reports the switches in GET /clerk-access/links
+ * (CLERK_DIRECTORY_ENABLED / CLERK_INVITATIONS_ENABLED, each with the Clerk Secret Key, set by the system administrator).
+ */
+export function clerkToolsNote({ failed = false, directory = false, invitations = false } = {}) {
+  if (failed) return 'Clerk status could not be loaded, so Find in Clerk and Send invitation are not available right now. Save still works.';
+  if (!directory && !invitations) return 'Find in Clerk and Send invitation are not turned on yet. Ask the system administrator to enable them in Identity. Save still works.';
+  if (!directory) return 'Find in Clerk is not turned on yet. Ask the system administrator to enable it in Identity.';
+  if (!invitations) return 'Send invitation is not turned on yet. Ask the system administrator to enable it in Identity.';
+  return '';
+}

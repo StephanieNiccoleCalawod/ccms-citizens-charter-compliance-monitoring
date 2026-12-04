@@ -86,23 +86,6 @@ export function peopleRows(report) {
   return rows;
 }
 
-/** Presentation only: CSV retains its existing values. The print sheet uses these same rows. */
-export function peopleDisplayRows(report) {
-  return (report?.items ?? []).map((item) => {
-    const row = peopleRow(item);
-    const fields = ['handled', 'onTime', 'early', 'late', 'typical', 'paused', 'autoClosed', 'cancelled', 'open', 'rating', 'complaints'];
-    if (Number(item.handled) === 0 && item.handled != null) {
-      for (const field of fields) row[field] = '-';
-      return row;
-    }
-    row.onTime = item.on_time_percent == null ? '-' : row.onTime;
-    row.typical = item.median_working_minutes == null ? '-' : minutesText(item.median_working_minutes);
-    row.paused = item.paused_minutes == null ? '-' : minutesText(item.paused_minutes);
-    row.rating = item.rating_average == null ? '-' : row.rating;
-    return row;
-  });
-}
-
 export const peopleScopeText = (report, officeName, personName) => {
   if (report?.scope === 'person') return `${personName || 'One person'}, ${officeName || 'office'}`;
   if (report?.scope === 'all_staff') return `Every staff member, ${officeName || 'office'}`;
@@ -111,8 +94,6 @@ export const peopleScopeText = (report, officeName, personName) => {
 };
 
 export const PEOPLE_HEADINGS = ['Handled', 'Finished on time', 'Finished early', 'Finished late', 'Typical processing time', 'Paused time', 'Closed automatically', 'Cancelled', 'Open now', 'Rating (answers)', 'Complaints'];
-export const PEOPLE_SCREEN_HEADINGS = PEOPLE_HEADINGS.filter((heading) => heading !== 'Finished early');
-export const PEOPLE_PRINT_HEADINGS = ['Handled', 'Finished on time', 'Finished early', 'Finished late', 'Rating (answers)', 'Complaints'];
 
 const csvCell = (value) => {
   const text = value == null ? '' : String(value);

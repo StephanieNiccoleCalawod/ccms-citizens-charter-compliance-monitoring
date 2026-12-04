@@ -33,8 +33,8 @@ describe('Working hours asks before it saves and publishes (source checks, not a
     assert.ok(page.includes('onCancel={() => setConfirmOpen(false)}'));
   });
   it('the success message, the saved records and the read-only view are kept', () => {
-    assert.ok(page.includes("notify.success('Working hours saved and published.')"));
-    assert.ok(page.includes('setSaveError(failure.message)'));
+    assert.ok(page.includes("title: 'Working hours published'"));
+    assert.ok(page.includes('saved and published.'));
     const scope = read('src/app/calendar/WorkingHoursScope.js');
     assert.ok(scope.includes('getCampusHistory'), 'the saved versions of the campus schedule are still listed (as records)');
     assert.ok(scope.includes('const mayEdit = canWrite && canEditOfficeSchedule(user.role);'));

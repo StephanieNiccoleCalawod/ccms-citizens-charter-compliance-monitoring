@@ -43,7 +43,9 @@ export const RESULT_TITLES = { success: 'Success', warning: 'Warning', error: 'F
 let current = null;
 let nextResultId = 1;
 
-function result({ variant = 'success', title, message, confirmLabel, cancelLabel, onConfirm, danger = false } = {}) {
+const fn = (value) => (typeof value === 'function' ? value : null);
+
+function result({ variant = 'success', title, message, confirmLabel, cancelLabel, onConfirm, danger = false, onDone, onRetry, onClose, retryLabel } = {}) {
   const text = typeof message === 'string' ? message.trim() : '';
   if (!text) return null;
   const kind = RESULT_VARIANTS.includes(variant) ? variant : 'error';
@@ -52,19 +54,44 @@ function result({ variant = 'success', title, message, confirmLabel, cancelLabel
     variant: kind,
     title: (typeof title === 'string' && title.trim()) || RESULT_TITLES[kind],
     message: text,
-    confirmLabel: confirmLabel || (kind === 'confirm' ? 'Confirm' : 'OK'),
+    confirmLabel: confirmLabel || (kind === 'confirm' ? 'Confirm' : kind === 'success' ? 'Done' : kind === 'error' ? 'Close' : 'OK'),
     cancelLabel: cancelLabel || 'Cancel',
     onConfirm: kind === 'confirm' && typeof onConfirm === 'function' ? onConfirm : null,
     danger: kind === 'confirm' && danger === true,
+    // Action results (see notify.succeeded / notify.failed): what Done, Try again and Close do after the dialog has closed.
+    onDone: fn(onDone),
+    onRetry: kind === 'error' ? fn(onRetry) : null,
+    onClose: fn(onClose),
+    retryLabel: retryLabel || 'Try again',
   };
   emit();
   return current.id;
 }
 
-export function dismissResult() {
+/**
+ * Closes the result dialog. `how` is 'done' (Done / OK, also Esc or the backdrop on a success), 'retry' (Try again) or 'close'
+ * (Close, Esc or the backdrop on a failure). The matching callback runs after the dialog is gone, so it can move focus or
+ * open the next thing without a second dialog on top.
+ */
+export function dismissResult(how = 'close') {
   if (!current) return;
+  const closed = current;
   current = null;
   emit();
+  const next = how === 'retry' ? closed.onRetry : how === 'done' ? (closed.onDone ?? closed.onClose) : (closed.onClose ?? closed.onDone);
+  if (next) next();
+}
+
+/**
+ * The outcome of an explicit action (submit, save, publish, import, generate, send): one dialog, never a toast as well.
+ *   succeeded: green check, the action's title and message, one Done button.
+ *   failed:    red warning, the action's title, the plain reason, Try again and Close.
+ */
+function succeeded({ title, message, onDone } = {}) {
+  return result({ variant: 'success', title, message, confirmLabel: 'Done', onDone });
+}
+function failed({ title, message, onRetry, onClose } = {}) {
+  return result({ variant: 'error', title, message, confirmLabel: 'Close', onRetry, onClose });
 }
 
 export const getResult = () => current;
@@ -74,6 +101,8 @@ export const notify = {
   success: (message) => push('success', message),
   error: (message) => push('error', message),
   result,
+  succeeded,
+  failed,
   dismiss,
 };
 

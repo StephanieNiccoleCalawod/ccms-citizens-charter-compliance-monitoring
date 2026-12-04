@@ -26,6 +26,48 @@ export function ratingFailure(error) {
 export const averageText = (average) => (average === null || average === undefined ? '–' : `${Number(average).toFixed(2)} / 5`);
 
 /**
+ * The rating summary narrowed to the report's own service (an Office Head's named-service report). The summary endpoint
+ * is per office and period; with a service, only its row is kept and the total is recomputed from it, the same
+ * count-weighted way the server computes the all-services total. No service: the summary as it is.
+ */
+export function ratingsForService(data, serviceId) {
+  if (!data || !serviceId) return data;
+  const items = (data.items ?? []).filter((i) => String(i.service_id).toLowerCase() === String(serviceId).toLowerCase());
+  const total = items.reduce((n, i) => n + (Number(i.count) || 0), 0);
+  const average = total ? Math.round((items.reduce((sum, i) => sum + Number(i.average) * Number(i.count), 0) / total) * 100) / 100 : null;
+  return { ...data, items, total_count: total, average };
+}
+
+/**
+ * The 1–5 star average shown on a 10-point scale for the printed report: times two, one decimal (4.3 → "8.6").
+ * The citizen rating form stays on its 1–5 scale; this is display only. It is an average rating, not a satisfaction rate.
+ */
+export const tenPointScore = (average) => {
+  const n = Number(average);
+  return average === null || average === undefined || !Number.isFinite(n) ? null : (Math.round(n * 20) / 10).toFixed(1);
+};
+
+/**
+ * The printed Office Report's one line about service ratings, in parts so the score alone can be bold:
+ * `{ lead, score, rest }`. The ratings themselves are read for the report's office, service and period by the caller.
+ */
+export function ratingsLineParts({ data, loading = false, failed = false }) {
+  const lead = 'Service rating — ';
+  if (loading) return { lead, score: '', rest: 'loading…' };
+  if (failed || !data) return { lead: '', score: '', rest: 'Service rating unavailable.' };
+  const count = Number(data.total_count) || 0;
+  const score = tenPointScore(data.average);
+  if (!count || score === null) return { lead, score: '', rest: 'No ratings for this period.' };
+  return { lead, score: `${score}/10`, rest: ` average · ${count.toLocaleString('en-PH')} ${count === 1 ? 'response' : 'responses'}` };
+}
+
+/** The same line as plain text. */
+export const ratingsLine = (args) => {
+  const { lead, score, rest } = ratingsLineParts(args);
+  return `${lead}${score}${rest}`;
+};
+
+/**
  * The link on the receipt: the rating page with the code after the # (it stays in the browser and is never sent to the server).
  * The plain page link and the printed code remain as the fallback.
  */

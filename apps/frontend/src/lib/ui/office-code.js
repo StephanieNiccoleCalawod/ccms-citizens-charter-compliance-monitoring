@@ -73,8 +73,8 @@ export function officeSaveError(err, prefix = null) {
     return { fieldErrors, message: err.message };
   }
   if (status === 409) {
-    if (err.code === 'OFFICE_NAME_EXISTS' && !details?.office_code) fieldErrors.office_name = NAME_TAKEN_MESSAGE;
-    else fieldErrors.office_code = CODE_TAKEN_MESSAGE;
+    if (details?.office_code || details?.office_abbr || (!details?.office_name && err.code !== 'OFFICE_NAME_EXISTS')) fieldErrors.office_code = CODE_TAKEN_MESSAGE;
+    if (err.code === 'OFFICE_NAME_EXISTS') fieldErrors.office_name = NAME_TAKEN_MESSAGE;
     if (details?.office_name) fieldErrors.office_name = NAME_TAKEN_MESSAGE;
     return { fieldErrors, message: null };
   }

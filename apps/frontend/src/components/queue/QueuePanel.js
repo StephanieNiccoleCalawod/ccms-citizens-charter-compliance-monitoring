@@ -29,6 +29,7 @@ import {
 } from '../../lib/api/queue.js';
 import { formatDate, formatDateTime } from '../../lib/ui/date-format.js';
 import { notify } from '../../lib/ui/notify.js';
+import { showActionFailure, showActionSuccess } from '../../lib/ui/action-result.js';
 import {
   PRIORITY_OPTIONS,
   STAFF_CANCEL_OPTIONS,
@@ -75,6 +76,7 @@ export default function QueuePanel({ user }) {
   const [board, setBoard] = useState({ officeId: null, data: null, message: null });
   const loadSequence = useRef(0);
   const [busy, setBusy] = useState(null); // 'call' | 'issue' | ticket_id
+  const retryRef = useRef(null); // the last Issue Ticket, for the result dialog's Try again
   const busyRef = useRef(null); // mirrors `busy`, set synchronously so a double click/Enter cannot send two requests before a render
 
   // Ticket issuance controls
@@ -242,13 +244,15 @@ export default function QueuePanel({ user }) {
     setEmptyNote(false);
     try {
       const text = success(await action());
-      if (text && kind === 'issue') notify.result({ variant: 'success', title: 'Ticket issued', message: text });
+      // Issue Ticket is an explicit submit: one result dialog with the ticket number. Call next and Skip keep their toasts.
+      if (text && kind === 'issue') showActionSuccess({ title: 'Ticket issued', message: text });
       else if (text) notify.success(text);
     } catch (err) {
       const message = err?.code === 'SKIP_TOO_EARLY'
           ? 'Skip is available 3 minutes after the call.'
           : err?.message || 'That did not work. Please try again.';
-      if (kind === 'issue') notify.result({ variant: 'error', title: 'Couldn’t issue ticket', message });
+      // An unclear failure may already have issued the ticket: the dialog asks to check the waiting list first (no resend).
+      if (kind === 'issue') showActionFailure({ title: 'Unable to issue ticket', err, message, retry: () => retryRef.current?.(), focus: 'queue-issue-ticket' });
       else notify.error(message);
     } finally {
       busyRef.current = null;
@@ -274,6 +278,7 @@ export default function QueuePanel({ user }) {
 
   function issue() {
     if (!officeId) return;
+    retryRef.current = issue;
     const trimmedNote = visitorNote.trim();
     const effectivePriority = lineType === 'PRIORITY' ? (priorityGroup || 'SENIOR_CITIZEN') : '';
 
@@ -851,6 +856,7 @@ function renderHistoryRow(item, showReinstate) {
                     </div>
 
                     <Button
+                      id="queue-issue-ticket"
                       data-testid="queue-issue-btn"
                       variant="success"
                       onClick={issue}

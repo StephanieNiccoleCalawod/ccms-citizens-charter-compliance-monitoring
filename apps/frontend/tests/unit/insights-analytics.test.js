@@ -209,6 +209,12 @@ describe('live Dashboard API adapter boundary (zero mock data)', () => {
     assert.equal(pulse.current, 91);
     assert.equal(pulse.change, 1.5);
     assert.equal(pulse.trend.length, 2);
+    // The chart's On-Time Completed tile reads these; without them it showed "-".
+    assert.equal(pulse.results, result.overview.pulse.results ?? null);
+    assert.deepEqual(
+      dashboardTrendPulse({ pulse: { on_time_rate: 75, results: 52, on_time_count: 39, trend: [] } }),
+      { ...dashboardTrendPulse({ pulse: { on_time_rate: 75, trend: [] } }), results: 52, onTimeCount: 39 },
+    );
 
     const kpis = dashboardKpis({ overview: result.overview, lateRisk: result.lateRisk });
     assert.equal(kpis.length, 4);

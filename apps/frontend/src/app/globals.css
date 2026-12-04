@@ -341,9 +341,9 @@
   }
 }
 
-/* Shared print output: one official PUP QC letterhead (PrintLetterhead.js, mounted once in layout.js), landscape
-   by default, Excel-style tables. `.report-print-area` (reports/logs) and `.doc-print-area` (the acknowledgement
-   slip) get the letterhead and the landscape page below; the office QR ticket sheet keeps using plain
+/* Shared print output: one official PUP QC letterhead (PrintLetterhead.js, mounted once in layout.js), portrait
+   pages, Excel-style tables. `.report-print-area` (reports/logs) and `.doc-print-area` (the acknowledgement
+   slip) get the letterhead and the portrait page below; the office QR ticket sheet keeps using plain
    `.ack-print-area` on its own (no letterhead, its own `@page { margin: 0 }` in offices/page.js, which also hides
    the letterhead) because it is counter signage, not a formal document. */
 @media print {
@@ -518,36 +518,6 @@
     color: #fff !important;
     font-weight: 700;
   }
-  .report-print-area .transaction-report-grid {
-    border: 0;
-    border-radius: 0;
-  }
-  .report-print-area .transaction-report-grid :is(table, th, td) {
-    border: 0.5pt solid #333333;
-  }
-  .report-print-area .transaction-report-grid table {
-    table-layout: fixed;
-    width: 100%;
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 11pt;
-  }
-  .report-print-area .transaction-report-grid tr {
-    height: auto !important;
-  }
-  .report-print-area .transaction-report-grid :is(th, td) {
-    height: auto;
-    padding: 3.5pt 5pt;
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 11pt;
-    line-height: 1.2;
-    overflow-wrap: anywhere;
-  }
-  .report-print-area .transaction-report-grid :is(th, td):nth-child(1) { width: 15%; }
-  .report-print-area .transaction-report-grid :is(th, td):nth-child(2) { width: 34%; }
-  .report-print-area .transaction-report-grid :is(th, td):nth-child(3),
-  .report-print-area .transaction-report-grid :is(th, td):nth-child(4) { width: 14%; }
-  .report-print-area .transaction-report-grid :is(th, td):nth-child(5) { width: 12%; }
-  .report-print-area .transaction-report-grid :is(th, td):nth-child(6) { width: 11%; }
   .report-print-area .tr-summary,
   .doc-print-area .tr-summary {
     background-color: #f1f5f9 !important;
@@ -584,51 +554,35 @@
     break-inside: avoid;
   }
 
-  /* Six printed columns fit both Letter and A4 portrait; service names get the largest share. */
-  .report-print-area [data-testid="report-figures"] table {
+  /* Report tables (ReportTable.js: Office Report, Report by Person, Transaction Report) on a portrait page. Each
+     column's width comes from the shared column definition (ccms-shared/report-tables) through the table's own
+     <colgroup>, so the printed widths match the Word file; fixed layout keeps them, and long service, office and
+     person names wrap instead of widening the table or being clipped. */
+  .report-print-area table.report-grid {
     table-layout: fixed;
     width: 100%;
-    font-size: 11pt;
     font-family: Arial, Helvetica, sans-serif;
+    font-size: 10pt;
   }
-  .report-print-area [data-testid="report-figures"] th,
-  .report-print-area [data-testid="report-figures"] td {
+  .report-print-area table.report-grid :is(th, td) {
+    height: auto;
     padding: 3pt 4pt;
     font-family: Arial, Helvetica, sans-serif;
-    font-size: 11pt;
+    font-size: 10pt;
     line-height: 1.2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    vertical-align: top;
   }
-  .report-print-area [data-testid="report-figures"] th:first-child,
-  .report-print-area [data-testid="report-figures"] td:first-child {
-    width: 35%;
-    text-align: left;
+  /* Headings wrap only between words (never "RECEIV / ED"): no extra letter spacing, a slightly smaller size. */
+  .report-print-area table.report-grid th {
+    font-size: 9pt;
+    letter-spacing: 0;
+    overflow-wrap: normal;
+    word-break: normal;
+    hyphens: none;
   }
-  .report-print-area [data-testid="report-figures"] th:not(:first-child),
-  .report-print-area [data-testid="report-figures"] td:not(:first-child) {
-    width: 13%;
-  }
-
-  .report-print-area[data-testid="people-sheet"] table {
-    table-layout: fixed;
-    width: 100%;
-    font-size: 11pt;
-    font-family: Arial, Helvetica, sans-serif;
-  }
-  .report-print-area[data-testid="people-sheet"] th,
-  .report-print-area[data-testid="people-sheet"] td {
-    padding: 3pt 4pt;
-    font-family: Arial, Helvetica, sans-serif;
-    font-size: 11pt;
-    line-height: 1.2;
-  }
-  .report-print-area[data-testid="people-sheet"] th:first-child,
-  .report-print-area[data-testid="people-sheet"] td:first-child {
-    width: 24%;
-    text-align: left;
-  }
-  .report-print-area[data-testid="people-sheet"] :is(th, td):last-child { width: 15%; }
-  .report-print-area [data-testid="report-figures"] tr,
-  .report-print-area[data-testid="people-sheet"] tr { height: auto !important; }
+  .report-print-area table.report-grid tr { height: auto !important; }
 }
 
 /* Portrait by default for printed report pages. The letterhead's own

@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Errors, isUniqueViolation, isUuid, recordAudit } from 'ccms-shared';
 import { config } from './config.js';
-import { toAccountDto } from './accounts.js';
+import { createAccount, isValidAccountEmail, normalizeAccountEmail, parseAccountInput, toAccountDto } from './accounts.js';
 import { Account } from './entities/index.js';
 import { applyClerkSessionLimits } from './clerk-session-limits.js';
 import { recordLogin } from './me.js';
@@ -514,4 +514,77 @@ export async function isKnownToCccms(db, identity, { invitations = false } = {})
     ),
   );
   return Boolean(registered);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Add Account form (Super Admin): "Find in Clerk" and "Send invitation" for an email that has no CCCMS account yet.
+// Both reuse the lookups above. "Find in Clerk" only reads; it never saves the account. "Send invitation" saves the
+// account with the usual rules (createAccount) and then sends the usual Flow A invitation for it (sendClerkInvitation):
+// an invitation always belongs to a CCCMS account, so its first sign-in can link exactly that account.
+
+function emailFrom(raw) {
+  const email = normalizeAccountEmail(raw);
+  if (!email) throw Errors.validation('Enter an email address.', { email: 'Enter an email address.' });
+  if (!isValidAccountEmail(email)) throw Errors.validation('Enter a valid email address.', { email: 'Enter a valid email address.' });
+  return email;
+}
+
+/**
+ * What Clerk and CCCMS already know about one email: the Clerk logins whose VERIFIED email it is (marked when already
+ * linked to a CCCMS account), a pending invitation (CCCMS's own, or one in Clerk sent by another system), and a CCCMS
+ * account that already uses it. Read only.
+ */
+export async function clerkStatusForEmail(db, rawEmail, settings, directory, lookup, { invitations = false } = {}) {
+  const email = emailFrom(rawEmail);
+  const people = await lookup.findUsersByEmail(directory, email);
+  const ids = people.map((p) => p.clerk_user_id);
+  const linked = ids.length
+    ? new Set(rowsOf(await db.query('SELECT clerk_user_id FROM account_clerk_links WHERE clerk_issuer = $1 AND clerk_user_id = ANY($2)', [settings.issuer, ids])).map((r) => r.clerk_user_id))
+    : new Set();
+  // CCCMS's own open invitation (the table is read only while Flow A is switched on, as in listLinks).
+  const [ours] = invitations
+    ? rowsOf(await db.query(
+      'SELECT invited_at FROM clerk_invitations WHERE clerk_issuer = $1 AND lower(email) = $2 AND used_at IS NULL AND revoked_at IS NULL ORDER BY invited_at DESC LIMIT 1',
+      [settings.issuer, email],
+    ))
+    : [];
+  const [theirs] = ours ? [] : await lookup.findPendingInvitations(directory, email);
+  const [account] = rowsOf(await db.query('SELECT account_id, full_name, is_active FROM accounts WHERE lower(email) = $1 LIMIT 1', [email]));
+  return {
+    email,
+    matches: people.map((p) => ({ ...p, already_linked: linked.has(p.clerk_user_id) })),
+    invitation: ours
+      ? { source: 'cccms', invited_at: new Date(ours.invited_at).toISOString() }
+      : theirs ? { source: 'clerk', invited_at: theirs.invited_at } : null,
+    account: account ? { account_id: account.account_id, full_name: account.full_name, is_active: account.is_active === true } : null,
+  };
+}
+
+export const ADD_ACCOUNT_CLERK_MESSAGES = Object.freeze({
+  userExists: 'This email already has a Clerk account, so no invitation was sent. Save the account instead; the person can then be linked from Clerk Sign-in Access.',
+  invitationPending: 'An invitation is already waiting for this email, so no new one was sent.',
+});
+
+/**
+ * Super Admin, Add Account form: save a new account and send its Clerk invitation. Nothing is saved when the email already
+ * has a Clerk login or a pending invitation (409 with the status, so the form can say which). Once the account is saved, an
+ * invitation that Clerk then refuses or cannot take is reported in `invitation` (the account stays saved; the invitation can
+ * be sent again from Clerk Sign-in Access). A repeated click cannot send a second invitation: the second request fails on
+ * the email that the first one has just saved.
+ */
+export async function createAccountWithInvitation(db, actor, body, settings, invitations, api, { ipAddress, correlationId } = {}) {
+  parseAccountInput(body, { withPassword: true, passwordOptional: settings.enabled === true }); // all field errors first, before Clerk is asked
+  const status = await clerkStatusForEmail(db, body?.email, settings, invitations, api, { invitations: true });
+  if (status.matches.length) throw Errors.conflict(ADD_ACCOUNT_CLERK_MESSAGES.userExists, 'CLERK_USER_EXISTS', { status });
+  if (status.invitation) throw Errors.conflict(ADD_ACCOUNT_CLERK_MESSAGES.invitationPending, 'CLERK_INVITATION_PENDING', { status });
+  const account = await createAccount(db, actor, body, { ipAddress, correlationId });
+  try {
+    const sent = await sendClerkInvitation(db, actor, account.account_id, settings, invitations, api, { ipAddress });
+    return { account, invitation: { sent: true, invited_at: sent.invited_at } };
+  } catch (err) {
+    return {
+      account,
+      invitation: { sent: false, code: err?.code ?? 'CLERK_INVITATION_FAILED', message: err?.status && err.status < 500 && err.message ? err.message : 'Clerk could not send the invitation right now.' },
+    };
+  }
 }

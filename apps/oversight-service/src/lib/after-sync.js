@@ -3,6 +3,7 @@ import { PURGE_FUNCTION_SQL, PURGE_GRANTS_SQL } from '../../migrations/179452840
 import { QUEUE_WAIT_CHECK, QUEUE_WAIT_CHECK_NAME } from '../../migrations/1794900000000-Cc040QueueWait.js';
 import { COMPLAINTS_DEDUPE_INDEX } from '../../migrations/1796000000000-ComplaintsDedupe.js';
 import { DELETE_DRAFT_REPORTS_FUNCTION_SQL, DELETE_DRAFT_REPORTS_GRANTS_SQL } from '../../migrations/1796600000000-DeleteDraftReports.js';
+import { REPORT_INDEX_SQL, REPORT_PRIVATE_COPY_CHECK } from '../../migrations/1796800000000-ReportsPrivateCopies.js';
 // Runs after TypeORM has created the table. Everything here is idempotent.
 // TypeORM cannot declare descending indexes, CHECK constraints, roles or grants, so the Logs data rules live
 // here (the team has no migrations yet, E22 open).
@@ -163,12 +164,13 @@ async function reportRules(dataSource) {
     'reports_values_ck',
     "CHECK (version >= 1 AND status IN ('DRAFT', 'PUBLISHED', 'SUPERSEDED') AND period_type IN ('weekly', 'monthly', 'half_year', 'annual', 'custom') AND period_from <= period_to AND ((status = 'DRAFT') = (published_at IS NULL)) AND (status = 'DRAFT' OR published_by IS NOT NULL))",
   );
-  await dataSource.query('DROP INDEX IF EXISTS reports_one_draft_uq');
   await dataSource.query('DROP INDEX IF EXISTS reports_one_published_uq');
-  await dataSource.query('DROP INDEX IF EXISTS reports_version_uq');
-  await dataSource.query(`CREATE UNIQUE INDEX IF NOT EXISTS reports_one_draft_uq ON reports (COALESCE(office_id, '${NIL_UUID}'), COALESCE(service_id, '${NIL_UUID}'), period_type, period_from, period_to) WHERE status = 'DRAFT'`);
   await dataSource.query(`CREATE UNIQUE INDEX IF NOT EXISTS reports_one_published_uq ON reports (COALESCE(office_id, '${NIL_UUID}'), COALESCE(service_id, '${NIL_UUID}'), period_type, period_from, period_to) WHERE status = 'PUBLISHED'`);
-  await dataSource.query(`CREATE UNIQUE INDEX IF NOT EXISTS reports_version_uq ON reports (COALESCE(office_id, '${NIL_UUID}'), COALESCE(service_id, '${NIL_UUID}'), period_type, period_from, period_to, version)`);
+  // The office draft slot and version numbers belong to the official line only; a Super Admin's private copy
+  // (owner_id set, migrations/1796800000000-ReportsPrivateCopies.js) has its own slot per owner.
+  await addConstraint(dataSource, 'reports', 'reports_private_copy_ck', REPORT_PRIVATE_COPY_CHECK);
+  for (const sql of REPORT_INDEX_SQL) await dataSource.query(sql);
+  await dataSource.query('CREATE INDEX IF NOT EXISTS reports_owner_idx ON reports (owner_id) WHERE owner_id IS NOT NULL');
   await dataSource.query('CREATE INDEX IF NOT EXISTS reports_office_period_idx ON reports (office_id, period_from DESC)');
 }
 

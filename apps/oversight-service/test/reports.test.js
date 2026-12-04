@@ -18,7 +18,8 @@ import { entities } from '../src/lib/entities/index.js';
 import { loadKpis } from '../src/modules/analytics/kpi.js';
 import { BOM, cell, reportToCsv, usDate } from '../src/modules/reports/csv.js';
 import { coreBaseUrl, fetchNames, setNamesProvider } from '../src/modules/reports/names.js';
-import { generateReport as generateReportModel, saveReportPreview } from '../src/modules/reports/reports.js';
+import { canRead, generateReport as generateReportModel, listReports, saveReportPreview } from '../src/modules/reports/reports.js';
+import { fetchPersonalReport } from '../src/modules/reports/personal-reports.js';
 import { OFFICE_A, OFFICE_B, USERS, call, req, roleUrl, setupTestEnv, tokens } from './helpers.js';
 
 const SVC_1 = '11111111-1111-4111-8111-111111111111';
@@ -249,9 +250,14 @@ describe('Reports through the routes (real database, runtime role)', () => {
       assert.equal(updated.body.report_id, saved.body.report_id);
       assert.equal(updated.body.figures.total.received, 2);
       if (tokenName === 'officeHeadA') {
-        const adminList = await list(tokens.superAdmin, '?status=SAVED');
-        assert.equal(adminList.body.items[0].generated_by, USERS.headA);
-        assert.notEqual(adminList.body.items[0].generated_by, USERS.adminId);
+        // An Office Head's unpublished report stays with the office until it is published.
+        assert.equal((await list(tokens.superAdmin, '?status=SAVED')).body.total, 0);
+        assert.equal((await one(tokens.superAdmin, saved.body.report_id)).status, 404);
+      } else {
+        // A Super Admin's save is their own private copy.
+        assert.equal(saved.body.private_copy, true);
+        assert.equal((await one(tokens.officeHeadA, saved.body.report_id)).status, 404);
+        assert.equal((await one(tokens.executive, saved.body.report_id)).status, 404);
       }
       assert.equal((await generate(tokens[tokenName], { previewToken: `${preview.body.preview_token}x` })).status, 400);
     });
@@ -346,6 +352,9 @@ describe('Reports through the routes (real database, runtime role)', () => {
     });
     assert.equal(response.office_id, null);
     assert.equal(response.service_id, null);
+    // A directly generated (non-preview) report also keeps its creator's name with the creator ID.
+    assert.equal(response.generated_by, USERS.adminId);
+    assert.equal(response.generated_by_name, 'Sam Admin');
     assert.equal(response.from, '2026-08-17');
     assert.equal(response.to, '2026-12-02');
     assert.equal(response.period_type, 'custom');
@@ -459,6 +468,51 @@ describe('Reports through the routes (real database, runtime role)', () => {
     assert.equal(a.actor_role, 'office_head');
   });
 
+  it('a Super Admin save is a private copy: it never touches, blocks or joins the office\'s official line', async () => {
+    await seed();
+    const headDraft = (await generate(tokens.officeHeadA)).body;
+    const copy = (await generate(tokens.superAdmin)).body; // same office and period as the Office Head's draft
+    assert.equal(copy.private_copy, true);
+    assert.notEqual(copy.report_id, headDraft.report_id, 'the copy has its own row');
+    const [headRow] = await env.ds.query('SELECT generated_by, owner_id FROM reports WHERE report_id = $1', [headDraft.report_id]);
+    assert.equal(headRow.generated_by, USERS.headA, 'the Office Head\'s draft was not overwritten');
+    assert.equal(headRow.owner_id, null);
+
+    // Nobody but its owner sees it; the Office Head cannot publish it.
+    for (const token of [tokens.officeHeadA, tokens.executive]) {
+      assert.equal((await one(token, copy.report_id)).status, 404);
+      assert.equal((await list(token)).body.items.some((r) => r.report_id === copy.report_id), false);
+    }
+    assert.equal((await publish(tokens.officeHeadA, copy.report_id)).status, 404);
+    assert.equal((await publish(tokens.superAdmin, copy.report_id)).status, 403);
+    const otherAdmin = { id: randomUUID(), role: ROLES.SUPER_ADMIN };
+    assert.equal(canRead(otherAdmin, { ...headRow, owner_id: USERS.adminId, status: 'DRAFT' }), false, 'another Super Admin cannot read it');
+    assert.equal((await listReports(writer, otherAdmin, new URLSearchParams())).items.some((r) => r.report_id === copy.report_id), false);
+
+    // The official report is published as usual and is the only thing the Executive sees.
+    assert.equal((await publish(tokens.officeHeadA, headDraft.report_id)).status, 200);
+    assert.deepEqual((await list(tokens.executive)).body.items.map((r) => r.report_id), [headDraft.report_id]);
+    assert.equal((await one(tokens.officeHeadA, headDraft.report_id)).body.version, 1, 'the copy did not take a version number');
+
+    // A published report for the same period does not block saving the copy again; it refreshes the same copy.
+    const again = await generate(tokens.superAdmin);
+    assert.equal(again.status, 200);
+    assert.equal(again.body.report_id, copy.report_id);
+    const adminItems = (await list(tokens.superAdmin)).body.items.map((r) => r.report_id).sort();
+    assert.deepEqual(adminItems, [copy.report_id, headDraft.report_id].sort(), 'the Super Admin sees published reports plus their own copy');
+
+    // The owner downloads and deletes it.
+    const csv = await csvRoute(req('GET', `/reports/${copy.report_id}/export.csv`, { token: tokens.superAdmin }), { params: Promise.resolve({ id: copy.report_id }) });
+    assert.equal(csv.status, 200);
+    assert.equal((await remove(tokens.officeHeadA, copy.report_id)).status, 404);
+    assert.equal((await remove(tokens.superAdmin, copy.report_id)).status, 200);
+
+    // Whole Office is a private copy too, and the database refuses to make any private copy official.
+    const whole = (await generate(tokens.superAdmin, { wholeOffice: true, ...OCT })).body;
+    assert.equal(whole.private_copy, true);
+    await assert.rejects(env.ds.query(`UPDATE reports SET status = 'PUBLISHED', published_at = now(), published_by = $2 WHERE report_id = $1`, [whole.report_id, USERS.headA]), /reports_private_copy_ck/);
+  });
+
   it('CC030 AC3: a report is Draft or Published only; a published report cannot be replaced by a new version (410)', async () => {
     const v1 = (await generate(tokens.officeHeadA)).body;
     await publish(tokens.officeHeadA, v1.report_id);
@@ -505,6 +559,63 @@ describe('Reports through the routes (real database, runtime role)', () => {
     assert.equal((await list(tokens.superAdmin, '?status=PUBLISHED&period_type=custom')).body.total, 2);
     assert.equal((await list(tokens.superAdmin, '?page_size=1')).body.items.length, 1);
     assert.equal((await list(tokens.superAdmin, '?status=bogus')).status, 400);
+  });
+
+  it('filters both report kinds by office, type and status before pagination without widening access', async () => {
+    const a = (await generate(tokens.officeHeadA)).body;
+    const b = (await generate(tokens.officeHeadB, { officeId: OFFICE_B, ...OCT })).body;
+    await publish(tokens.officeHeadA, a.report_id);
+    await publish(tokens.officeHeadB, b.report_id);
+    const pa = randomUUID(); const pb = randomUUID(); const draft = randomUUID();
+    const ids = [pa, pb, draft];
+    try {
+      for (const [id, office, state] of [[pa, OFFICE_A, 'PUBLISHED'], [pb, OFFICE_B, 'PUBLISHED'], [draft, OFFICE_A, 'DRAFT']]) {
+        await env.ds.query(`INSERT INTO personal_reports (report_id, office_id, person_id, person_name, kind, period_from, period_to, status, figures, generated_at, published_at) VALUES ($1,$2,$3,'Test','transaction','2026-10-01','2026-10-31',$4,'{}'::jsonb,now(),$5)`, [id, office, randomUUID(), state, state === 'PUBLISHED' ? new Date() : null]);
+      }
+      const filtered = await list(tokens.superAdmin, `?office_id=${OFFICE_A}`);
+      assert.equal(filtered.body.total, 2);
+      assert.deepEqual(new Set(filtered.body.items.map((r) => r.report_id)), new Set([a.report_id, pa]));
+      const transaction = await list(tokens.superAdmin, `?office_id=${OFFICE_A}&report_type=transaction`);
+      assert.equal(transaction.body.total, 1);
+      assert.deepEqual(transaction.body.items.map((r) => r.report_id), [pa]);
+      const office = await list(tokens.superAdmin, `?office_id=${OFFICE_A}&report_type=service_transaction`);
+      assert.equal(office.body.total, 1);
+      assert.deepEqual(office.body.items.map((r) => r.report_id), [a.report_id]);
+      assert.equal((await list(tokens.superAdmin, `?office_id=${OFFICE_A}&report_type=transaction&status=DRAFT`)).body.total, 0);
+      assert.equal((await list(tokens.superAdmin, `?office_id=${OFFICE_A}&page_size=1`)).body.total, 2);
+      assert.deepEqual((await list(tokens.officeHeadA, '?report_type=transaction')).body.items.map((r) => r.report_id), [pa]);
+      assert.equal((await list(tokens.officeHeadA, `?office_id=${OFFICE_B}&report_type=transaction`)).status, 403);
+      assert.equal((await list(tokens.superAdmin, '?report_type=bogus')).status, 400);
+      const missingOffice = await listReports(writer, { role: ROLES.OFFICE_HEAD, officeId: null }, new URLSearchParams({ report_type: 'transaction' }));
+      assert.equal(missingOffice.total, 0);
+      assert.deepEqual(missingOffice.items, []);
+    } finally { await env.ds.query('DELETE FROM personal_reports WHERE report_id = ANY($1::uuid[])', [ids]); }
+  });
+
+  it('includes published person reports for Super Admin only and keeps drafts private', async () => {
+    const personA = randomUUID(); const personB = randomUUID(); const draft = randomUUID();
+    const ids = [personA, personB, draft];
+    const admin = { id: USERS.staffA, role: ROLES.SUPER_ADMIN };
+    const head = { id: USERS.staffA, role: ROLES.OFFICE_HEAD, officeId: OFFICE_A };
+    try {
+      for (const [id, office, status] of [[personA, OFFICE_A, 'PUBLISHED'], [personB, OFFICE_B, 'PUBLISHED'], [draft, OFFICE_A, 'DRAFT']]) {
+        await env.ds.query(`INSERT INTO personal_reports (report_id, office_id, person_id, person_name, kind, period_from, period_to, status, figures, generated_at, published_at) VALUES ($1,$2,$3,'Test','person','2026-10-01','2026-10-31',$4,'{}'::jsonb,now(),$5)`, [id, office, randomUUID(), status, status === 'PUBLISHED' ? new Date() : null]);
+      }
+      const all = await listReports(writer, admin, new URLSearchParams({ report_type: 'person', page_size: '1' }));
+      assert.equal(all.total, 2);
+      assert.equal(all.items.length, 1);
+      assert.equal(all.items[0].kind, 'person');
+      const filtered = await listReports(writer, admin, new URLSearchParams({ report_type: 'person', office_id: OFFICE_A }));
+      assert.deepEqual(filtered.items.map((row) => row.report_id), [personA]);
+      assert.equal((await listReports(writer, admin, new URLSearchParams())).items.some((row) => row.report_id === personB), true);
+      assert.equal((await listReports(writer, admin, new URLSearchParams({ report_type: 'person', status: 'DRAFT' }))).total, 0);
+      assert.equal((await listReports(writer, admin, new URLSearchParams({ report_type: 'person', period_type: 'custom' }))).total, 0);
+      assert.equal((await fetchPersonalReport(writer, admin, personA)).kind, 'person');
+      await assert.rejects(fetchPersonalReport(writer, admin, draft), (e) => e.status === 404);
+      await assert.rejects(fetchPersonalReport(writer, head, personA), (e) => e.status === 404);
+      await assert.rejects(listReports(writer, head, new URLSearchParams({ report_type: 'person' })), (e) => e.status === 403);
+      assert.equal((await listReports(writer, head, new URLSearchParams())).items.some((row) => ids.includes(row.report_id)), false);
+    } finally { await env.ds.query('DELETE FROM personal_reports WHERE report_id = ANY($1::uuid[])', [ids]); }
   });
 
   it('CC031: a report holds no per-staff figures', async () => {

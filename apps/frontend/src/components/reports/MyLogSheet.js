@@ -1,12 +1,13 @@
 'use client';
 
+import { transactionReportTable } from 'ccms-shared/report-tables';
 import { formatDateRange, formatDateTime } from '../../lib/ui/date-format.js';
-import { myLogNotedByTitle, myLogPreparedByText, myLogResultCounts, myLogRows, myLogShowNotedBy } from '../../lib/ui/my-log.js';
+import { myLogNotedByTitle, myLogPreparedByText, myLogResultCounts, myLogShowNotedBy } from '../../lib/ui/my-log.js';
 import { useState } from 'react';
 import DownloadReportMenu from './DownloadReportMenu.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
 import { downloadReportFile, transactionExport } from '../../lib/ui/report-download.js';
-import TableShell, { Table, Th } from '../ui/TableShell.js';
+import ReportTable from './ReportTable.js';
 import SignatureLines from './SignatureLines.js';
 
 /**
@@ -20,7 +21,6 @@ export default function MyLogSheet({ report, officeName = '', showActions = true
   const [error, setError] = useState('');
   const download = (kind) => downloadReportFile(transactionExport(report, { officeName, status }), kind).catch(() => setError('The report could not be downloaded. Please try again.'));
   const h = report.header;
-  const rows = myLogRows(report);
   const totals = report.totals ?? {};
   const resultCounts = myLogResultCounts(report);
   const preparedByText = myLogPreparedByText(report);
@@ -43,7 +43,7 @@ export default function MyLogSheet({ report, officeName = '', showActions = true
         </header>
         <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
           <div><dt className="inline font-semibold">Period: </dt><dd className="inline">{formatDateRange(h.from, h.to)}</dd></div>
-          <div><dt className="inline font-semibold">Generated: </dt><dd className="inline">{formatDateTime(h.generated_at)}</dd></div>
+          <div><dt className="inline font-semibold">Date created: </dt><dd className="inline" data-testid="my-log-date-created">{formatDateTime(h.generated_at) || '—'}</dd></div>
         </dl>
 
         <dl className="grid grid-cols-2 gap-x-6 gap-y-1 text-sm sm:grid-cols-4" data-testid="my-log-totals">
@@ -57,26 +57,8 @@ export default function MyLogSheet({ report, officeName = '', showActions = true
         </dl>
 
         {status === 'DRAFT' ? <p className="font-semibold text-amber-800">Draft: this report has not been published.</p> : null}
-        <TableShell className="transaction-report-grid">
-          <Table
-            label="Transaction Report"
-            minWidth="44rem"
-            head={<tr><Th>Transaction number</Th><Th>Service</Th><Th>Started</Th><Th>Ended</Th><Th align="right">Working time</Th><Th className="w-[12%]">Result</Th></tr>}
-          >
-            {rows.length === 0 ? (
-              <tr className="tr-row"><td className="td" colSpan={6}>No transactions in this period.</td></tr>
-            ) : rows.map((r) => (
-              <tr key={r.tracking_no} className="tr-row">
-                <td className="td td-id">{r.tracking_no}</td>
-                <td className="td td-medium">{r.service_name}</td>
-                <td className="td tabular-nums">{r.started}</td>
-                <td className="td tabular-nums">{r.ended}</td>
-                <td className="td text-right tabular-nums">{r.working_time}</td>
-                <td className="td">{r.outcome}</td>
-              </tr>
-            ))}
-          </Table>
-        </TableShell>
+        {/* The shared five-column table (ccms-shared/report-tables): the same in print, Word, CSV and Excel. */}
+        <ReportTable table={transactionReportTable(report)} label="Transaction Report" testId="transaction-report-table" emptyText="No transactions in this period." />
         <p className="text-xs text-ink-muted">{report.basis}</p>
 
         <SignatureLines preparedByText={preparedByText} notedByTitle={notedByTitle} showNotedBy={myLogShowNotedBy(report)} />

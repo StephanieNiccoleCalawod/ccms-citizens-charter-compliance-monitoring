@@ -85,7 +85,7 @@ describe('Add Account and Edit Account', () => {
     assert.equal(body.role, ROLES.EXECUTIVE);
     assert.deepEqual(Object.keys(accountBody(accountToForm(ACCOUNT), { officeBound: true })).sort(), ['email', 'employee_no', 'full_name', 'office_id', 'position', 'role']);
     assert.match(accounts, /function changeRole\(role\)/);
-    assert.match(accounts, /\{!form\.id \? \(\s*<PasswordField/);
+    assert.match(accounts, /\{!form\.id && !clerkMode\.passwordOptional \? \(\s*<PasswordField/);
   });
 
   it('a position over the limit is refused before sending, and the service\'s own message is shown under the field', () => {
@@ -163,7 +163,11 @@ describe('the one Search box covers position too', () => {
   });
 
   it('does not fetch more than the existing flow: one request per page of the search, with the filter applied by the service', () => {
+    // The list uses one request per page, with no speculative lookup after an unclear save.
+    const load = accounts.slice(accounts.indexOf('const load = useCallback'), accounts.indexOf('}, [appliedQuery, role, office_id, status]);'));
+    assert.equal((load.match(/accountsParams\(/g) ?? []).length, 1);
     assert.equal((accounts.match(/accountsParams\(/g) ?? []).length, 1);
+    assert.doesNotMatch(accounts, /async function savedAlready\(email/);
     assert.doesNotMatch(accounts, /\.filter\([^)]*position/, 'no filtering of the loaded list in the browser');
   });
 });

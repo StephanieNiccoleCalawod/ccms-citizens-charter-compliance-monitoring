@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import ErrorBanner from '../../components/feedback/ErrorBanner.js';
 import PageBack from '../../components/ui/PageBack.js';
 import { BRAND } from '../../lib/constants/brand.js';
+import { DASHBOARD_PATH } from 'ccms-shared/nav';
 import { ROLE_NOT_RECOGNIZED, ROLE_NOT_RECOGNIZED_MESSAGE } from '../../lib/auth/guards.js';
 import { NOT_INVITED, clearToken, refreshSession, revokeServerSession, sessionRejection, signIn } from '../../lib/auth/session.js';
 import { LOGIN_NOTICES, noticeAfterRetry, parseLoginNotice } from '../../lib/auth/sign-out-flow.js';
@@ -57,7 +58,7 @@ export default function LoginPage() {
         if (user) {
           // A client-side navigation (not a full page reload, which would flash a blank page before the
           // Dashboard's own chrome has a chance to paint): the token is already in memory from refreshSession().
-          router.push('/');
+          router.push(DASHBOARD_PATH);
           return;
         }
         // A session whose role is not recognized was dropped: say why and keep the form here.
@@ -82,7 +83,7 @@ export default function LoginPage() {
     setError(null);
     try {
       await signIn(email, password);
-      router.push('/');
+      router.push(DASHBOARD_PATH);
     } catch (err) {
       setError(err.message);
       setBusy(false);

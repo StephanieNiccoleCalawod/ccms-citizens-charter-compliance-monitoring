@@ -1,5 +1,6 @@
 'use client';
 
+import { firstInvalidIn, resubmitForm, showActionFailure, showActionSuccess, showInvalidForm } from '../../../lib/ui/action-result.js';
 import SubmitButton from '../../../components/ui/SubmitButton.js';
 import { notify } from '../../../lib/ui/notify.js';
 import { saveFailureMessage, savedMessage } from '../../../lib/ui/save-feedback.js';
@@ -93,12 +94,6 @@ function ServiceDetail({ user, id }) {
   const { service, standards, documents } = state;
   const current = service?.current_standard ?? null;
 
-  // A failed save: the field errors go under their fields and one notification says it failed; the form stays open as it was.
-  function failWith(err, setErrors) {
-    setErrors(err.details && Object.keys(err.details).length > 0 ? err.details : {});
-    notify.error(saveFailureMessage(err, err.message));
-  }
-
   function saveService(event) {
     event.preventDefault();
     return once(async () => {
@@ -108,12 +103,20 @@ function ServiceDetail({ user, id }) {
         await apiFetch(`${API}/services/${id}`, { method: 'PUT', body: formToBody(editForm, false) });
         clearCatalogueCache();
         setEditForm(null);
-        notify.success(savedMessage('Service', 'updated')); // only after the server confirmed
+        showActionSuccess({ title: 'Service updated', message: `${editForm.service_name?.trim() || 'The service'} was saved.` }); // only after the server confirmed
         await reload();
       } catch (err) {
         const { details, message } = serviceSaveError(err); // the code is never sent on an edit; 403 and server failures get safe messages
         setEditErrors(details);
-        notify.error(saveFailureMessage(err, message));
+        // An edit of the same service is safe to send again.
+        showActionFailure({
+          title: 'Unable to save service',
+          err: details && Object.keys(details).length ? { ...err, message: err?.message, details } : err,
+          message,
+          focus: firstInvalidIn('edit-service-form'),
+          retry: resubmitForm('edit-service-form'),
+          repeatable: true,
+        });
       } finally {
         setSaving(false);
       }
@@ -140,7 +143,7 @@ function ServiceDetail({ user, id }) {
     };
     if (Object.keys(problems).length > 0) {
       setStandardErrors(problems);
-      notify.error(saveFailureMessage({ status: 400, details: problems }));
+      showInvalidForm({ title: 'Unable to add standard version', focus: firstInvalidIn('standard-form') });
       return undefined;
     }
     return once(async () => {
@@ -149,13 +152,14 @@ function ServiceDetail({ user, id }) {
       try {
         await apiFetch(`${API}/services/${id}/standards`, { method: 'POST', body: standardToBody(standard) });
         setStandard({ ...EMPTY_STANDARD });
-        notify.success(savedMessage('Standard version', 'created'));
+        showActionSuccess({ title: 'Standard version added', message: 'The new standard version was saved.' });
         await reload();
       } catch (err) {
         // Keep what was typed; the service's errors may be keyed with or without a "standard." prefix.
         const details = Object.fromEntries(Object.entries(err.details ?? {}).map(([key, message]) => [key.replace(/^standard./, ''), message]));
         setStandardErrors(details);
-        notify.error(saveFailureMessage(err, err.message));
+        // A second copy of the same version would be refused (one per start date), so Try again is safe.
+        showActionFailure({ title: 'Unable to add standard version', err: Object.keys(details).length ? { ...err, message: err?.message, details } : err, message: err.message, focus: firstInvalidIn('standard-form'), retry: resubmitForm('standard-form') });
       } finally {
         setSaving(false);
       }
@@ -166,7 +170,7 @@ function ServiceDetail({ user, id }) {
     event.preventDefault();
     if (doc.document_name.trim() === '') {
       setDocErrors({ document_name: 'Enter the document name.' });
-      notify.error(saveFailureMessage({ status: 400, details: { document_name: 'x' } }));
+      showInvalidForm({ title: 'Unable to save document', focus: firstInvalidIn('doc-form') });
       return undefined;
     }
     return once(async () => {
@@ -177,10 +181,12 @@ function ServiceDetail({ user, id }) {
         if (doc.document_id) await apiFetch(`${API}/services/${id}/documents/${doc.document_id}`, { method: 'PUT', body });
         else await apiFetch(`${API}/services/${id}/documents`, { method: 'POST', body });
         setDoc(null);
-        notify.success(savedMessage('Document', doc.document_id ? 'updated' : 'created'));
+        showActionSuccess({ title: doc.document_id ? 'Document updated' : 'Document added', message: `${doc.document_name.trim()} was saved.` });
         await reload();
       } catch (err) {
-        failWith(err, setDocErrors);
+        setDocErrors(err.details && Object.keys(err.details).length > 0 ? err.details : {});
+        // An edit is safe to send again; a new document is not looked up first, so an unclear failure asks to check the list.
+        showActionFailure({ title: 'Unable to save document', err, message: err.message, focus: firstInvalidIn('doc-form'), retry: resubmitForm('doc-form') });
       } finally {
         setSaving(false);
       }
@@ -501,7 +507,7 @@ function ServiceDetail({ user, id }) {
               </ul>
             )}
             {isAdmin ? (
-              <form onSubmit={addStandard} noValidate className="mt-5 border-t border-slate-200 pt-5">
+              <form id="standard-form" onSubmit={addStandard} noValidate className="mt-5 border-t border-slate-200 pt-5">
                 <h3 className="font-sans text-base font-bold text-slate-900">Add New Version</h3>
                 <p className="mt-1 text-xs text-slate-500">
                   Fields marked <span className="font-bold text-red-700">*</span> are required.

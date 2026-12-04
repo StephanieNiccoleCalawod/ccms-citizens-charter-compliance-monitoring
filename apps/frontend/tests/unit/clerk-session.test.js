@@ -326,7 +326,10 @@ describe('Clerk access screen (Accounts > Clerk Sign-in Access)', () => {
     assert.deepEqual(accountPasswordMode({ provider: 'dual', clerkOn: true }), { passwordOptional: true });
     assert.deepEqual(accountPasswordMode({ provider: 'clerk', clerkOn: true }), { passwordOptional: true });
     const page = readFileSync(new URL('../../src/app/accounts/page.js', import.meta.url), 'utf8');
-    assert.ok(page.includes('required={!clerkMode.passwordOptional}'));
+    // Clerk on: no password field or guidance on Add Account (an empty password is sent); legacy: required, as before.
+    assert.match(page, /\{!form\.id && !clerkMode\.passwordOptional \? \(\s*<PasswordField[\s\S]*?required\s*\n\s*label="Initial password"/);
+    assert.ok(!page.includes('Initial password (optional)'));
+    assert.ok(!page.includes('Leave it empty if the person will sign in with their PUP account'));
     assert.ok(page.includes("!(clerkMode.passwordOptional && !form.password)"), 'an empty password skips the local check only in Clerk mode');
   });
 });

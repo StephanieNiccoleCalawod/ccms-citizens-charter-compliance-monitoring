@@ -1,5 +1,6 @@
 'use client';
 
+import { firstInvalidIn, showActionFailure, showActionSuccess, showInvalidForm } from '../../lib/ui/action-result.js';
 import { useCallback, useEffect, useState } from 'react';
 import ConfirmDialog from '../../components/dialogs/ConfirmDialog.js';
 import DiscardChangesDialog from '../../components/dialogs/DiscardChangesDialog.js';
@@ -9,9 +10,7 @@ import { FieldError } from '../../components/forms/Field.js';
 import Modal from '../../components/modals/Modal.js';
 import { DAY_NAMES } from '../../lib/api/calendar.js';
 import { getCampusSchedule, getOfficeSchedule, saveCampusSchedule, saveOfficeSchedule } from '../../lib/api/office-schedule.js';
-import { notify } from '../../lib/ui/notify.js';
 import { CAMPUS_SCOPE, inWeekOrder, sameRows, saveFailure, toDays, toRows, validateRows } from '../../lib/ui/office-schedule.js';
-import { saveFailureMessage } from '../../lib/ui/save-feedback.js';
 import { useDiscardGuard } from '../../lib/ui/useDiscardGuard.js';
 import { useSingleSubmit } from '../../lib/ui/useSingleSubmit.js';
 import {
@@ -127,24 +126,32 @@ export default function WorkingHoursModal({ scopes, initialScope, onClose, onSav
     const problems = validateRows(rows);
     if (Object.keys(problems).length > 0) {
       setErrors(problems); // what was typed stays; nothing is sent
-      notify.error(saveFailureMessage({ status: 400, details: problems }));
+      showInvalidForm({ title: 'Unable to save working hours', focus: firstInvalidIn('working-hours-form') });
       return;
     }
     setConfirmOpen(true);
   }
 
+  // One result dialog per failure. The conflict panel (with its reload) and the field marks stay in the form.
   function failed(err) {
     const failure = saveFailure(err);
+    const focus = firstInvalidIn('working-hours-form');
     if (failure.kind === 'conflict') {
       setConflict(failure);
-      notify.error('This schedule was changed by someone else. Nothing was saved.');
+      // Sending the same thing again would be refused the same way: Try again returns to the form and its reload.
+      showActionFailure({ title: 'Unable to save working hours', err: { status: 409 }, message: 'This schedule was changed by someone else. Nothing was saved. Reload it, then save again.', focus });
     } else if (failure.kind === 'invalid') {
       setErrors(failure.fieldErrors);
-      setSaveError(failure.message);
-      notify.error(saveFailureMessage({ status: 400, details: failure.fieldErrors }));
+      showActionFailure({ title: 'Unable to save working hours', err: { status: 400, details: failure.fieldErrors }, focus });
     } else {
-      setSaveError(failure.message);
-      notify.error(saveFailureMessage(err, failure.message));
+      // An uncertain save must be checked manually before another attempt.
+      showActionFailure({
+        title: 'Unable to save working hours',
+        err,
+        message: failure.message,
+        focus,
+        retry: confirmSave,
+      });
     }
   }
 
@@ -155,7 +162,7 @@ export default function WorkingHoursModal({ scopes, initialScope, onClose, onSav
         if (isCampus) await saveCampusSchedule(toCampusDays(rows));
         else await saveOfficeSchedule(target, { version: load.version, days: toDays(rows) });
         setConfirmOpen(false);
-        notify.success('Working hours saved and published.');
+        showActionSuccess({ title: 'Working hours published', message: `${isCampus ? 'The campus working hours were' : `${officeName}'s working hours were`} saved and published.` });
         await onSaved({ scope: target, campus: isCampus });
       } catch (err) {
         setConfirmOpen(false);

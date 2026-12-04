@@ -161,15 +161,15 @@ describe('wiring: Service Detail Report is not offered in the Generate Report mo
   const reportsPage = read('src/components/reports/ReportsPage.js');
   const reportView = read('src/components/reports/ReportView.js');
 
-  it('the Report Type selector offers exactly Office Report and Report by Person', () => {
-    assert.match(reportsPage, /\[\{ value: 'office', label: 'Office Report' \}, \{ value: 'person', label: 'Report by Person' \}\]/);
+  it('the Report Type selector offers exactly Service Transaction Report and Report by Person', () => {
+    assert.match(reportsPage, /\[\{ value: 'office', label: 'Service Transaction Report' \}, \{ value: 'person', label: 'Report by Person' \}\]/);
     assert.doesNotMatch(reportsPage, /Service Detail Report/i);
     assert.doesNotMatch(reportsPage, /service_detail/);
     assert.doesNotMatch(reportsPage, /ServiceDetailReport/);
     assert.doesNotMatch(reportsPage, /service-detail-report-form/);
   });
 
-  it('Office Report keeps its Service dropdown (Whole Service or a named service) for Office Heads', () => {
+  it('Service Transaction Report keeps its Service dropdown (Whole Service or a named service) for Office Heads', () => {
     assert.match(reportsPage, /id="rf-service"/);
     assert.match(reportsPage, /placeholder="Whole Service"/);
   });

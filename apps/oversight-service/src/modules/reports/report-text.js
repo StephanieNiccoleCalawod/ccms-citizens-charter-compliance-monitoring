@@ -39,27 +39,5 @@ export function publishedSentence(report) {
   return `${report.published_by_name ? `${report.published_by_name}, ` : ''}${formatDateTime(report.published_at)}`;
 }
 
-export const REPORT_NOTES = [
-  'Received counts transactions by start date; On time and Late count completed transactions by end date.',
-  'Late (auto-closed): transactions closed automatically after exceeding the standard; these are included in Late.',
-  'Auto-closed (unclaimed): open transactions closed automatically without completion.',
-  'Open now: transactions still in progress or on hold when the report was generated. Not in student registry: client references not matched in the student registry.',
-  'Queue wait: minutes from taking a queue ticket to the start of the transaction, for transactions started with a ticket. It is not part of compliance.',
-];
-
-const num = (v) => (v === null || v === undefined ? '-' : Number(v).toLocaleString('en-PH'));
-export const FIGURE_HEADS = ['Received', 'On time', 'Late', 'On-time rate', 'Finished early'];
-
-/** The rows of the screen's figures table: label, the ten figures as text, and whether it is the total row. */
-export function figureRows(report) {
-  const row = (label, b, total) => ({
-    label, total,
-    cells: [
-      num(b.received), num(b.results?.on_time), num(b.results?.late_total),
-      b.results?.on_time_rate === null || b.results?.on_time_rate === undefined ? 'No rate yet' : `${b.results.on_time_rate}%`,
-      b.finished_early?.percent == null ? '-' : `${b.finished_early.count} (${b.finished_early.percent}%)`,
-    ],
-  });
-  const f = report.figures ?? {};
-  return [...(f.services ?? []).map((s) => row([!report.office_id && s.office_name, s.service_name ?? 'Service (name not available)'].filter(Boolean).join(' — '), s, false)), row('Total (all services)', f.total ?? {}, true)];
-}
+// The notes under the table and the table itself are shared with the screen and the printed page (ccms-shared/report-tables).
+export { OFFICE_REPORT_NOTES as REPORT_NOTES } from 'ccms-shared/report-tables';

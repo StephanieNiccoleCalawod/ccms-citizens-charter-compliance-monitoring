@@ -72,6 +72,8 @@ export function nextEmailErrorsOnChange(fieldErrors, nextEmail) {
 /** Updates fieldErrors on Email blur after user interaction. */
 export function nextEmailErrorsOnBlur(fieldErrors, email, interacted = true) {
   if (!interacted) return fieldErrors;
+  // A valid-looking address can still be taken. Keep the server error until the user edits it.
+  if (fieldErrors?.email === EMAIL_TAKEN_MESSAGE) return fieldErrors;
   const problem = accountEmailError(email);
   const next = { ...(fieldErrors ?? {}) };
   if (problem) next.email = problem;

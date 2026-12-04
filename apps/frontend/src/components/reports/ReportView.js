@@ -2,10 +2,11 @@
 
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { notify } from '../../lib/ui/notify.js';
+import { showActionFailure, showActionSuccess } from '../../lib/ui/action-result.js';
 import { ROLES } from 'ccms-shared/roles';
 import { createPersonalReport, getMyLog, getPersonalReport, getReport, getSubmissionWindow, publishPersonalReport, publishOfficePreview, publishReport, saveExistingOfficeReport, saveOfficeReport } from '../../lib/api/reports.js';
 import { getCachedOffices } from '../../lib/api/catalogue.js';
+import { peopleReportAllOffices } from 'ccms-shared/report-tables';
 import { failureMessage, submissionWindowStatus } from '../../lib/ui/reports.js';
 import { downloadReportFile, personExport, transactionExport } from '../../lib/ui/report-download.js';
 import DownloadReportMenu from './DownloadReportMenu.js';
@@ -39,9 +40,10 @@ function OfficeReportView({ user, entry, router }) {
       setViewedReport({ kind: 'office', report: saved, generatedBy: entry.generatedBy });
       setReport(saved);
       router.replace(`/reports/view?report=${encodeURIComponent(saved.report_id)}`);
-      notify.result({ variant: 'success', title: 'Report saved', message: 'The Office Report was saved.' });
+      showActionSuccess({ title: 'Report saved', message: 'The Service Transaction Report was saved.' });
     } catch (failure) {
-      notify.result({ variant: 'error', title: 'Couldn’t save report', message: failureMessage(failure) });
+      // A failed response may follow a completed save. Check the report before submitting again.
+      showActionFailure({ title: 'Unable to save report', err: failure, message: failureMessage(failure), retry: save });
     } finally { savingRef.current = false; setSaving(false); }
   }
 
@@ -54,9 +56,10 @@ function OfficeReportView({ user, entry, router }) {
       setViewedReport({ kind: 'office', report: published, generatedBy: entry.generatedBy });
       setReport(published);
       router.replace(`/reports/view?report=${encodeURIComponent(published.report_id)}`);
-      notify.result({ variant: 'success', title: 'Report published', message: 'The Office Report was published.' });
+      showActionSuccess({ title: 'Report published', message: 'The Service Transaction Report was published.' });
     } catch (failure) {
-      notify.result({ variant: 'error', title: 'Could not publish report', message: failureMessage(failure) });
+      // An uncertain publication must be checked before another attempt.
+      showActionFailure({ title: 'Unable to publish report', err: failure, message: failureMessage(failure), retry: publish });
     } finally { savingRef.current = false; setSaving(false); }
   }
 
@@ -100,9 +103,19 @@ function PeopleReportView({ user, entry }) {
   const [confirmUpload, setConfirmUpload] = useState(false);
   const [uploading, setUploading] = useState(false);
   const { officeName, personName, generatedBy } = entry;
+  // All offices (Super Admin): each person's office name comes from the Core office catalogue, for the Office column of
+  // the sheet and of every download alike.
+  const allOffices = peopleReportAllOffices(report);
+  const [officeNames, setOfficeNames] = useState(null);
+  useEffect(() => {
+    if (!allOffices) return undefined;
+    let live = true;
+    getCachedOffices().then((items) => { if (live) setOfficeNames(new Map((items ?? []).map((o) => [String(o.office_id).toLowerCase(), o.office_name]))); }).catch(() => {});
+    return () => { live = false; };
+  }, [allOffices]);
 
   function download(kind) {
-    downloadReportFile(personExport(report, { officeName, personName, generatedBy, status: saved?.status }), kind).catch(() => setError('The report could not be downloaded. Please try again.'));
+    downloadReportFile(personExport(report, { officeName, personName, generatedBy, status: saved?.status, officeNames }), kind).catch(() => setError('The report could not be downloaded. Please try again.'));
   }
 
   async function upload() {
@@ -115,11 +128,12 @@ function PeopleReportView({ user, entry }) {
       setSaved(next.persisted);
       setViewedReport(next);
       resetReportsListToFirstPage(true);
-      setNotice('Your personal report is now uploaded.');
       setConfirmUpload(false);
+      showActionSuccess({ title: 'Report published', message: 'Your personal report is now uploaded.' });
     } catch (failure) {
-      setError(failureMessage(failure));
       setConfirmUpload(false);
+      // An uncertain publication must be checked before another attempt.
+      showActionFailure({ title: 'Unable to publish report', err: failure, message: failureMessage(failure), retry: upload });
     } finally {
       setUploading(false);
     }
@@ -135,7 +149,7 @@ function PeopleReportView({ user, entry }) {
           <DownloadReportMenu testId="people-download-menu" onCsv={() => download('csv')} onXlsx={() => download('xlsx')} onDocx={() => download('docx')} />
         </div>
       </div>
-      <PeopleReportSheet report={report} officeName={officeName} personName={personName} generatedBy={generatedBy} status={saved?.status} publishedAt={saved?.publishedAt} />
+      <PeopleReportSheet report={report} officeName={officeName} personName={personName} generatedBy={generatedBy} status={saved?.status} publishedAt={saved?.publishedAt} officeNames={officeNames} />
       <ConfirmDialog open={confirmUpload} title="Upload this personal report?" confirmLabel="Upload" busy={uploading} busyLabel="Uploading..." onConfirm={upload} onCancel={() => setConfirmUpload(false)}
         message="Uploading publishes this generated report. Its figures and period cannot be changed afterward." />
     </div>
@@ -227,14 +241,15 @@ function StaffTransactionReportView({ entry, router, onPersisted }) {
     try {
       const next = await createPersonalReport({ from, to, kind: 'transaction', reportId: saved?.reportId });
       updateEntry(next);
-      notify.result({ variant: 'success', title: 'Draft saved', message: 'Transaction Report saved as a draft.' });
+      showActionSuccess({ title: 'Report saved', message: 'Transaction Report saved as a draft.' });
     } catch (failure) {
       const message = failureMessage(failure);
       if (failure?.code === 'PERSONAL_REPORT_DRAFT_EXISTS' && failure?.details?.existing_report_id) {
         setConflictDraftId(failure.details.existing_report_id);
         setConflictMessage(message);
       }
-      notify.result({ variant: 'error', title: 'Couldn’t save draft', message });
+      // The server keeps one draft per date range (DRAFT_EXISTS), so a second save cannot make a copy: Try again is safe.
+      showActionFailure({ title: 'Unable to save draft', err: failure, message, retry: saveDraft });
     } finally {
       actionRef.current = false;
       setAction('');
@@ -255,14 +270,14 @@ function StaffTransactionReportView({ entry, router, onPersisted }) {
       }
       const updated = await publishPersonalReport(active.reportId);
       updateEntry(updated);
-      notify.result({ variant: 'success', title: 'Report published', message: 'Transaction Report published.' });
+      showActionSuccess({ title: 'Report published', message: 'Transaction Report published.' });
     } catch (failure) {
       const message = failureMessage(failure);
       if (failure?.code === 'PERSONAL_REPORT_DRAFT_EXISTS' && failure?.details?.existing_report_id) {
         setConflictDraftId(failure.details.existing_report_id);
         setConflictMessage(message);
       }
-      notify.result({ variant: 'error', title: 'Couldn’t publish report', message });
+      showActionFailure({ title: 'Unable to publish report', err: failure, message, retry: publish });
     } finally {
       actionRef.current = false;
       setAction('');
@@ -373,7 +388,7 @@ export default function ReportView({ user }) {
             report: saved.figures ?? saved.report,
             officeName,
             personName: saved.person_name ?? user.fullName,
-            generatedBy: user.fullName,
+            generatedBy: saved.person_name ?? user.fullName,
             persisted: { reportId: saved.report_id, status: saved.status, publishedAt: saved.published_at },
           };
         }

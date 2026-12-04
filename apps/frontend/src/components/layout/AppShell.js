@@ -246,7 +246,7 @@ export default function AppShell({ title, subtitle, eyebrow, breadcrumb, headerR
       <aside
         id="app-sidebar"
         aria-label="Sidebar"
-        className={`font-sans fixed inset-y-0 left-0 z-40 w-64 shrink-0 bg-pup-maroon text-white transition-[transform,width] duration-200 md:sticky md:top-0 md:z-auto md:h-screen md:translate-x-0 md:self-start ${
+        className={`font-sans fixed inset-y-0 left-0 z-40 w-64 shrink-0 bg-maroon-900 text-white transition-[transform,width] duration-200 md:sticky md:top-0 md:z-auto md:h-screen md:translate-x-0 md:self-start ${
           menuOpen ? 'translate-x-0' : '-translate-x-full'
         } ${drawerHidden ? 'invisible md:visible' : ''} ${iconOnly ? 'md:w-[72px]' : 'md:w-64'}`}
       >
@@ -254,7 +254,7 @@ export default function AppShell({ title, subtitle, eyebrow, breadcrumb, headerR
         <div className="flex h-full flex-col overflow-y-auto">
           {/* Branding Header */}
           <div
-            className={`flex h-16 shrink-0 border-b border-white/10 bg-pup-maroon transition-all duration-200 ${
+            className={`flex h-16 shrink-0 border-b border-white/10 bg-maroon-900 transition-all duration-200 ${
               iconOnly
                 ? 'items-center justify-center px-2'
                 : 'items-center px-4'
@@ -296,7 +296,7 @@ export default function AppShell({ title, subtitle, eyebrow, breadcrumb, headerR
                             aria-current={active ? 'page' : undefined}
                             title={item.label}
                             onClick={() => setMenuOpen(false)}
-                            className={`group relative flex h-[38px] items-center rounded-lg text-sm font-medium transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:ring-offset-2 focus-visible:ring-offset-pup-maroon ${
+                            className={`group relative flex h-[38px] items-center rounded-lg text-sm font-medium transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:ring-offset-2 focus-visible:ring-offset-maroon-900 ${
                               active
                                 ? 'bg-pup-maroon-active text-white shadow-sm font-semibold'
                                 : 'text-white/90 hover:bg-pup-maroon-active/60 hover:text-white'
