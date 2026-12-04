@@ -151,7 +151,7 @@ export async function insertTransaction(ds, over = {}) {
   trackingCounter += 1;
   const row = {
     transaction_id: randomUUID(),
-    tracking_no: `PUP-OSAS-20260101-${String(trackingCounter).padStart(4, '0')}-${randomUUID().slice(0, 4)}`,
+    tracking_no: `PUP-OSAS-20260101-${String(trackingCounter).padStart(4, '0')}-a${randomUUID().slice(0, 3)}`,
     service_id: SERVICE_A,
     service_code: 'PUP-OSAS-TOR-001',
     service_name: 'Transcript of Records',
