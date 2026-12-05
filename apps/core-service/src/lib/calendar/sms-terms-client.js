@@ -146,7 +146,10 @@ export function parseSmsCatalogue(body) {
       }
     }
   }
-  return { terms, deleted, revision, watermark, versioned: revision !== null && watermark !== null };
+  const complete = !Array.isArray(body) && body.count === list.length && body.total_count === list.length
+    && body.complete !== false && !body.nextCursor && !body.next_cursor && !body.next_page && !body.has_more
+    && body.pagination == null;
+  return { terms, deleted, revision, watermark, versioned: revision !== null && watermark !== null, complete };
 }
 
 /** The live terms of a checked answer (what callers have always read). */

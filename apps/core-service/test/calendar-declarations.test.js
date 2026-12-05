@@ -1,3 +1,4 @@
+import { seedVerifiedFmsTerm } from './verified-fms-fixture.js';
 // EB6: GET /declarations (the snapshot pull route: FMS schema 3 pages for FMS keys, cal-1.0 for SMS keys).
 import { strict as assert } from 'node:assert';
 import { after, before, beforeEach, describe, it } from 'node:test';
@@ -13,6 +14,7 @@ let machineKey;
 let smsKey;
 before(async () => {
   env = await setupTestEnv();
+  await seedVerifiedFmsTerm(env.ds);
   assert.equal((await putSchedule(req('PUT', '/schedule', { token: tokens.superAdmin, body: { days: CHARTER_DAYS } }))).status, 200);
   await env.ds.query(`INSERT INTO catalogue_settings (id) VALUES (1) ON CONFLICT DO NOTHING`);
   await env.ds.query(`UPDATE catalogue_settings SET applies_to_enabled = true`);

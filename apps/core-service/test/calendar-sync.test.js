@@ -1,3 +1,4 @@
+import { seedVerifiedFmsTerm } from './verified-fms-fixture.js';
 // CC018 (calendar sharing) and TT2 (mock FMS and Audit), end to end with the mocks from mocks/.
 import { strict as assert } from 'node:assert';
 import { after, before, beforeEach, describe, it } from 'node:test';
@@ -37,10 +38,16 @@ after(async () => {
   await audit?.close();
   await env?.teardown();
 });
-beforeEach(async () => {
+beforeEach(async (context) => {
   await env.ds.query('DELETE FROM sync_log');
   await env.ds.query('DELETE FROM calendar_exceptions');
+  await env.ds.query('DELETE FROM sms_term_reconciliation_history');
+  await env.ds.query('DELETE FROM sms_term_removal_markers');
+  await env.ds.query('DELETE FROM sms_term_authority');
+  await env.ds.query('DELETE FROM sms_catalogue_state');
   await env.ds.query('DELETE FROM term_dates');
+  if (!/term/i.test(context.name)) await seedVerifiedFmsTerm(env.ds);
+  await env.ds.query("DELETE FROM sync_log WHERE entity_type='term_snapshot'");
   fms.state.fail = false;
   audit.state.fail = false;
   fms.state.received = [];
@@ -53,7 +60,12 @@ const rows = () => env.ds.query('SELECT sync_id, consumer_system, event_type, st
 const rowOf = async (consumer) => (await rows()).find((r) => r.consumer_system === consumer);
 // Inside the FMS term (2026-08-17 to 2026-12-22): FMS receives only dates of its term.
 const holiday = (date = '2026-12-08') => ({ exception_date: date, exception_type: 'REGULAR_HOLIDAY', description: 'Feast of the Immaculate Conception' });
-const save = async (body = holiday()) => postException(req('POST', '/exceptions', { token: tokens.superAdmin, body }));
+// This legacy dispatcher suite isolates entry events; the snapshot suite verifies term snapshot delivery.
+const save = async (body = holiday()) => {
+  const response=await postException(req('POST','/exceptions',{token:tokens.superAdmin,body}));
+  await env.ds.query("DELETE FROM sync_log WHERE entity_type='term_snapshot'");
+  return response;
+};
 const ack = (syncId, opts = { key: SERVICE_KEY }) => ackRoute(req('POST', '/sync/ack', { ...opts, body: { sync_id: syncId } }));
 const status = async (token = tokens.superAdmin) => (await statusRoute(req('GET', '/sync/status', { token }))).json();
 const mockAck = async (syncId) => (await fetch(`${auditUrl}/ack`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sync_id: syncId }) })).json();

@@ -1,3 +1,4 @@
+import { seedVerifiedFmsTerm } from './verified-fms-fixture.js';
 import { strict as assert } from 'node:assert';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
@@ -13,7 +14,7 @@ import { migrateSprint4Core } from '../src/lib/migrations/sprint4-critical.js';
 
 let env;
 const actor = { id: randomUUID(), role: 'super_admin' };
-before(async () => { env = await setupTestEnv(); });
+before(async () => { env = await setupTestEnv(); await seedVerifiedFmsTerm(env.ds); });
 after(async () => { await env?.teardown(); });
 const entry = (over = {}) => ({ exception_date: '2026-10-07', exception_type: 'SUSPENSION', description: 'Class/work announcement', ...over });
 async function call(handler, method, path, body, token = tokens.superAdmin, context) {

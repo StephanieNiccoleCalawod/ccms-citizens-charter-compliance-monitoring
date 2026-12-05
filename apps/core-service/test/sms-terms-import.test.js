@@ -17,6 +17,10 @@ after(async () => env?.teardown());
 beforeEach(async () => {
   await env.ds.query('DELETE FROM sync_log');
   await env.ds.query('DELETE FROM calendar_exceptions');
+  await env.ds.query('DELETE FROM sms_term_reconciliation_history');
+  await env.ds.query('DELETE FROM sms_term_removal_markers');
+  await env.ds.query('DELETE FROM sms_term_authority');
+  await env.ds.query('DELETE FROM sms_catalogue_state');
   await env.ds.query('DELETE FROM term_dates');
   await env.ds.query('DELETE FROM audit_outbox');
 });
@@ -24,7 +28,8 @@ beforeEach(async () => {
 const on = { SMS_TERMS_ENABLED: 'true', SMS_URL: 'https://sms.example', SMS_SERVICE_TOKEN: 'scms-test-key' };
 const smsTerm = (term_code, start_date, end_date) => ({ term_code, academic_year: '2026-2027', semester_number: 1, semester_label: 'x', display_label: `AY ${term_code}`, start_date, end_date, status: 'ACTIVE' });
 const SMS = [smsTerm('2026-1S', '2026-08-17', '2026-12-12'), smsTerm('2026-2S', '2027-01-05', '2027-05-28'), smsTerm('2026-MIDYEAR', '2027-06-01', '2027-07-31')];
-const reply = (list, status = 200) => async () => new Response(JSON.stringify({ statusCode: status, count: list.length, data: list }), { status });
+let revision=0;
+const reply = (list, status = 200) => async () => new Response(JSON.stringify({statusCode:status,count:list.length,total_count:list.length,revision:++revision,watermark:new Date(Date.UTC(2026,11,4)+revision*1000).toISOString(),data:list}),{status});
 const run = (list = SMS, opts = {}) => importSmsTerms(env.ds, { env: on, fetchImpl: reply(list), ...opts });
 const stored = () => env.ds.query(`SELECT term_name, start_date::text AS s, end_date::text AS e FROM term_dates ORDER BY start_date`);
 const snapshots = () => env.ds.query(`SELECT entity_id, status, payload FROM sync_log WHERE event_type = 'TERM_SNAPSHOT' AND status = 'PENDING' ORDER BY created_at`);
@@ -46,8 +51,8 @@ describe('import of the terms SMS owns', () => {
       { term_name: '2026-2S', s: '2027-01-05', e: '2027-05-28' },
       { term_name: '2026-MIDYEAR', s: '2027-06-01', e: '2027-07-31' },
     ]);
-    const events = await env.ds.query(`SELECT payload FROM audit_outbox WHERE payload->>'action' = 'TERM_ADDED'`);
-    assert.equal(events.length, 3);
+    const events = await env.ds.query(`SELECT payload FROM audit_outbox WHERE payload->>'action' = 'SMS_TERMS_RECONCILED'`);
+    assert.equal(events.length, 1);
     assert.equal(events[0].payload.actor_user_id, SYSTEM_ACTOR.id);
   });
 
@@ -82,6 +87,7 @@ describe('import of the terms SMS owns', () => {
     delete withoutYear.academic_year;
     await run([withoutYear]);
     assert.equal((await env.ds.query('SELECT academic_year FROM term_dates'))[0].academic_year, null);
+    await env.ds.query('DELETE FROM sms_term_reconciliation_history');
     await env.ds.query('DELETE FROM term_dates');
     await run([withoutYear]);
     assert.equal((await env.ds.query('SELECT academic_year FROM term_dates'))[0].academic_year, null);
@@ -92,7 +98,7 @@ describe('import of the terms SMS owns', () => {
     assert.equal((await snapshots()).length, 0, 'no term covers the date, so nothing is queued for SMS');
     await run();
     const queued = await snapshots();
-    assert.deepEqual(queued.map((row) => row.entity_id), ['2026-1S'], 'only the term that has an entry gets a snapshot');
+    assert.deepEqual(queued.map((row) => row.entity_id), ['2026-1S','2026-2S','2026-MIDYEAR'], 'every new term gets a complete snapshot');
     assert.deepEqual(queued[0].payload.items.map((item) => item.date), ['2026-11-24']);
   });
 
@@ -123,13 +129,11 @@ describe('import of the terms SMS owns', () => {
     assert.deepEqual(await stored(), [{ term_name: '2026-MY', s: '2027-06-01', e: '2027-07-31' }]);
   });
 
-  it('a term that would overlap another stored term is reported and skipped, never forced', async () => {
-    await createTerm(env.ds, SYSTEM_ACTOR, { term_name: 'Old hand-made term', start_date: '2026-10-01', end_date: '2026-12-30' }, { env: {} });
-    const result = await run([SMS[0], SMS[1]]);
-    assert.deepEqual(result.conflicts, [{ term_code: '2026-1S', reason: 'OVERLAPS_ANOTHER_STORED_TERM' }]);
-    assert.deepEqual(result.added, ['2026-2S']);
-    assert.deepEqual(result.not_in_sms, ['Old hand-made term']);
-    assert.equal((await stored()).some((t) => t.term_name === '2026-1S'), false);
+  it('an overlap rolls back the whole catalogue and preserves unrelated terms',async()=>{
+    await createTerm(env.ds,SYSTEM_ACTOR,{term_name:'Old hand-made term',start_date:'2026-10-01',end_date:'2026-12-30'},{env:{}});
+    const result=await run([SMS[0],SMS[1]]);
+    assert.equal(result.reason,'TERM_OVERLAP');
+    assert.deepEqual((await stored()).map(t=>t.term_name),['Old hand-made term']);
   });
 
   it('a stored term SMS does not list is left alone and reported', async () => {
@@ -139,10 +143,10 @@ describe('import of the terms SMS owns', () => {
     assert.equal((await stored()).some((t) => t.term_name === '2025-2S'), true);
   });
 
-  it('a term code that is not an SMS term code is reported, and the rest still imports', async () => {
-    const result = await run([smsTerm('First Semester', '2026-08-17', '2026-12-12'), SMS[1]]);
-    assert.deepEqual(result.added, ['2026-2S']);
-    assert.deepEqual(result.invalid, ['First Semester']);
+  it('an unsupported term code rejects the whole catalogue',async()=>{
+    const result=await run([smsTerm('First Semester','2026-08-17','2026-12-12'),SMS[1]]);
+    assert.equal(result.reason,'SMS_TERM_INVALID');
+    assert.equal((await stored()).length,0);
   });
 
   it('an answer ACMS cannot be trusted on (a term that starts after it ends) imports nothing at all', async () => {

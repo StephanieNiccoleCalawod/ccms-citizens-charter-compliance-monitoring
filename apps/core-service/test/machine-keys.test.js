@@ -1,3 +1,4 @@
+import { seedVerifiedFmsTerm } from './verified-fms-fixture.js';
 // EB7: machine keys (issue, expiry, rotation with overlap, instant revocation, no secrets stored or logged).
 import { strict as assert } from 'node:assert';
 import { after, before, describe, it } from 'node:test';
@@ -8,7 +9,7 @@ import { POST as revokeRoute } from '../src/app/api/machine-keys/[id]/revoke/rou
 import { ctx, req, setupTestEnv, tokens } from './calendar-helpers.js';
 
 let env;
-before(async () => { env = await setupTestEnv(); });
+before(async () => { env = await setupTestEnv(); await seedVerifiedFmsTerm(env.ds); });
 after(async () => env?.teardown());
 
 const RANGE = '/declarations?from=2026-08-17&to=2026-12-12';

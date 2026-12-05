@@ -1,3 +1,4 @@
+import { seedVerifiedFmsTerm } from './verified-fms-fixture.js';
 // CC048: per-office working days and hours, with a lunch break: the table, who may read and change it, validation, versions,
 // the audit trail, and proof that nothing about it reaches FMS or SCMS. (The engine results are in
 // office-schedule-engine-api.test.js, which scripts/test-engine-tz.mjs also runs under other server time zones.)
@@ -16,6 +17,7 @@ let env;
 let machineKey;
 before(async () => {
   env = await setupTestEnv();
+  await seedVerifiedFmsTerm(env.ds);
   for (const [id, code, name] of [[OFFICE_A, 'OFA', 'Office A'], [OFFICE_B, 'OFB', 'Office B']]) {
     await env.ds.query('INSERT INTO offices (office_id, office_code, office_name) VALUES ($1, $2, $3)', [id, code, name]);
   }

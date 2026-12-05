@@ -467,6 +467,9 @@ describe('Sprint 5 numbered migrations', () => {
         assert.match(cli(service, db.url, ['revert']).out, /Reverted: Cc043Registry1794441600000/);
       }
       if (service === 'core') {
+        const j9Revert = cli(service, db.url, ['revert']);
+        assert.equal(j9Revert.code, 0, j9Revert.out);
+        assert.match(j9Revert.out, /Reverted: J9bSmsReconciliation1796457600000/);
         const feeBackfillRevert = cli(service, db.url, ['revert']);
         assert.equal(feeBackfillRevert.code, 0, feeBackfillRevert.out);
         assert.match(feeBackfillRevert.out, /Reverted: S858CharterFeeBackfill1795852800000/);
@@ -490,7 +493,10 @@ describe('Sprint 5 numbered migrations', () => {
       const existingAfter = (await constraints()).filter((constraint) => existingNames.has(constraint.conname));
       // TT2 legitimately adds its own constraints; every pre-existing constraint must retain its original OID.
       // The complete fingerprint assertion above separately restricts every new object to the declared TT2 schema.
-      assert.deepEqual(existingAfter, constraintsBefore, `${service}: existing constraints were recreated`);
+      // J9 deliberately replaces this exclusion constraint with an active-only, deferrable version; its downgrade
+      // restores the identical old definition (checked above), with a new PostgreSQL OID. All other OIDs remain exact.
+      const retained = (rows) => service === 'core' ? rows.filter(row => row.conname !== 'term_dates_no_overlap') : rows;
+      assert.deepEqual(retained(existingAfter), retained(constraintsBefore), `${service}: existing constraints were recreated`);
     }
   });
 });

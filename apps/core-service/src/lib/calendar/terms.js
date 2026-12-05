@@ -44,7 +44,7 @@ async function assertNoOverlap(manager, { startDate, endDate }, exceptId = null)
   const qb = manager
     .getRepository(TermDate)
     .createQueryBuilder('t')
-    .where('t.startDate <= :endDate AND t.endDate >= :startDate', { startDate, endDate });
+    .where('t.archivedAt IS NULL AND t.startDate <= :endDate AND t.endDate >= :startDate', { startDate, endDate });
   if (exceptId) qb.andWhere('t.termId <> :exceptId', { exceptId });
   if ((await qb.getCount()) > 0) throw overlapError();
 }
@@ -67,12 +67,12 @@ function audit(manager, actor, action, before, after, ipAddress) {
 
 async function findOrFail(manager, id) {
   const row = await manager.getRepository(TermDate).findOneBy({ termId: id });
-  if (!row) throw Errors.notFound('Term not found', 'TERM_NOT_FOUND');
+  if (!row || row.archivedAt) throw Errors.notFound('Term not found', 'TERM_NOT_FOUND');
   return row;
 }
 
 export async function listTerms(dataSource) {
-  const rows = await dataSource.getRepository(TermDate).find({ order: { startDate: 'ASC' } });
+  const rows = await dataSource.getRepository(TermDate).createQueryBuilder('t').where('t.archivedAt IS NULL').orderBy('t.startDate','ASC').getMany();
   return rows.map(toTermDto);
 }
 

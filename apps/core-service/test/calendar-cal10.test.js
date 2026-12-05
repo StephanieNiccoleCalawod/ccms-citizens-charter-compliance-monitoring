@@ -1,3 +1,4 @@
+import { seedVerifiedFmsTerm } from './verified-fms-fixture.js';
 // EB3-EB5 and C42: the calendar message FMS receives (schema 3: envelope, revisions, tombstones, part-day end, effect,
 // FMS term) and the one-office rule.
 import { strict as assert } from 'node:assert';
@@ -10,6 +11,7 @@ import { CHARTER_DAYS, FMS_TERM_ID, OFFICE_A, ctx, req, setupTestEnv, tokens } f
 let env;
 before(async () => {
   env = await setupTestEnv();
+  await seedVerifiedFmsTerm(env.ds);
   assert.equal((await putSchedule(req('PUT', '/schedule', { token: tokens.superAdmin, body: { days: CHARTER_DAYS } }))).status, 200);
   await env.ds.query(`INSERT INTO catalogue_settings (id) VALUES (1) ON CONFLICT DO NOTHING`);
   await env.ds.query(`UPDATE catalogue_settings SET applies_to_enabled = true`);
@@ -32,7 +34,7 @@ const edit = async (id, body) => {
 const remove = (id) => deleteRoute(req('DELETE', `/exceptions/${id}`, { token: tokens.superAdmin }), ctx(id));
 const holiday = (date, extra = {}) => ({ exception_date: date, exception_type: 'REGULAR_HOLIDAY', description: 'Holiday', ...extra });
 const queued = async (consumer = 'FMS') =>
-  (await env.ds.query(`SELECT sync_id, payload FROM sync_log WHERE consumer_system = $1 ORDER BY created_at, sync_id`, [consumer])).map((r) => ({ syncId: r.sync_id, ...r.payload }));
+  (await env.ds.query(`SELECT sync_id, payload FROM sync_log WHERE entity_type='calendar_exception' AND consumer_system = $1 ORDER BY created_at, sync_id`, [consumer])).map((r) => ({ syncId: r.sync_id, ...r.payload }));
 
 describe('EB3: FMS schema 3 envelope', () => {
   it('every message carries the schema 3 envelope and a complete declaration', async () => {

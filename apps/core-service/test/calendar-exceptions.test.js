@@ -1,3 +1,4 @@
+import { seedVerifiedFmsTerm } from './verified-fms-fixture.js';
 import { strict as assert } from 'node:assert';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
@@ -13,7 +14,7 @@ import { CHARTER_DAYS, OFFICE_A, OFFICE_B, SERVICE_KEY, ctx, req, setupTestEnv, 
 
 let env;
 before(async () => {
-  env = await setupTestEnv();
+  env = await setupTestEnv(); await seedVerifiedFmsTerm(env.ds);
   const saved = await putSchedule(req('PUT', '/schedule', { token: tokens.superAdmin, body: { days: CHARTER_DAYS } }));
   assert.equal(saved.status, 200);
 });
@@ -323,7 +324,7 @@ describe('holidays and suspensions (CC015)', () => {
   it('each change queues one FMS row and one Audit row', async () => {
     await env.ds.query('DELETE FROM sync_log');
     const { body } = await add(holiday('2026-10-07')); // inside FMS term (2026-08-17 to 2026-12-22)
-    let rows = await env.ds.query('SELECT consumer_system, event_type FROM sync_log ORDER BY consumer_system');
+    let rows = await env.ds.query("SELECT consumer_system, event_type FROM sync_log WHERE entity_type='calendar_exception' ORDER BY consumer_system");
     assert.deepEqual(rows, [
       { consumer_system: 'AUDIT', event_type: 'CALENDAR_EXCEPTION_ADDED' },
       { consumer_system: 'FMS', event_type: 'CALENDAR_EXCEPTION_ADDED' },

@@ -68,7 +68,7 @@ export async function buildTermSnapshot(manager, term, { syncId = randomUUID(), 
   return {
     syncId,
     kind: SNAPSHOT_ENTITY_TYPE,
-    termCode: termCodeOf(term),
+    termCode: smsTermCode(termCodeOf(term)) ?? termCodeOf(term),
     termName: term.term_name,
     from: term.start_date,
     to: term.end_date,
@@ -79,7 +79,7 @@ export async function buildTermSnapshot(manager, term, { syncId = randomUUID(), 
 }
 
 const loadTerms = (manager) =>
-  manager.query('SELECT term_id, term_name, start_date::text AS start_date, end_date::text AS end_date FROM term_dates ORDER BY start_date');
+  manager.query('SELECT term_id, term_name, start_date::text AS start_date, end_date::text AS end_date FROM term_dates WHERE archived_at IS NULL ORDER BY start_date');
 
 /** Queues one snapshot for one term. Older undelivered snapshots of the same term are marked SUPERSEDED. */
 export async function enqueueTermSnapshot(manager, term) {
