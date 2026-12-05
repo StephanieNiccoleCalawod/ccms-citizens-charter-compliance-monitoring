@@ -88,8 +88,8 @@ export const buildMessage = ({ messageId, ...rest }) => ({ messageId, ...buildEn
 // unknown or missing field rejects the whole message. SMS keeps cal-1.0 above.
 //
 // FMS keys every declaration to one FMS Academic Term ID (`sms:<dataset>:term:<native-id>`, from the FMS/SMS reference
-// mapping). CCMS cannot derive it, so the operator sets FMS_TERM_ID; the calendar window (CAL_WINDOW_FROM/TO) is that
-// term's dates. Nothing is queued for or served to FMS until FMS_TERM_ID is set.
+// mapping). The operator sets FMS_TERM_ID; admitted SMS authority supplies the term's dates.
+// Nothing is queued for or served to FMS until that mapping and authority are verified.
 // shortcut: one FMS term per deployment; add a term_dates -> FMS term ID mapping when FMS needs more than one term.
 
 export const FMS_SCHEMA_VERSION = 3;

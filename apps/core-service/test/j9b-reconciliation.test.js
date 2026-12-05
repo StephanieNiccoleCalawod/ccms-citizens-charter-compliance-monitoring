@@ -1,4 +1,5 @@
 import { strict as assert } from 'node:assert';
+import { readFileSync } from 'node:fs';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { J9bSmsReconciliation1796457600000 } from '../migrations/1796457600000-J9bSmsReconciliation.js';
 import { importSmsTerms } from '../src/lib/calendar/sms-terms-import.js';
@@ -8,6 +9,7 @@ import { listFmsDeclarations } from '../src/lib/calendar/declarations.js';
 import { createException } from '../src/lib/calendar/exceptions.js';
 import { dispatchSyncLogs } from '../src/lib/calendar/sync-dispatch.js';
 import { SYSTEM_ACTOR } from '../src/lib/calendar/holiday-import.js';
+import { createTerm } from '../src/lib/calendar/terms.js';
 import { setupTestEnv } from './calendar-helpers.js';
 import { catalogueFixture, termFixture } from './verified-fms-fixture.js';
 
@@ -28,6 +30,13 @@ const on={SMS_TERMS_ENABLED:'true',SMS_URL:'https://sms.example',SMS_SERVICE_TOK
 const reply=body=>async()=>new Response(JSON.stringify(body));
 
 describe('J9 production migration and atomic reconciliation on PostgreSQL',()=>{
+  it('rejects the observed live SMS catalogue without importing a partial subset',async()=>{
+    const fixture=JSON.parse(readFileSync(new URL('./fixtures/j9b-live-catalogue-20261205.json',import.meta.url),'utf8'));
+    const result=await importSmsTerms(env.ds,{env:on,fetchImpl:reply(fixture.rawCatalogue)});
+    assert.equal(result.reason,'SMS_TERM_INVALID');
+    assert.equal((await rows()).length,0);
+    assert.equal((await env.ds.query('SELECT count(*)::int AS n FROM sms_catalogue_state'))[0].n,0);
+  });
   it('archives before extending across an overlapping semester, preserving complete before-images and IDs',async()=>{
     await apply([first(),second()]);
     const before=await rows();
@@ -74,6 +83,7 @@ describe('J9 production migration and atomic reconciliation on PostgreSQL',()=>{
     await env.ds.query("UPDATE sync_log SET status='SENT' WHERE entity_id='2026-2S'");
     await apply([corrected(),deleted()],2,'2026-12-04T02:00:00.000Z');
     await expectCode(apply([first(),second()],3,'2026-12-04T03:00:00.000Z'),'SMS_TERM_REMOVAL_RECORDED');
+    await expectCode(createTerm(env.ds,SYSTEM_ACTOR,{term_name:'2026-2S',start_date:'2030-01-01',end_date:'2030-02-01'},{env:{}}),'SMS_TERM_REMOVAL_RECORDED');
     assert.equal((await env.ds.query("SELECT status FROM sync_log WHERE entity_id='2026-2S'"))[0].status,'SENT');
   });
   it('rejects unversioned, incomplete, malformed, unsupported and disconnected catalogues without partial mutation',async()=>{
@@ -84,6 +94,10 @@ describe('J9 production migration and atomic reconciliation on PostgreSQL',()=>{
     assert.equal(incomplete.reason,'INCOMPLETE_RESPONSE');
     const bad=await importSmsTerms(env.ds,{env:on,fetchImpl:reply({count:2,total_count:2,data:[term]})});
     assert.equal(bad.reason,'INCOMPLETE_RESPONSE');
+    for (const deleted_at of ['2026-02-30T00:00:00Z','2026-12-04T00:00:00']) {
+      const malformed=await importSmsTerms(env.ds,{env:on,fetchImpl:reply({count:1,total_count:1,revision:1,watermark:'2026-12-04T00:00:00Z',data:[{...deleted(),deleted_at}]})});
+      assert.equal(malformed.reason,'INVALID_RESPONSE');
+    }
     for(const status of [401,403]) assert.equal((await importSmsTerms(env.ds,{env:on,fetchImpl:async()=>new Response('{}',{status})})).state,'KEY_REJECTED');
     const down=await importSmsTerms(env.ds,{env:on,fetchImpl:async()=>{throw new Error('secret endpoint');}});
     assert.equal(down.state,'UNAVAILABLE');
@@ -94,6 +108,14 @@ describe('J9 production migration and atomic reconciliation on PostgreSQL',()=>{
     let calls=0;
     assert.equal((await importSmsTerms(env.ds,{env:{...on,VERCEL_ENV:'preview'},fetchImpl:async()=>{calls++;}})).skipped,true);
     assert.equal(calls,0);
+    const previous=process.env.VERCEL_ENV;
+    try {
+      process.env.VERCEL_ENV='preview';
+      assert.deepEqual(await dispatchSyncLogs(null,{fetchImpl:async()=>{calls++;}}),{sent:0,failed:0});
+      assert.equal(calls,0);
+    } finally {
+      if(previous===undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV=previous;
+    }
   });
   it('uses verified FMS dates, rejects old boundaries and cursors, preserves tombstones and recurring holidays',async()=>{
     await apply([first(),second()]);
