@@ -1,5 +1,6 @@
 import { clientIp, json, readJson, requirePermission, route } from 'ccms-shared';
 import { getDb } from '../../../lib/data-source.js';
+import { notifyTransactionChanged } from '../../../lib/notify.js';
 import { OPERATOR_ROLES, TRANSACTION_READ_ROLES } from '../../../modules/transaction/access.js';
 import { runtimeDeps } from '../../../modules/transaction/deps.js';
 import { listTransactions } from '../../../modules/transaction/list.js';
@@ -22,5 +23,6 @@ export const GET = route(async (request) => {
 export const POST = route(async (request) => {
   const user = await canUse(request);
   const transaction = await startTransaction(await getDb(), runtimeDeps(), user, await readJson(request), { ipAddress: clientIp(request) });
+  await notifyTransactionChanged(transaction, user);
   return json(transaction, 201);
 });

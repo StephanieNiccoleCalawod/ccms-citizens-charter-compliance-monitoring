@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { getNotificationFeeds, markNotificationsRead, deleteNotifications } from '../../lib/api/notifications.js';
+import { getNotificationFeeds, getRealtimeSetup, markNotificationsRead, deleteNotifications } from '../../lib/api/notifications.js';
+import { connectNotificationSignals, pollIntervalFor } from '../../lib/realtime/notification-signals.js';
 import { createPoller } from '../../lib/ui/analytics.js';
 import { FEEDS, badgeText, chunkKeys, markedAsRead, withoutKeys, mergeNotifications, unreadItems, withLastGood } from '../../lib/ui/notifications.js';
 import IconButton from '../ui/IconButton.js';
@@ -10,7 +11,7 @@ import NoticeDetailModal from './NoticeDetailModal.js';
 import NotificationPanel from './NotificationPanel.js';
 
 // Notification bell (CC055): the count of unread notices and a list. Worked out by the services on each request and refreshed every
-// 60 seconds while the page is visible. No emails. A notice is marked read when it is opened, or all at once.
+// 60 seconds while the page is visible (every 5 minutes while the push connection is up, which refreshes it at once when something changes). No emails. A notice is marked read when it is opened, or all at once.
 export default function NotificationBell() {
   const [state, setState] = useState({ items: [], failed: [], partial: false, loaded: false });
   const [open, setOpen] = useState(false);
@@ -23,7 +24,10 @@ export default function NotificationBell() {
   const pendingDeleted = useRef(new Set()); // keys deleted here whose save Oversight has not confirmed yet
 
   useEffect(() => {
-    poller.current = createPoller({
+    let cancelled = false;
+    let signals = null;
+    let missed = false; // a push signal arrived while the page was hidden
+    const options = {
       load: getNotificationFeeds,
       isVisible: () => typeof document === 'undefined' || document.visibilityState === 'visible',
       onSuccess: (feeds) => {
@@ -35,11 +39,31 @@ export default function NotificationBell() {
         setState({ items: merged.items, failed, partial: failed.length > 0, loaded: true });
       },
       onError: () => setState((s) => ({ ...s, failed: [...FEEDS], partial: true, loaded: true })),
-    });
-    poller.current.start();
-    const onVisible = () => { if (document.visibilityState === 'visible') poller.current?.resumeIfStale(); };
+    };
+    // The poll is the safety net: once a minute while push is not connected, every five minutes while it is (a notice that appears only because
+    // time passes, like a deadline getting close, has no event to push). A push signal just makes the same fetch happen at once.
+    const startPoller = (intervalMs) => {
+      poller.current?.stop();
+      poller.current = createPoller({ ...options, intervalMs });
+      poller.current.start();
+    };
+    startPoller(pollIntervalFor(false));
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (missed) { missed = false; poller.current?.refresh(); } else poller.current?.resumeIfStale();
+    };
     document.addEventListener('visibilitychange', onVisible);
-    return () => { document.removeEventListener('visibilitychange', onVisible); poller.current?.stop(); };
+    connectNotificationSignals({
+      fetchSetup: getRealtimeSetup,
+      onSignal: () => { if (document.visibilityState === 'visible') poller.current?.refresh(); else missed = true; },
+      onConnectedChange: (connected) => { if (!cancelled) startPoller(pollIntervalFor(connected)); },
+    }).then((connection) => { if (cancelled) connection?.close(); else signals = connection; });
+    return () => {
+      cancelled = true;
+      signals?.close();
+      document.removeEventListener('visibilitychange', onVisible);
+      poller.current?.stop();
+    };
   }, []);
 
   useEffect(() => {

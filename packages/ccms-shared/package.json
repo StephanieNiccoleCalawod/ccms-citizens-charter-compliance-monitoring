@@ -13,7 +13,8 @@
     "./qa": "./src/qa.js",
     "./client-types": "./src/client-types.js",
     "./report-tables": "./src/report-tables.js",
-    "./report-docx": "./src/report-docx.js"
+    "./report-docx": "./src/report-docx.js",
+    "./realtime": "./src/realtime.js"
   },
   "bin": {
     "ccms-check-time": "./scripts/check-time-usage.mjs"
@@ -29,6 +30,7 @@
     "ci": "npm run lint && npm run check:time && npm test"
   },
   "dependencies": {
+    "ably": "2.30.0",
     "jose": "6.2.12",
     "pg": "8.23.1",
     "typeorm": "0.3.31"

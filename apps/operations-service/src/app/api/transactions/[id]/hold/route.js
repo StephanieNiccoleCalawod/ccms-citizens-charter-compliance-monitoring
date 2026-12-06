@@ -1,5 +1,6 @@
 import { clientIp, isUuid, json, readJson, requirePermission, route } from 'ccms-shared';
 import { getDb } from '../../../../../lib/data-source.js';
+import { notifyTransactionChanged } from '../../../../../lib/notify.js';
 import { OPERATOR_ROLES } from '../../../../../modules/transaction/access.js';
 import { notFound } from '../../../../../modules/transaction/db.js';
 import { holdTransaction } from '../../../../../modules/transaction/hold.js';
@@ -13,5 +14,7 @@ const canUse = requirePermission(OPERATOR_ROLES, 'campus');
 export const POST = route(async (request, { params }) => {
   const user = await canUse(request);
   if (!isUuid(params.id)) throw notFound();
-  return json(await holdTransaction(await getDb(), user, params.id, await readJson(request), { now: runtimeDeps().now, ipAddress: clientIp(request) }));
+  const transaction = await holdTransaction(await getDb(), user, params.id, await readJson(request), { now: runtimeDeps().now, ipAddress: clientIp(request) });
+  await notifyTransactionChanged(transaction, user);
+  return json(transaction);
 });

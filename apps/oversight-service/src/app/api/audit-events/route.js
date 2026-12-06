@@ -1,4 +1,5 @@
 import { ROLES, json, requirePermission, requireServiceKey, route } from 'ccms-shared';
+import { publishRefresh, signalForAudit } from 'ccms-shared/realtime';
 import { getDb } from '../../../lib/data-source.js';
 import { listAuditEvents, readAuditBody, storeAuditEvent, validateAuditEvent } from '../../../modules/logs/index.js';
 
@@ -14,6 +15,9 @@ export const POST = route(async (request) => {
   requireServiceKey(request);
   const event = validateAuditEvent(await readAuditBody(request));
   const result = await storeAuditEvent(await getDb(), event);
+  // Push: a stored event may be a change the bell shows (a calendar change, an access answer, a published staff report). The signal only says
+  // "ask again" and never fails the store; a re-sent event (stored: false) sends nothing.
+  if (result.stored) await publishRefresh(signalForAudit(event) ?? {});
   return json(result, result.stored ? 201 : 200);
 });
 
