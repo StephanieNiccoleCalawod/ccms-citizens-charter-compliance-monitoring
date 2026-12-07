@@ -76,6 +76,6 @@ export function activeNavHref(items, pathname) {
 export function appNavForRole(role, access = {}) {
   const shared = navForRole(role);
   if (shared.length === 0) return shared;
-  const lateRisk = { section: 'Main', label: 'Chance of finishing late', href: '/late-risk' };
+  const lateRisk = { section: 'Main', label: 'Late risk', href: '/late-risk' };
   return [...shared, transactionsNav(role), queueNav(role), reportsNav(role, access), complaintsNav(role, access), lateRisk, registryNav(role), logsNav(role)].filter(Boolean);
 }
