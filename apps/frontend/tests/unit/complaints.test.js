@@ -5,17 +5,22 @@ import { ComplaintApiError, fileComplaint, getComplaintStatus, listPublicOffices
 import { CATEGORIES, EMPTY_FORM, describeFailure, formErrors, normalizeReference, privacyNoticeUrl, referenceError, remaining, statusLabel } from '../../src/lib/ui/complaints.js';
 
 const read = (p) => readFileSync(new URL(`../../src/${p}`, import.meta.url), 'utf8');
-const okForm = { ...EMPTY_FORM, office_id: 'o1', category: 'OTHER', description: 'Something happened.' };
+const okForm = { ...EMPTY_FORM, office_id: 'o1', category: 'OTHER', description: 'Something happened.', name: 'Ana', email: 'ana@example.com' };
 const reply = (status, body, headers = {}) => ({ ok: status < 400, status, headers: { get: (k) => headers[k.toLowerCase()] ?? null }, json: async () => body });
 
 describe('complaint form rules', () => {
   it('needs office and category; the description only for the category Other (AC1)', () => {
-    assert.deepEqual(Object.keys(formErrors(EMPTY_FORM)).sort(), ['category', 'office_id']);
+    assert.deepEqual(Object.keys(formErrors(EMPTY_FORM)).sort(), ['category', 'email', 'name', 'office_id']);
     assert.deepEqual(Object.keys(formErrors({ ...okForm, description: '' })), ['description']);
     assert.deepEqual(formErrors({ ...okForm, category: 'DELAYED_SERVICE', description: '' }), {});
     assert.deepEqual(formErrors(okForm), {});
   });
-  it('limits the description to 2000, and checks an optional email only when given', () => {
+  it('requires the name and the email, and says which one is missing', () => {
+    assert.equal(formErrors({ ...okForm, name: '  ' }).name, 'Enter your name.');
+    assert.equal(formErrors({ ...okForm, email: '' }).email, 'Enter your email address.');
+    assert.equal(formErrors({ ...okForm, email: 'nope' }).email, 'Enter a valid email address.');
+  });
+  it('limits the description to 2000, and checks the email format', () => {
     assert.ok(formErrors({ ...okForm, description: 'x'.repeat(2001) }).description);
     assert.equal(remaining({ description: 'x'.repeat(10) }), 1990);
     assert.ok(formErrors({ ...okForm, email: 'nope' }).email);

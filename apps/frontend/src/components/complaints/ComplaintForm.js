@@ -133,13 +133,13 @@ export default function ComplaintForm({ initialTracking = '' }) {
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <label htmlFor="c-name" className="label">Your name (optional)</label>
-                    <input id="c-name" className="input" maxLength={LIMITS.name} autoComplete="name" value={form.name} onChange={set('name')} {...aria('name')} />
+                    <label htmlFor="c-name" className="label">Your name<RequiredMark /></label>
+                    <input id="c-name" className="input" maxLength={LIMITS.name} autoComplete="name" aria-required="true" value={form.name} onChange={set('name')} {...aria('name')} />
                     {error('name')}
                   </div>
                   <div>
-                    <label htmlFor="c-email" className="label">Your email (optional)</label>
-                    <input id="c-email" type="email" className="input" maxLength={LIMITS.email} autoComplete="email" value={form.email} onChange={set('email')} {...aria('email')} />
+                    <label htmlFor="c-email" className="label">Your email<RequiredMark /></label>
+                    <input id="c-email" type="email" className="input" maxLength={LIMITS.email} autoComplete="email" aria-required="true" value={form.email} onChange={set('email')} {...aria('email')} />
                     <p className="mt-1 text-xs text-slate-500">We email your reference number here.</p>
                     {error('email')}
                   </div>
