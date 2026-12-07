@@ -29,13 +29,9 @@ export function formErrors(form) {
   if (!description && form.category === 'OTHER') e.description = 'Please specify what happened.';
   else if (description.length > LIMITS.description) e.description = `The description must be ${LIMITS.description} characters or fewer.`;
   if (String(form.tracking_no ?? '').trim().length > LIMITS.tracking) e.tracking_no = `The tracking number must be ${LIMITS.tracking} characters or fewer.`;
-  // The name and the email are required: the office needs to know who to answer, and the reference number is sent to the email.
-  const name = String(form.name ?? '').trim();
-  if (!name) e.name = 'Enter your name.';
-  else if (name.length > LIMITS.name) e.name = `The name must be ${LIMITS.name} characters or fewer.`;
+  if (String(form.name ?? '').trim().length > LIMITS.name) e.name = `The name must be ${LIMITS.name} characters or fewer.`;
   const email = String(form.email ?? '').trim();
-  if (!email) e.email = 'Enter your email address.';
-  else if (email.length > LIMITS.email || !EMAIL_RE.test(email)) e.email = 'Enter a valid email address.';
+  if (email && (email.length > LIMITS.email || !EMAIL_RE.test(email))) e.email = 'Enter a valid email address.';
   return e;
 }
 
