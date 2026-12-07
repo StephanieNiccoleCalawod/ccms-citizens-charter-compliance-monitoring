@@ -85,7 +85,7 @@ export function dashboardKpis({ overview, lateRisk }) {
     ? (lateRisk.value?.items ?? []).filter((item) => item.level === 'HIGH').length
     : null;
   const highNote = lateRisk?.state === 'error'
-    ? 'Chance of finishing late unavailable'
+    ? 'Late risk unavailable'
     : lateRisk?.state === 'pick'
       ? 'Choose an office above'
       : highCount === 0

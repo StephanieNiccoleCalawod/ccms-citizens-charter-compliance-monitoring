@@ -71,7 +71,7 @@ describe('Notice details window', () => {
     assert.deepEqual(noticePage(complaint), { href: '/complaints?open=0b6c7c2e-3f0e-4c0a-9d58-2f1f6f6d8a11', label: 'Complaint' });
     assert.deepEqual(noticePage({ key: 'complaint:not-an-id:RESOLVED', kind: 'COMPLAINT', href: '/complaints' }), { href: '/complaints', label: 'Complaints' });
     assert.deepEqual(noticePage({ key: 'calendar:9', kind: 'CALENDAR', href: '/calendar' }), { href: '/calendar?tab=holidays', label: 'Holidays and suspensions' });
-    assert.deepEqual(noticePage({ href: '/late-risk' }), { href: '/late-risk', label: 'Chance of finishing late' });
+    assert.deepEqual(noticePage({ href: '/late-risk' }), { href: '/late-risk', label: 'Late risk' });
     // S8-52 §6: a report-grant approval links to Reports, so "Where to see it" names a real page instead of "Access".
     assert.deepEqual(noticePage({ key: 'access:2', kind: 'ACCESS', href: '/reports' }), { href: '/reports', label: 'Reports' });
     assert.equal(noticePage({}), null);

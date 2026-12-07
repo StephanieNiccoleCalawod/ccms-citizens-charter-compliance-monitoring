@@ -85,7 +85,7 @@ describe('the sections, in order', () => {
     assert.match(trend, /95% Charter Target/);
     assert.match(trend, /View Service Charter Breakdown/);
     const riskPanel = read('src/components/dashboard/LateRiskPanel.js');
-    assert.match(riskPanel, /Chance of finishing late/);
+    assert.match(riskPanel, /Late risk/);
     assert.match(riskPanel, /Charter time limit/);
     const keyInsights = read('src/components/dashboard/KeyInsightsPanel.js');
     assert.match(keyInsights, /Summary of what needs your attention for this period/);

@@ -10,7 +10,7 @@ export default function LateRiskPage() {
   const [info, setInfo] = useState({ model: null, calculation: null });
   return (
     <AppShell
-      title="Chance of finishing late"
+      title="Late risk"
       subtitle="Open transactions ranked by how likely they are to miss their deadline."
       allowedRoles={TRANSACTION_PAGE_ROLES}
       headerRight={<ScoringModelInfo model={info.model} calculation={info.calculation} />}

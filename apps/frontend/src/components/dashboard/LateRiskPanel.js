@@ -60,7 +60,7 @@ export default function LateRiskPanel({ lateRisk, loading = false, actionHref = 
   return (
     <ChartCard
       id="risk"
-      title="Chance of finishing late"
+      title="Late risk"
       badge={(
         <span className="inline-flex flex-wrap items-center gap-1.5">
           <span className="inline-flex items-center rounded-full border border-[#E2E8F0] bg-[#F4F5F8] px-2.5 py-0.5 font-sans text-xs font-semibold text-[#55637A]">

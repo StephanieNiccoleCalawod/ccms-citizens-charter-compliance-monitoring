@@ -73,7 +73,7 @@ export const markedAsRead = (items, keys) => { const set = new Set(keys); return
 // S8-50: the "Needs attention" list on the Dashboard for the Office Head and the Super Admin. Only the office-level notices of the unusual-case
 // rules: many likely-late at once, and an unusually busy day. One sentence and one action each; the sentence comes from the server.
 export const ATTENTION_KINDS = Object.freeze({
-  MANY_HIGH_RISK: Object.freeze({ action: 'Open Chance of finishing late', href: '/late-risk' }),
+  MANY_HIGH_RISK: Object.freeze({ action: 'Open Late risk', href: '/late-risk' }),
   VOLUME: Object.freeze({ action: 'See today\'s requests', href: '/transactions' }),
 });
 export const canSeeAttention = (role) => role === ROLES.SUPER_ADMIN || role === ROLES.OFFICE_HEAD;
@@ -129,7 +129,7 @@ export function noticePage(item) {
   }
   if (item.kind === 'CALENDAR') return { href: '/calendar?tab=holidays', label: 'Holidays and suspensions' };
   if (href.startsWith('/transactions/')) return { href, label: 'Transaction' };
-  const label = { '/complaints': 'Complaints', '/calendar': 'Calendar', '/access': 'Access', '/reports': 'Reports', '/queue': 'Queue', '/late-risk': 'Chance of finishing late', '/transactions': 'Transactions' }[href];
+  const label = { '/complaints': 'Complaints', '/calendar': 'Calendar', '/access': 'Access', '/reports': 'Reports', '/queue': 'Queue', '/late-risk': 'Late risk', '/transactions': 'Transactions' }[href];
   return { href, label: label ?? 'Page' };
 }
 

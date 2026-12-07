@@ -30,7 +30,7 @@ export function notificationsFromRisk(items, { now = new Date(), role = null, ma
   const high = items.filter((i) => i.level === 'HIGH' && i.working_minutes_left !== 0 && i.can_open !== false).length;
   if ((role === ROLES.OFFICE_HEAD || role === ROLES.SUPER_ADMIN) && high >= manyHighRisk) {
     out.push({ office_scope: 'OFFICE', key: 'many_high_risk:office', kind: 'MANY_HIGH_RISK', href: '/late-risk', at: now.toISOString(), count: high,
-      text: `${high} open requests are likely to be late today. Check the Chance of finishing late list, remind the assigned staff, or move work to another counter.` });
+      text: `${high} open requests are likely to be late today. Check the Late risk list, remind the assigned staff, or move work to another counter.` });
   }
   const rank = { MANY_HIGH_RISK: -1, OVERDUE: 0, DEADLINE: 1, HIGH_RISK: 2 };
   return out.sort((a, b) => rank[a.kind] - rank[b.kind] || a.key.localeCompare(b.key));
