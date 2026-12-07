@@ -21,7 +21,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * Validates the body of POST /transactions (CC021; CC026 adds started_at, ended_at and backdate_reason).
  * Collects every problem by field name and throws one 400.
  */
-export function parseStartInput(body, { now }) {
+export function parseStartInput(body, { now, requireEmail = false }) {
   const details = {};
   const serviceId = typeof body.service_id === 'string' ? body.service_id.trim() : '';
   if (!isUuid(serviceId)) details.service_id = MSG.CHOOSE_SERVICE;
@@ -39,6 +39,15 @@ export function parseStartInput(body, { now }) {
     if (email === null || email.length > 254 || (email !== '' && !EMAIL_RE.test(email))) details.client_email = MSG.EMAIL;
     else clientEmail = email || null;
   }
+  // "Client has no email": the staff member's explicit statement that the client gave none. Nothing is stored for it: no email on the row
+  // already means "no email" (the slip is printed and no receipt mail is sent). With requireEmail, one of the two must be given.
+  let clientHasNoEmail = false;
+  if (body.client_has_no_email !== undefined && body.client_has_no_email !== null) {
+    if (typeof body.client_has_no_email !== 'boolean') details.client_has_no_email = MSG.NO_EMAIL_FLAG;
+    else clientHasNoEmail = body.client_has_no_email;
+  }
+  if (clientHasNoEmail && clientEmail) details.client_has_no_email = MSG.EMAIL_AND_NONE;
+  else if (requireEmail && !clientEmail && !clientHasNoEmail && !details.client_email) details.client_email = MSG.EMAIL_OR_NONE;
   if (body.requirements_confirmed !== true) details.requirements_confirmed = MSG.REQUIREMENTS;
 
   let counterId = null;
@@ -60,7 +69,7 @@ export function parseStartInput(body, { now }) {
   if (Object.keys(details).length) throw Errors.validation('Please correct the highlighted fields', details);
   // CC051: only an explicit true counts. Accepted as confirmOutsideHours (the spec) or confirm_outside_hours.
   const confirmOutsideHours = body.confirmOutsideHours === true || body.confirm_outside_hours === true;
-  return { serviceId, clientType: body.client_type, clientReference, clientEmail, counterId, confirmOutsideHours, registry, queueTicketId, ...backdate };
+  return { serviceId, clientType: body.client_type, clientReference, clientEmail, clientHasNoEmail, counterId, confirmOutsideHours, registry, queueTicketId, ...backdate };
 }
 
 /** Looks the standard in force up in Core (one retry inside the client) and turns Core's answers into Operations errors. */
@@ -137,7 +146,8 @@ async function lookUpStarter(identity, accountId) {
  */
 export async function startTransaction(dataSource, { core, identity = null, now = () => new Date() }, user, body, { ipAddress } = {}) {
   const requestTime = now();
-  const input = parseStartInput(body, { now: requestTime });
+  // CLIENT_EMAIL_REQUIRED=enabled: the client's email or "Client has no email" must be given (#12). Off until the screen sends the tick.
+  const input = parseStartInput(body, { now: requestTime, requireEmail: process.env.CLIENT_EMAIL_REQUIRED === 'enabled' });
   const backdated = input.startedAt !== null;
   if (backdated && !(user.role === ROLES.OFFICE_STAFF && await hasGrant(user, 'RECORD_PAST_TRANSACTIONS'))) await requireStaffSwitch(user, 'STAFF_BACKDATE'); // CC056; S8-52: the granted permission replaces the switch
   const startedAt = input.startedAt ?? requestTime;
