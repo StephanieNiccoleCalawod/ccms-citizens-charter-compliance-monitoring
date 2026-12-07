@@ -16,7 +16,7 @@ import { GET as meRoute } from '../src/app/api/me/route.js';
 import { clerkSettings } from '../src/lib/clerk.js';
 import { setDirectoryFetch } from '../src/lib/clerk-directory.js';
 import { GET as matchRoute } from '../src/app/api/accounts/[id]/clerk-match/route.js';
-import { ctx, outboxEvents, req, seedAccount, setupTestEnv, tokenFor } from './helpers.js';
+import { OFFICE_A, ctx, outboxEvents, req, seedAccount, setupTestEnv, tokenFor } from './helpers.js';
 
 // Clerk sign-in (Landas 1). Tokens are minted here with a throwaway RSA key that stands in for the Clerk instance key.
 const ISSUER = 'https://example-instance-0000.clerk.accounts.dev';
@@ -494,6 +494,33 @@ describe('Clerk sign-in: binding by issuer + user ID (playbook R3)', () => {
     const res = await createRoute(req('POST', '/accounts', { token, body: { employee_no: 'CLK-003', full_name: 'No Clerk', email: 'no.clerk@example.test', role: ROLES.EXECUTIVE } }));
     assert.equal(res.status, 400);
     assert.ok((await res.json()).error.details.password);
+  });
+
+  it('DEF-16 A3: a Super Admin or Office Head always needs a password, even while Clerk is on; Executive and Office Staff may still go without', async () => {
+    setLoginLimiter({ check: async () => ({ allowed: true, retryAfterSeconds: 0 }) });
+    try {
+      const { token } = await admin();
+      const base = { full_name: 'Needs Password', role: ROLES.SUPER_ADMIN };
+      let n = 0;
+      const make = (over) => { n += 1; return createRoute(req('POST', '/accounts', { token, body: { employee_no: `PW-${n}`, email: `pw.${n}@example.test`, ...base, ...over } })); };
+      for (const [role, extra] of [[ROLES.SUPER_ADMIN, {}], [ROLES.OFFICE_HEAD, { office_id: OFFICE_A }]]) {
+        for (const password of [undefined, null, '']) {
+          const refused = await make({ role, ...extra, ...(password === undefined ? {} : { password }) });
+          assert.equal(refused.status, 400, `${role} with password ${JSON.stringify(password)}`);
+          assert.match((await refused.json()).error.details.password, /password is required/i);
+        }
+        const weak = await make({ role, ...extra, password: 'short' });
+        assert.equal(weak.status, 400);
+        const ok = await make({ role, ...extra, email: `${role}.ok@example.test`, password: 'Password123!' });
+        assert.equal(ok.status, 201, JSON.stringify(await ok.clone().json()));
+        const login = await loginRoute(req('POST', '/auth/login', { body: { email: `${role}.ok@example.test`, password: 'Password123!' } }));
+        assert.equal(login.status, 200); // the alternative to Clerk really works
+      }
+      assert.equal((await make({ role: ROLES.EXECUTIVE })).status, 201);
+      assert.equal((await make({ role: ROLES.OFFICE_STAFF, office_id: OFFICE_A })).status, 201);
+    } finally {
+      setLoginLimiter(null);
+    }
   });
 
   it('lists bound accounts with their name and active state, so a deactivated one can be shown as such', async () => {

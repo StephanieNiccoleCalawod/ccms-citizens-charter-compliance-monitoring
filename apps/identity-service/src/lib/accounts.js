@@ -22,7 +22,12 @@ export const MESSAGES = {
   notFound: 'Account not found',
   positionText: 'Position must be text',
   positionLong: 'Position must be 100 characters or fewer',
+  passwordRequiredForRole: 'A password is required for a Super Admin or Office Head, so they can still sign in if Clerk is down.',
 };
+
+// DEF-16 A3: a Super Admin or Office Head always gets a password, even while Clerk sign-in is on and "Initial password (optional)" is
+// offered for other roles. CCMS's own password sign-in is their alternative when Clerk cannot be reached (it does not depend on Clerk).
+export const PASSWORD_REQUIRED_ROLES = Object.freeze([ROLES.SUPER_ADMIN, ROLES.OFFICE_HEAD]);
 
 const ACCOUNT_EMAIL_MAX = 254;
 const ACCOUNT_EMAIL_LOCAL_MAX = 64;
@@ -104,9 +109,10 @@ export function parseAccountInput(body = {}, { withPassword, passwordOptional = 
 
   let password = null;
   const noPassword = body.password === undefined || body.password === null || body.password === '';
-  if (withPassword && !(passwordOptional && noPassword)) {
+  const mustHavePassword = PASSWORD_REQUIRED_ROLES.includes(role);
+  if (withPassword && !(passwordOptional && noPassword && !mustHavePassword)) {
     password = body.password;
-    const problem = passwordProblem(password);
+    const problem = noPassword && mustHavePassword ? MESSAGES.passwordRequiredForRole : passwordProblem(password);
     if (problem) details.password = problem;
   }
 
