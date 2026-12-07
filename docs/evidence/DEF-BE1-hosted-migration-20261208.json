@@ -1,0 +1,51 @@
+{
+  "date_manila": "2026-12-08",
+  "code_commit": "4d56ad50ca1e6a249f0d8f23150bc684c1a9a342",
+  "migration": "Def12ClientEmailChoice1796700300000",
+  "authorization": "User requested a direct push to codebase-for-deployment and authorized required migrations and removal of old snapshots if needed.",
+  "project_id": "morning-wind-47114114",
+  "database": "ccms_operations",
+  "production_branch": "br-autumn-heart-b3rh3v8j",
+  "backup": {
+    "id": "snap-long-grass-b3ec49nn",
+    "name": "pre-def12-operations-20261208",
+    "source_branch_id": "br-autumn-heart-b3rh3v8j",
+    "created_at": "2026-12-07T16:32:18Z",
+    "manual": true
+  },
+  "old_snapshot_deleted": "snap-super-feather-b3neaj07",
+  "backup_branches_deleted": [],
+  "rehearsal": {
+    "branch": "br-curly-fire-b36ojtvw",
+    "note": "Existing isolated production copy created December 2; fresh branch creation was blocked by the 10-branch project limit.",
+    "result": {
+      "rows_before": 1015,
+      "rows_after": 1015,
+      "unknown_choices": 1015,
+      "legacy_checksum": "89be414ae25f35a3d3c75cc02c9b0963",
+      "migration_records": 1
+    }
+  },
+  "production": {
+    "result": {
+      "rows_before": 1239,
+      "rows_after": 1239,
+      "unknown_choices": 1239,
+      "legacy_checksum": "cf9dde21e90f94baf73389ee25f2a2ab",
+      "migration_records": 1
+    },
+    "column": {
+      "data_type": "boolean",
+      "is_nullable": "YES",
+      "column_default": null
+    }
+  },
+  "method": "Reviewed up-migration SQL plus TypeORM ledger entry in one transaction, protected by advisory lock (43436,900), schema compatibility assertions, lock/statement timeouts, and before/after legacy-row checksum and count equality. No business row was changed.",
+  "ci_fix": {
+    "initial_run": 47864398517,
+    "cause": "Two test rollback lists omitted the new latest migration, causing five safety-test failures.",
+    "fix_commit": "4d56ad50ca1e6a249f0d8f23150bc684c1a9a342",
+    "verification_run": 47866658375
+  },
+  "release_note": "User declined a promotion hold and requested a direct deployed-branch push. Frontend remains outside scope and still needs its explicit email-choice request update. No Vercel project configuration was changed."
+}
