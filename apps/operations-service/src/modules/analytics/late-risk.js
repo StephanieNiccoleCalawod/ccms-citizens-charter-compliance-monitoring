@@ -163,7 +163,7 @@ function modelStatus(run, now) {
     training_data: run?.coefficients?.training_data ?? null,
     calculations: { training: calculation({ shows: 'The recorded population of the latest late-risk training attempt.',
       steps: ['Select completed requests across offices with a compliance result and measured working time; exclude records whose hold timing is unknown and slow cases above each office/service Q3 + 3 x IQR fence (minimum 20 usable completions).',
-        'Create reproducible time samples and a separate holdout; train logistic regression only when the training set has enough late and on-time cases.',
+        'Build reproducible time samples and a separate holdout; train logistic regression only when the training set has enough late and on-time cases.',
         'Use the trained model for seven days; otherwise use the allowed-time-share rule.'],
       count: run?.rows ?? 0, from: run?.coefficients?.training_data?.period_from ?? null,
       to: run?.coefficients?.training_data?.period_to ?? null, at: run?.created_at,

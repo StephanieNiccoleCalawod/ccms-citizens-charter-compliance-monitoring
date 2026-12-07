@@ -207,6 +207,8 @@ describe('UAT-05 route', () => {
     assert.deepEqual([...bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf], 'UTF-8 byte-order mark');
     const text = bytes.toString('utf8');
     assert.match(text, /Service,Transcript of Records/);
+    assert.match(text, /Tracking number,Time in/);
+    assert.equal(text.includes('Transaction number'), false);
     assert.match(text, /PUP-AUG1,2026-08-03 09:00,2026-08-10 11:00,130,/);
     assert.match(text, /All months,3,2,1,1,113\.3,1 h 53 min,/);
     const withStandard = await get(tokens.officeHeadA, url(range));

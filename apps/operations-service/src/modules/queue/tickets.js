@@ -678,7 +678,7 @@ export async function updatePublicVisitTickets(
   { serviceIds, lane, hasLaneInput = false, visitId: requestedVisitId = null, qrOfficeCode = null, deviceTokenHash, ipAddress = null },
 ) {
   if (!deviceTokenHash) {
-    throw Errors.validation('Device token is required to modify an active ticket.', { device_token: 'Device token is required.' });
+    throw Errors.validation('Open this ticket on the device used to request it before editing.', { device_token: 'Device token is required.' });
   }
   const desiredByOffice = await resolveAndGroupPublicServices(core, serviceIds, qrOfficeCode, 'service_ids');
   const at = now();

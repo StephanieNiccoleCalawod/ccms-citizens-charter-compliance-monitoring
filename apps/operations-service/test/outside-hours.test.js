@@ -18,7 +18,7 @@ beforeEach(async () => {
   await resetData(env.ds);
 });
 
-const body = (over = {}) => ({ service_id: SERVICE_A, client_type: 'STUDENT', ...NOT_IN_REGISTRY, requirements_confirmed: true, ...over });
+const body = (over = {}) => ({ client_has_no_email: true, service_id: SERVICE_A, client_type: 'STUDENT', ...NOT_IN_REGISTRY, requirements_confirmed: true, ...over });
 const startAt = (whenMs, over = {}) => startTransaction(env.ds, { core: createCoreClient(), now: () => new Date(whenMs) }, staff(USERS.staffA), body(over));
 const count = async () => (await env.ds.query('SELECT count(*)::int AS n FROM transactions'))[0].n;
 const rowOf = async (id) => (await env.ds.query('SELECT started_outside_hours, is_backdated FROM transactions WHERE transaction_id = $1', [id]))[0];
@@ -173,12 +173,12 @@ describe('UAT-03 the reason in the confirmation', () => {
     for (const [reason, pattern] of cases) {
       const text = outsideHoursMessage(reason);
       assert.match(text, pattern);
-      assert.match(text, /Start anyway\?$/);
+      assert.match(text, /Add anyway\?$/);
     }
   });
 
   it('no reason (older Core) or an unknown one: the old sentence, and no details', async () => {
-    assert.equal(outsideHoursMessage(null), 'It is outside working hours. The time count starts at the next opening. Start anyway?');
+    assert.equal(outsideHoursMessage(null), 'It is outside working hours. The time count starts at the next opening. Add anyway?');
     assert.equal(outsideHoursMessage({ code: 'SOMETHING_NEW' }), outsideHoursMessage(null));
     env.core.override('GET /is-working-day', () => ({ status: 200, body: { is_working_day: false, window: null } }));
     await assert.rejects(startAt(at('2026-10-06', '10:00')), (e) => e.status === 409 && e.details == null && /outside working hours/.test(e.message));

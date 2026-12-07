@@ -31,7 +31,7 @@ describe('S8-52 granted permission "Record past transactions"', () => {
     setGrantGate(gate(true));
     const started = await call(startRoute, req('POST', '/transactions', {
       token: tokens.officeStaffA,
-      body: { service_id: SERVICE_A, client_type: 'STUDENT', ...NOT_IN_REGISTRY, requirements_confirmed: true, started_at: iso('2026-10-06', '10:00'), backdate_reason: 'Granted access' },
+      body: { client_has_no_email: true, service_id: SERVICE_A, client_type: 'STUDENT', ...NOT_IN_REGISTRY, requirements_confirmed: true, started_at: iso('2026-10-06', '10:00'), backdate_reason: 'Granted access' },
     }));
     assert.equal(started.status, 201, JSON.stringify(started.body));
     const row = await insertTransaction(env.ds, { started_by: USERS.staffA2, started_at: new Date(at('2026-10-06', '10:00')) });
@@ -46,7 +46,7 @@ describe('S8-52 granted permission "Record past transactions"', () => {
     setGrantGate(gate(true, OFFICE_A));
     const denied = await call(startRoute, req('POST', '/transactions', {
       token: tokens.officeStaffA,
-      body: { service_id: SERVICE_B, client_type: 'STUDENT', ...NOT_IN_REGISTRY, requirements_confirmed: true, started_at: iso('2026-10-06', '10:00'), backdate_reason: 'Cross office' },
+      body: { client_has_no_email: true, service_id: SERVICE_B, client_type: 'STUDENT', ...NOT_IN_REGISTRY, requirements_confirmed: true, started_at: iso('2026-10-06', '10:00'), backdate_reason: 'Cross office' },
     }));
     assert.equal(denied.status, 403);
   });
@@ -55,7 +55,7 @@ describe('S8-52 granted permission "Record past transactions"', () => {
     setGrantGate(gate(false));
     const denied = await call(startRoute, req('POST', '/transactions', {
       token: tokens.officeStaffA,
-      body: { service_id: SERVICE_A, client_type: 'STUDENT', ...NOT_IN_REGISTRY, requirements_confirmed: true, started_at: iso('2026-10-06', '10:00'), backdate_reason: 'No grant' },
+      body: { client_has_no_email: true, service_id: SERVICE_A, client_type: 'STUDENT', ...NOT_IN_REGISTRY, requirements_confirmed: true, started_at: iso('2026-10-06', '10:00'), backdate_reason: 'No grant' },
     }));
     assert.equal(denied.status, 403);
     assert.equal(denied.body.error.code, 'SWITCH_OFF');

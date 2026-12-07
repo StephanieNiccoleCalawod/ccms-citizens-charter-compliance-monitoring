@@ -168,7 +168,7 @@ describe('CC027 / K14: every write stays forbidden for the Executive (direct req
     const before = await Promise.all(Object.values(rows).map((r) => stateOf(r.transaction_id)));
     const post = (route, path, id, body) => call(route, req('POST', path, { token: tokens.executive, body }), id ? ctx(id) : undefined);
     const attempts = [
-      ['start', await post(startRoute, '/transactions', null, { service_id: SERVICE_A, client_type: 'EXTERNAL', requirements_confirmed: true })],
+      ['start', await post(startRoute, '/transactions', null, { client_has_no_email: true, service_id: SERVICE_A, client_type: 'EXTERNAL', requirements_confirmed: true })],
       ['hold', await post(holdRoute, `/transactions/${rows.bOpen.transaction_id}/hold`, rows.bOpen.transaction_id, { reason: 'x' })],
       ['resume', await post(resumeRoute, `/transactions/${rows.aHeld.transaction_id}/resume`, rows.aHeld.transaction_id)],
       ['complete', await post(completeRoute, `/transactions/${rows.bOpen.transaction_id}/complete`, rows.bOpen.transaction_id, { outcome: 'GRANTED' })],

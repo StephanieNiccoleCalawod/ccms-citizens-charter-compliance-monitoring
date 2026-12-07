@@ -26,7 +26,7 @@ beforeEach(async () => {
 });
 
 const start = (over = {}, token = tokens.officeStaffA) => call(startRoute, req('POST', '/transactions', {
-  token, body: { service_id: SERVICE_A, client_type: 'EXTERNAL', requirements_confirmed: true, ...over },
+  token, body: { client_has_no_email: true, service_id: SERVICE_A, client_type: 'EXTERNAL', requirements_confirmed: true, ...over },
 }));
 const emails = () => env.ds.query('SELECT * FROM transaction_emails ORDER BY created_at');
 
@@ -56,7 +56,7 @@ function fakeProvider({ failFirst = 0, crashAfterAccept = false } = {}) {
 
 describe('CC049 queueing at Start', () => {
   it('queues exactly one ACKNOWLEDGEMENT in the Start transaction when there is an email, none without', async () => {
-    const withEmail = await start({ client_email: 'client@example.com' });
+    const withEmail = await start({ client_has_no_email: false, client_email: 'client@example.com' });
     assert.equal(withEmail.status, 201);
     const rows = await emails();
     assert.equal(rows.length, 1);
@@ -72,8 +72,8 @@ describe('CC049 queueing at Start', () => {
 
 describe('CC049 delivery', () => {
   it('a controlled run sends only its target, preserves unrelated expired rows, and skips a second send', async () => {
-    await start({ client_email: 'older@example.com' });
-    const target = await start({ client_email: 'team@example.com' }, tokens.officeStaffA2);
+    await start({ client_has_no_email: false, client_email: 'older@example.com' });
+    const target = await start({ client_has_no_email: false, client_email: 'team@example.com' }, tokens.officeStaffA2);
     assert.equal(target.status, 201);
     const [older] = await emails();
     // An expired SENDING lease still has its worker token (transaction_emails_values_ck).
@@ -98,7 +98,7 @@ describe('CC049 delivery', () => {
   });
 
   it('sends once; a later run or a retry never sends again', async () => {
-    await start({ client_email: 'client@example.com' });
+    await start({ client_has_no_email: false, client_email: 'client@example.com' });
     const provider = fakeProvider();
     assert.equal((await runAcknowledgementJob({ dataSource: env.ds, transport: provider.transport })).sent, 1);
     assert.equal((await runAcknowledgementJob({ dataSource: env.ds, transport: provider.transport })).checked, 0);
@@ -112,7 +112,7 @@ describe('CC049 delivery', () => {
   });
 
   it('retries a retryable failure with the same key and backoff, then succeeds', async () => {
-    await start({ client_email: 'client@example.com' });
+    await start({ client_has_no_email: false, client_email: 'client@example.com' });
     const provider = fakeProvider({ failFirst: 1 });
     const [queued] = await emails();
     assert.equal(await sendAcknowledgement(env.ds, provider.transport, queued.email_id), 'retry');
@@ -123,7 +123,7 @@ describe('CC049 delivery', () => {
   });
 
   it('recovers an accepted send after a worker crash without a second delivery', async () => {
-    await start({ client_email: 'client@example.com' });
+    await start({ client_has_no_email: false, client_email: 'client@example.com' });
     const crashing = fakeProvider({ crashAfterAccept: true });
     const [queued] = await emails();
     // The worker dies after the provider accepted: simulate by leaving the claim in place (lease not yet released).
@@ -137,7 +137,7 @@ describe('CC049 delivery', () => {
   });
 
   it('two workers on the same row: only one claim wins', async () => {
-    await start({ client_email: 'client@example.com' });
+    await start({ client_has_no_email: false, client_email: 'client@example.com' });
     const provider = fakeProvider();
     const [queued] = await emails();
     const results = await Promise.all([1, 2].map(() => sendAcknowledgement(env.ds, provider.transport, queued.email_id)));
@@ -146,7 +146,7 @@ describe('CC049 delivery', () => {
   });
 
   it('never re-sends outside the safe idempotency window: the row ends FAILED for review', async () => {
-    await start({ client_email: 'client@example.com' });
+    await start({ client_has_no_email: false, client_email: 'client@example.com' });
     await env.ds.query("UPDATE transaction_emails SET status = 'SENDING', attempts = 1, claim_token = gen_random_uuid(), claim_until = now() - interval '1 second', first_attempt_at = now() - interval '21 hours'");
     const provider = fakeProvider();
     const counts = await runAcknowledgementJob({ dataSource: env.ds, transport: provider.transport });
@@ -158,7 +158,7 @@ describe('CC049 delivery', () => {
   });
 
   it('stays disabled (no attempt counted) without a supported idempotent provider; SMTP is never used', async () => {
-    await start({ client_email: 'client@example.com' });
+    await start({ client_has_no_email: false, client_email: 'client@example.com' });
     const disabled = createIdempotentMailTransport({ provider: 'smtp', apiKey: 'x', from: 'a@b.c' });
     assert.equal(disabled.configured, false);
     const result = await runAcknowledgementJob({ dataSource: env.ds, transport: disabled });

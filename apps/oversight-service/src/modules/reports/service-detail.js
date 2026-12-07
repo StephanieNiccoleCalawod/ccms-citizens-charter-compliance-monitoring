@@ -151,7 +151,7 @@ export async function getServiceDetail(db, actor, searchParams, { authorization,
     monthly: monthly.months, overall: monthly.overall,
     calculations: {
       transactions: calculation({ ...base, shows: 'Every completed transaction of this service in the period, one row each.',
-        steps: ['Select completed transactions of this office and service whose end date (Manila) is in the period.', 'Show the transaction number, start and end time, working time, and whether it finished early, on time or late.', 'Early means on time with a negative variance.'],
+        steps: ['Select completed transactions of this office and service whose end date (Manila) is in the period.', 'Show the tracking number, start and end time, working time, and whether it finished early, on time or late.', 'Early means on time with a negative variance.'],
         count: shaped.length, basis: 'Manila end date.', method: 'filter and list' }),
       monthly: calculation({ ...base, shows: 'For each month, the number of completed transactions and their average working time.',
         steps: ['Group the listed transactions by the Manila month of their end date.', 'Average the working minutes of the transactions with a computed result.', 'A month with no transactions shows zero and no average.'],
@@ -178,7 +178,7 @@ export function serviceDetailToCsv(report) {
   const lines = [
     ['Service detail report'], ['Office', name(h.office_name, 'Office')], ['Service', name(h.service_name, 'Service')],
     ['Period', h.period_label ?? ''], ['From', usDate(h.from)], ['To', usDate(h.to)], ['Date generated', usDate(toManilaDate(h.generated_at))], ['Time basis', h.time_basis], [],
-    ['Transaction number', 'Time in (Manila)', 'Time out (Manila)', 'Working minutes', 'Working days (services with a standard in days)', 'Limit (working minutes)', 'Result'],
+    ['Tracking number', 'Time in (Manila)', 'Time out (Manila)', 'Working minutes', 'Working days (services with a standard in days)', 'Limit (working minutes)', 'Result'],
     ...report.transactions.map((t) => [t.tracking_no, t.started_manila, t.ended_manila, t.working_minutes, t.working_days, t.limit_minutes, t.result_label]),
     [],
     ['Month', 'Transactions', 'On time (of which early shown separately)', 'Of which finished early', 'Late', 'Average working minutes', 'Average (hours and minutes)', 'Average working days'],

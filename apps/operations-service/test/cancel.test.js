@@ -91,12 +91,12 @@ describe('CC025 cancel', () => {
   });
 
   it('cancelling frees the staff\'s open slot', async () => {
-    const started = await call(startRoute, req('POST', '/transactions', { token: tokens.officeStaffA, body: { service_id: SERVICE_A, client_type: 'STUDENT', ...NOT_IN_REGISTRY, requirements_confirmed: true } }));
+    const started = await call(startRoute, req('POST', '/transactions', { token: tokens.officeStaffA, body: { client_has_no_email: true, service_id: SERVICE_A, client_type: 'STUDENT', ...NOT_IN_REGISTRY, requirements_confirmed: true } }));
     assert.equal(started.status, 201);
-    const blocked = await call(startRoute, req('POST', '/transactions', { token: tokens.officeStaffA, body: { service_id: SERVICE_A, client_type: 'STUDENT', ...NOT_IN_REGISTRY, requirements_confirmed: true } }));
+    const blocked = await call(startRoute, req('POST', '/transactions', { token: tokens.officeStaffA, body: { client_has_no_email: true, service_id: SERVICE_A, client_type: 'STUDENT', ...NOT_IN_REGISTRY, requirements_confirmed: true } }));
     assert.equal(blocked.status, 409);
     assert.equal((await cancel(started.body.transaction_id)).status, 200);
-    const again = await call(startRoute, req('POST', '/transactions', { token: tokens.officeStaffA, body: { service_id: SERVICE_A, client_type: 'STUDENT', ...NOT_IN_REGISTRY, requirements_confirmed: true } }));
+    const again = await call(startRoute, req('POST', '/transactions', { token: tokens.officeStaffA, body: { client_has_no_email: true, service_id: SERVICE_A, client_type: 'STUDENT', ...NOT_IN_REGISTRY, requirements_confirmed: true } }));
     assert.equal(again.status, 201);
   });
 

@@ -75,6 +75,7 @@ const body = {
   client_type: 'STUDENT',
   client_reference: '2023-00001-CM-0',
   client_email: 'e2e@example.test',
+  client_has_no_email: false,
   requirements_confirmed: true,
   registry_not_found: true,
   registry_miss_reason: 'NEW_ENROLLEE',

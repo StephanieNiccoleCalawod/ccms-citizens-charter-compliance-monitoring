@@ -40,7 +40,7 @@ const PRIVATE = {
   cancel: 'Cancel reason PRIVATE-C',
   disapproval: 'Disapproval reason PRIVATE-D',
 };
-const body = (over = {}) => ({ service_id: SERVICE_A, client_type: 'STUDENT', ...NOT_IN_REGISTRY, client_reference: PRIVATE.client_reference, client_email: PRIVATE.client_email, requirements_confirmed: true, ...over });
+const body = (over = {}) => ({ client_has_no_email: false, service_id: SERVICE_A, client_type: 'STUDENT', ...NOT_IN_REGISTRY, client_reference: PRIVATE.client_reference, client_email: PRIVATE.client_email, requirements_confirmed: true, ...over });
 const events = (id) => env.ds.query('SELECT event_type, event_version, payload FROM analytics_outbox WHERE transaction_id = $1 ORDER BY event_version', [id]);
 const allEvents = () => env.ds.query('SELECT event_id, transaction_id, event_type, event_version, payload, attempts, delivered_at, lease_token, last_error FROM analytics_outbox ORDER BY created_at, event_version');
 const versionOf = async (id) => (await env.ds.query('SELECT analytics_event_version FROM transactions WHERE transaction_id = $1', [id]))[0].analytics_event_version;

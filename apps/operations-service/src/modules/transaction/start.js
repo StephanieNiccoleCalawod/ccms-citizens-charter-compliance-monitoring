@@ -21,7 +21,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  * Validates the body of POST /transactions (CC021; CC026 adds started_at, ended_at and backdate_reason).
  * Collects every problem by field name and throws one 400.
  */
-export function parseStartInput(body, { now, requireEmail = false }) {
+export function parseStartInput(body, { now }) {
   const details = {};
   const serviceId = typeof body.service_id === 'string' ? body.service_id.trim() : '';
   if (!isUuid(serviceId)) details.service_id = MSG.CHOOSE_SERVICE;
@@ -39,15 +39,10 @@ export function parseStartInput(body, { now, requireEmail = false }) {
     if (email === null || email.length > 254 || (email !== '' && !EMAIL_RE.test(email))) details.client_email = MSG.EMAIL;
     else clientEmail = email || null;
   }
-  // "Client has no email": the staff member's explicit statement that the client gave none. Nothing is stored for it: no email on the row
-  // already means "no email" (the slip is printed and no receipt mail is sent). With requireEmail, one of the two must be given.
-  let clientHasNoEmail = false;
-  if (body.client_has_no_email !== undefined && body.client_has_no_email !== null) {
-    if (typeof body.client_has_no_email !== 'boolean') details.client_has_no_email = MSG.NO_EMAIL_FLAG;
-    else clientHasNoEmail = body.client_has_no_email;
-  }
-  if (clientHasNoEmail && clientEmail) details.client_has_no_email = MSG.EMAIL_AND_NONE;
-  else if (requireEmail && !clientEmail && !clientHasNoEmail && !details.client_email) details.client_email = MSG.EMAIL_OR_NONE;
+  // DEF-12: both choices are explicit. false means the client has an email and must supply it.
+  const clientHasNoEmail = body.client_has_no_email;
+  if (typeof clientHasNoEmail !== 'boolean') details.client_has_no_email = MSG.NO_EMAIL_FLAG;
+  if (clientHasNoEmail === true && clientEmail) details.client_has_no_email = MSG.EMAIL_AND_NONE;
   if (body.requirements_confirmed !== true) details.requirements_confirmed = MSG.REQUIREMENTS;
 
   let counterId = null;
@@ -64,6 +59,8 @@ export function parseStartInput(body, { now, requireEmail = false }) {
   }
   // CC044: the registry choice of a Student or Alumni client (re-checked against the registry by the server later).
   const registry = CLIENT_TYPES.includes(body.client_type) ? parseRegistryChoice(body, body.client_type, details) : null;
+  // A selected registry record can supply the address after its validity is checked on the server.
+  if (clientHasNoEmail === false && !clientEmail && !registry?.studentNumber && !details.client_email) details.client_email = MSG.EMAIL_OR_NONE;
   // CC040: an optional queue ticket (its stable id); re-checked against the office, the date and its state in the database transaction.
   const queueTicketId = parseQueueTicketChoice(body, details);
   if (Object.keys(details).length) throw Errors.validation('Please correct the highlighted fields', details);
@@ -146,8 +143,7 @@ async function lookUpStarter(identity, accountId) {
  */
 export async function startTransaction(dataSource, { core, identity = null, now = () => new Date() }, user, body, { ipAddress } = {}) {
   const requestTime = now();
-  // CLIENT_EMAIL_REQUIRED=enabled: the client's email or "Client has no email" must be given (#12). Off until the screen sends the tick.
-  const input = parseStartInput(body, { now: requestTime, requireEmail: process.env.CLIENT_EMAIL_REQUIRED === 'enabled' });
+  const input = parseStartInput(body, { now: requestTime });
   const backdated = input.startedAt !== null;
   if (backdated && !(user.role === ROLES.OFFICE_STAFF && await hasGrant(user, 'RECORD_PAST_TRANSACTIONS'))) await requireStaffSwitch(user, 'STAFF_BACKDATE'); // CC056; S8-52: the granted permission replaces the switch
   const startedAt = input.startedAt ?? requestTime;
@@ -164,8 +160,11 @@ export async function startTransaction(dataSource, { core, identity = null, now 
 
   // CC044: resolved by the server against the current registry and the Manila date of the submission, before any lock.
   const registry = await resolveRegistryChoice(dataSource, input.clientType, input.registry, { today: toManilaDate(requestTime) });
-  // A valid match fills only an empty email; an email typed by the user always wins.
-  const clientEmail = input.clientEmail ?? registry.email ?? null;
+  // The screen may prefill a registry email, but an explicit no-email choice must never queue mail.
+  const clientEmail = input.clientHasNoEmail ? null : (input.clientEmail ?? registry.email ?? null);
+  if (!input.clientHasNoEmail && (!clientEmail || clientEmail.length > 254 || !EMAIL_RE.test(clientEmail))) {
+    throw Errors.validation('Please correct the highlighted fields', { client_email: clientEmail ? MSG.EMAIL : MSG.EMAIL_OR_NONE });
+  }
 
   // CC051: a Start outside working time needs a confirmation and is flagged; a backdated entry is never flagged.
   const startedOutsideHours = backdated ? false : await assertWorkingTimeOrConfirmed(core, { officeId: standard.office_id, at: requestTime, confirmed: input.confirmOutsideHours });
@@ -209,8 +208,8 @@ export async function startTransaction(dataSource, { core, identity = null, now 
            standard_id, standard_duration_days, standard_duration_hours, standard_duration_minutes, counter_id, client_type,
            client_reference, client_email, started_at, started_by, ended_at, ended_by, status, is_backdated, backdate_reason,
             receipt_email_status, office_name, started_by_position, started_by_name, started_outside_hours,
-            registry_student_number, registry_status, registry_miss_reason, registry_miss_note, queue_ticket_id, queue_wait_minutes)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34)`,
+            registry_student_number, registry_status, registry_miss_reason, registry_miss_note, queue_ticket_id, queue_wait_minutes, client_has_email)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32,$33,$34,$35)`,
         [
           transactionId, number, input.serviceId, standard.service_code, standard.service_name, standard.office_id, standard.office_code,
           standard.classification, standard.standard_id, standard.duration_days, standard.duration_hours, standard.duration_minutes,
@@ -221,6 +220,7 @@ export async function startTransaction(dataSource, { core, identity = null, now 
           standard.office_name, startedByPosition, startedByName, startedOutsideHours,
           registry.studentNumber, registry.status, registry.reason, registry.note,
           queue?.ticketId ?? null, queue?.waitMinutes ?? null,
+          !input.clientHasNoEmail,
         ],
       );
       if (queue) await markTicketServed(manager, { ticketId: queue.ticketId, transactionId, servedAt: requestTime });

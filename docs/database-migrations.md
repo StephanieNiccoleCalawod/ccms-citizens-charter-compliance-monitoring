@@ -285,6 +285,22 @@ do not introduce QA fixtures into the demo database.
    nothing left to synchronize.
 4. Never run `db:sync` against a hosted database; it is refused.
 
+### Defense handoff DEF-12 (BE Dev 1, December 7, 2026)
+
+Operations appends `Def12ClientEmailChoice1796700300000`: nullable boolean
+`transactions.client_has_email`, with no default or backfill. Existing and imported rows retain `NULL`;
+new staff submissions store the explicit choice. The entity and `migrations/append-schema.json` carry
+the same definition. Revert refuses to drop either a saved `true` or a saved `false` unless the existing
+data-loss override is deliberately authorized.
+
+The automated `apps/operations-service/test/def12-migration.test.js` builds a pre-change database,
+copies it with PostgreSQL `CREATE DATABASE ... TEMPLATE`, then applies and reverses the migration
+only on the copy. See [BE Dev 1 defense evidence](evidence/DEF-BE1-defense-20261207.md).
+Hosted execution still requires the backup, hosted-copy rehearsal and release process above.
+Apply the migration before releasing the new Operations code; coordinate the required email-choice
+request field with the frontend release.
+
+
 ## 5. Status and open items
 
 Verified locally (disposable PostgreSQL 16 in Docker; never the hosted database):

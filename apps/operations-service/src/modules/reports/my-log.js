@@ -76,7 +76,7 @@ export async function readMyLog(db, user, params, { now = new Date(), env = proc
   return {
     header: {
       office_id: q.officeId, from: q.from, to: q.to, generated_at: now.toISOString(),
-      title: 'Transaction Report',
+      title: 'Transaction report',
       prepared_by: { name: user.fullName ?? null, role: user.role, role_label: ROLE_LABELS[user.role] },
       // PM D3: a blank line, title empty, off until the client confirms it. Switching it on is a setting (REPORT_NOTED_BY_ENABLED=true).
       noted_by: { enabled: env.REPORT_NOTED_BY_ENABLED === 'true', title: env.REPORT_NOTED_BY_ENABLED === 'true' ? (env.REPORT_NOTED_BY_TITLE?.trim() || null) : null },

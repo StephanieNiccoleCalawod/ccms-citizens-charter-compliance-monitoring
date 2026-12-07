@@ -69,6 +69,7 @@ export const Transaction = new EntitySchema({
     clientType: { name: 'client_type', type: 'varchar', length: 20 },
     clientReference: { name: 'client_reference', type: 'varchar', length: 100, nullable: true },
     clientEmail: { name: 'client_email', type: 'varchar', length: 254, nullable: true },
+    clientHasEmail: { name: 'client_has_email', type: 'boolean', nullable: true },
     startedAt: { name: 'started_at', type: 'timestamptz' },
     startedBy: { name: 'started_by', type: 'uuid' },
     endedAt: { name: 'ended_at', type: 'timestamptz', nullable: true },

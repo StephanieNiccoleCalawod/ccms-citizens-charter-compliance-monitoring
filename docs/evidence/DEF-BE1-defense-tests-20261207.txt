@@ -1,0 +1,71 @@
+Operations regression
+node --test --test-concurrency=1 'apps/operations-service/test/**/*.test.js'
+✔ UAT-06 my log: content (539.5937ms)
+ℹ tests 625
+ℹ suites 128
+ℹ pass 625
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1028778.0365
+
+Migration on a database copy
+node --test apps/operations-service/test/def12-migration.test.js
+✔ DEF-12 migration on a database copy preserves legacy rows and protects saved choices (10902.4358ms)
+ℹ tests 1
+ℹ suites 0
+ℹ pass 1
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 17878.0042
+
+Dashboard export and analytics
+node --test --test-concurrency=1 apps/oversight-service/test/def15-dashboard-export.test.js apps/oversight-service/test/cc053-cc054-insights.test.js apps/oversight-service/test/uat-04-service-performance.test.js
+✔ UAT-04 insights overview with a service (7085.1655ms)
+ℹ tests 37
+ℹ suites 6
+ℹ pass 37
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 33851.1536
+
+Report Word and Excel
+node --test apps/oversight-service/test/uat-08-export.test.js
+✔ UAT-08 an empty report still gives both files (the total row only) (117.1011ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 7997.1258
+
+Report wording and submission window
+node --test --test-concurrency=1 apps/oversight-service/test/submission-window.test.js apps/oversight-service/test/uat-05-service-detail-report.test.js
+✔ UAT-05 route (3838.6988ms)
+ℹ tests 30
+ℹ suites 5
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 18935.3475
+
+Analytics end to end
+node --test --test-concurrency=1 scripts/analytics-feed.test.mjs
+✔ TT2 end to end (62481.434ms)
+ℹ tests 3
+ℹ suites 1
+ℹ pass 3
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 141904.9597

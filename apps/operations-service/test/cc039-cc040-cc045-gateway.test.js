@@ -109,7 +109,7 @@ describe('through the gateway', () => {
     const early = await send('POST', `/queue/tickets/${called.body.ticket.ticket_id}/skip`, { token: tokens.officeStaffA, body: {} });
     assert.equal(early.body.error.code, 'SKIP_TOO_EARLY');
 
-    const started = await send('POST', '/transactions', { token: tokens.officeStaffA, body: { service_id: SERVICE_A, client_type: 'EMPLOYEE', requirements_confirmed: true, queue_ticket_id: called.body.ticket.ticket_id } });
+    const started = await send('POST', '/transactions', { token: tokens.officeStaffA, body: { client_has_no_email: true, service_id: SERVICE_A, client_type: 'EMPLOYEE', requirements_confirmed: true, queue_ticket_id: called.body.ticket.ticket_id } });
     assert.equal(started.status, 201, JSON.stringify(started.body));
     assert.equal(started.body.queue_wait_minutes, 0);
     const id = started.body.transaction_id;

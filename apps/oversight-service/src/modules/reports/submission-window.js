@@ -86,7 +86,7 @@ export async function setSubmissionWindow(db, actor, body, { authorization, env,
     const { opensAt, closesAt } = parseBoundaries(body);
     const uniqueIds = normalizeOfficeIds(await loadOfficeIds({ authorization, env, fetchImpl }));
     if (uniqueIds.length === 0) {
-      throw Errors.validation('No offices are available to update.', { officeId: 'No offices are available to update.' });
+      throw Errors.validation('No offices are available to edit.', { officeId: 'No offices are available to edit.' });
     }
     await db.transaction(async (manager) => {
       await manager.query(

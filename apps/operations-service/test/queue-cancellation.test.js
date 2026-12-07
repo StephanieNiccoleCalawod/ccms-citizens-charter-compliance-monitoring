@@ -127,7 +127,7 @@ describe('Public client ticket cancellation (WAITING)', () => {
       startTxRoute,
       req('POST', '/transactions', {
         token: tokens.officeStaffA,
-        body: {
+        body: { client_has_no_email: true,
           service_id: SERVICE_A,
           client_type: 'EMPLOYEE',
           requirements_confirmed: true,
@@ -197,7 +197,7 @@ describe('Public client ticket cancellation (WAITING)', () => {
       startTxRoute,
       req('POST', '/transactions', {
         token: tokens.officeStaffA,
-        body: {
+        body: { client_has_no_email: true,
           service_id: SERVICE_A,
           client_type: 'EMPLOYEE',
           requirements_confirmed: true,
@@ -324,7 +324,7 @@ describe('Staff queue ticket cancellation / removal', () => {
         startTxRoute,
         req('POST', '/transactions', {
           token: tokens.officeStaffA,
-          body: { service_id: SERVICE_A, client_type: 'EMPLOYEE', requirements_confirmed: true, queue_ticket_id: ticketId },
+          body: { client_has_no_email: true, service_id: SERVICE_A, client_type: 'EMPLOYEE', requirements_confirmed: true, queue_ticket_id: ticketId },
         }),
       );
       assert.equal(started.status, 201);

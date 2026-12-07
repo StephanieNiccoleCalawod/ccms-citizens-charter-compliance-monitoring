@@ -53,7 +53,7 @@ test('UAT-08 Excel file is a real xlsx: title block like the report sheet, the s
   const strings = files['xl/sharedStrings.xml'] ?? '';
   assert.ok(strings.includes('=1+1 Résumé &amp; &lt;request&gt;'), 'the text is kept as text, escaped');
   for (const label of head) assert.ok(strings.includes(label.replaceAll('&', '&amp;')), `header: ${label}`);
-  for (const line of ['POLYTECHNIC UNIVERSITY OF THE PHILIPPINES, QUEZON CITY', 'Office Accomplishment Report', 'Monthly, 11/01/2026 – 11/30/2026', '2 (Published)', 'Total (all services)']) assert.ok(strings.includes(line), line);
+  for (const line of ['POLYTECHNIC UNIVERSITY OF THE PHILIPPINES, QUEZON CITY', 'Office accomplishment report', 'Monthly, 11/01/2026 – 11/30/2026', '2 (Published)', 'Total (all services)']) assert.ok(strings.includes(line), line);
   assert.match(sheet, /<v>12\.5<\/v>/);
   assert.match(sheet, /<v>80<\/v>/);
   assert.match(files['xl/styles.xml'], /800000/, 'the PUP maroon header');
@@ -71,7 +71,7 @@ test('UAT-08 Word file is a real portrait docx laid out like the printed report:
   assert.match(xml, /w:orient="portrait"/);
   assert.match(xml, /w:fill="800000"/, 'the PUP maroon table header');
   assert.match(xml, /<w:tblHeader\/>/, 'the heading row repeats on every page');
-  for (const line of ['Office Accomplishment Report', 'École =HYPERLINK', 'Whole Service', 'Monthly, 11/01/2026 – 11/30/2026', 'Date created', '12/01/2026 10:00 AM',
+  for (const line of ['Office accomplishment report', 'École =HYPERLINK', 'Whole Service', 'Monthly, 11/01/2026 – 11/30/2026', 'Date created', '12/01/2026 10:00 AM',
     '2 (Published)', '=1+1 Résumé &amp; &lt;request&gt;', 'Total (all services)', 'On-time rate', '80%', 'Finished early', 'Received counts transactions by start date', 'Prepared by', 'Office Head', 'Noted by']) {
     assert.ok(xml.includes(line), line);
   }

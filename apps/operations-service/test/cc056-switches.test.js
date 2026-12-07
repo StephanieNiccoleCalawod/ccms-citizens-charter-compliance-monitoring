@@ -28,7 +28,7 @@ const mine = (over = {}) => insertTransaction(env.ds, { started_by: USERS.staffA
 const theirs = (over = {}) => insertTransaction(env.ds, { started_by: USERS.staffA2, ...over });
 const hold = (id, token = tokens.officeStaffA) => call(holdRoute, req('POST', `/transactions/${id}/hold`, { token, body: { reason: 'Waiting for the signed form' } }), ctx(id));
 const resume = (id, token = tokens.officeStaffA) => call(resumeRoute, req('POST', `/transactions/${id}/resume`, { token }), ctx(id));
-const body = (over = {}) => ({ service_id: SERVICE_A, client_type: 'STUDENT', ...NOT_IN_REGISTRY, requirements_confirmed: true, ...over });
+const body = (over = {}) => ({ client_has_no_email: true, service_id: SERVICE_A, client_type: 'STUDENT', ...NOT_IN_REGISTRY, requirements_confirmed: true, ...over });
 const start = (over = {}, token = tokens.officeStaffA) => call(startRoute, req('POST', '/transactions', { token, body: body(over) }));
 const complete = (id, payload, token = tokens.officeStaffA) => call(completeRoute, req('POST', `/transactions/${id}/complete`, { token, body: payload }), ctx(id));
 const statusOf = async (id) => (await env.ds.query('SELECT status FROM transactions WHERE transaction_id = $1', [id]))[0].status;

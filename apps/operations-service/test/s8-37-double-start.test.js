@@ -15,7 +15,7 @@ beforeEach(async () => {
   await resetData(env.ds);
 });
 
-const body = { service_id: SERVICE_A, client_type: 'STUDENT', ...NOT_IN_REGISTRY, client_reference: '2023-00123-QC-0', client_email: 'juan@example.com', requirements_confirmed: true };
+const body = { client_has_no_email: false, service_id: SERVICE_A, client_type: 'STUDENT', ...NOT_IN_REGISTRY, client_reference: '2023-00123-QC-0', client_email: 'juan@example.com', requirements_confirmed: true };
 const start = () => call(startRoute, req('POST', '/transactions', { token: tokens.officeStaffA, body }));
 const rows = async () => (await env.ds.query('SELECT count(*)::int AS n FROM transactions'))[0].n;
 

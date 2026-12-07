@@ -29,7 +29,7 @@ beforeEach(async () => {
   await resetData(env.ds);
 });
 
-const body = (over = {}) => ({ service_id: SERVICE_A, client_type: 'EMPLOYEE', requirements_confirmed: true, ...over });
+const body = (over = {}) => ({ client_has_no_email: true, service_id: SERVICE_A, client_type: 'EMPLOYEE', requirements_confirmed: true, ...over });
 const start = (over = {}, token = tokens.officeStaffA) => call(startRoute, req('POST', '/transactions', { token, body: body(over) }));
 const issue = (officeId = OFFICE_A, lane = 'REGULAR') => issueTicket(env.ds, { core }, { officeId, lane });
 const ticketRow = async (ticketNo) => (await env.ds.query('SELECT * FROM queue_tickets WHERE ticket_no = $1', [ticketNo]))[0];

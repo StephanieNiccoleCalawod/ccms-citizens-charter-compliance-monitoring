@@ -12,7 +12,7 @@ before(async () => { env = await setupTestEnv(); seedCoreServices(env.core); });
 after(async () => { await env?.teardown(); });
 describe('F7 stable office-name snapshots', () => {
   it('copies the trusted office name, returns it everywhere, and never audits citizen fields', async () => {
-    const result = await call(POST, req('POST', '/transactions', { token: tokens.officeStaffA, body: { service_id: SERVICE_A, client_type: 'STUDENT', ...NOT_IN_REGISTRY, requirements_confirmed: true, client_email: 'citizen@example.test', client_reference: 'TEST-REFERENCE' } }));
+    const result = await call(POST, req('POST', '/transactions', { token: tokens.officeStaffA, body: { client_has_no_email: false, service_id: SERVICE_A, client_type: 'STUDENT', ...NOT_IN_REGISTRY, requirements_confirmed: true, client_email: 'citizen@example.test', client_reference: 'TEST-REFERENCE' } }));
     assert.equal(result.status, 201, JSON.stringify(result.body));
     const id = result.body.transaction_id;
     assert.equal(result.body.office_name, 'Student Affairs');

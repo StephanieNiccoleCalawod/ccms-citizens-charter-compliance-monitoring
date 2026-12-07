@@ -3,7 +3,7 @@
 import { usDate } from './csv.js';
 
 export const UNIVERSITY_LINE = 'POLYTECHNIC UNIVERSITY OF THE PHILIPPINES, QUEZON CITY';
-export const REPORT_TITLE = 'Office Accomplishment Report';
+export const REPORT_TITLE = 'Office accomplishment report';
 export const MAROON = '800000';
 export const MAROON_DARK = '4A0808';
 export const MAROON_TINT = 'FBF2F2';

@@ -21,7 +21,7 @@ beforeEach(async () => {
   await resetData(env.ds);
 });
 
-const body = (over = {}) => ({ service_id: SERVICE_A, client_type: 'STUDENT', ...NOT_IN_REGISTRY, client_reference: '2023-00123-QC-0', client_email: 'juan@example.com', requirements_confirmed: true, ...over });
+const body = (over = {}) => ({ client_has_no_email: false, service_id: SERVICE_A, client_type: 'STUDENT', ...NOT_IN_REGISTRY, client_reference: '2023-00123-QC-0', client_email: 'juan@example.com', requirements_confirmed: true, ...over });
 const start = (over = {}, token = tokens.officeStaffA) => call(startRoute, req('POST', '/transactions', { token, body: body(over) }));
 const rowCount = async () => (await env.ds.query('SELECT count(*)::int AS n FROM transactions'))[0].n;
 const lastSeq = async () => (await env.ds.query('SELECT coalesce(max(last_seq), 0)::int AS n FROM tracking_sequences'))[0].n;
@@ -96,14 +96,14 @@ describe('CC021 start with the standard snapshot', () => {
     assert.equal(env.core.callsTo('GET', '/standard').at(-1).query.asOf, '2026-11-11');
   });
 
-  it('AC3: client type is required; reference and email are optional; a bad email is rejected', async () => {
+  it('AC3: client type is required; reference is optional; email can be explicitly declined; a bad email is rejected', async () => {
     for (const client_type of [undefined, '', 'CITIZEN', 'student', null]) {
       const r = await start({ client_type });
       assert.equal(r.status, 400, String(client_type));
       assert.equal(r.body.error.details.client_type, 'Client type is required');
     }
     for (const client_email of ['not-an-email', 'a@b', 'a b@c.d', 'x'.repeat(250) + '@a.bc', 12]) {
-      const r = await start({ client_email });
+      const r = await start({ client_has_no_email: false, client_email });
       assert.equal(r.status, 400, String(client_email));
       assert.equal(r.body.error.details.client_email, 'Enter a valid email address');
     }
@@ -111,7 +111,7 @@ describe('CC021 start with the standard snapshot', () => {
     assert.equal(long.status, 400);
     assert.ok(long.body.error.details.client_reference);
     assert.equal(await rowCount(), 0);
-    const bare = await start({ client_reference: undefined, client_email: undefined, client_type: 'EXTERNAL', registry_not_found: undefined, registry_miss_reason: undefined });
+    const bare = await start({ client_has_no_email: true, client_reference: undefined, client_email: undefined, client_type: 'EXTERNAL', registry_not_found: undefined, registry_miss_reason: undefined });
     assert.equal(bare.status, 201);
     assert.equal(bare.body.client_email, null);
     assert.equal(bare.body.client_reference, null);
@@ -145,7 +145,7 @@ describe('CC021 start with the standard snapshot', () => {
     for (const requirements_confirmed of [false, undefined, 'true', 1, null]) {
       const r = await start({ requirements_confirmed });
       assert.equal(r.status, 400, String(requirements_confirmed));
-      assert.equal(r.body.error.details.requirements_confirmed, 'Confirm that all required documents are present before starting');
+      assert.equal(r.body.error.details.requirements_confirmed, 'Confirm that all required documents are present before adding the transaction');
     }
     assert.equal(env.core.callsTo('GET', '/standard').length, 0);
     assert.equal(await rowCount(), 0);

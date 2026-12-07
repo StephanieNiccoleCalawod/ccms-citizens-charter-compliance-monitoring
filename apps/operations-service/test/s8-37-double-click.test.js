@@ -16,7 +16,7 @@ beforeEach(async () => {
   await resetData(env.ds);
 });
 
-const body = () => ({ service_id: SERVICE_A, client_type: 'STUDENT', ...NOT_IN_REGISTRY, requirements_confirmed: true });
+const body = () => ({ client_has_no_email: true, service_id: SERVICE_A, client_type: 'STUDENT', ...NOT_IN_REGISTRY, requirements_confirmed: true });
 const start = () => call(startRoute, req('POST', '/transactions', { token: tokens.officeStaffA, body: body() }));
 const complete = (id) => call(completeRoute, req('POST', `/transactions/${id}/complete`, { token: tokens.officeStaffA }), ctx(id));
 const count = async (sql) => (await env.ds.query(sql))[0].n;

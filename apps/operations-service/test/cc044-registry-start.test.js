@@ -48,7 +48,7 @@ beforeEach(async () => {
 
 const search = (query, token = tokens.officeStaffA) => call(searchRoute, req('GET', `/registry/search${query}`, { token }));
 const start = (over = {}, token = tokens.officeStaffA) => call(startRoute, req('POST', '/transactions', {
-  token, body: { service_id: SERVICE_A, client_type: 'STUDENT', requirements_confirmed: true, ...over },
+  token, body: { client_has_no_email: true, service_id: SERVICE_A, client_type: 'STUDENT', requirements_confirmed: true, ...over },
 }));
 const audits = (action) => env.ds.query("SELECT payload FROM audit_outbox WHERE payload->>'action' = $1 ORDER BY created_at", [action]);
 const count = async (table) => (await env.ds.query(`SELECT count(*)::int AS n FROM ${table}`))[0].n;
@@ -118,13 +118,13 @@ describe('CC044 GET /registry/search', () => {
 
 describe('CC044 registry resolution at Start', () => {
   it('links a valid match and fills only an empty email from the registry', async () => {
-    const r = await start({ registry_student_number: '2023-00001-QC-0', registry_status: 'NOT_FOUND' });
+    const r = await start({ client_has_no_email: false, registry_student_number: '2023-00001-QC-0', registry_status: 'NOT_FOUND' });
     assert.equal(r.status, 201, JSON.stringify(r.body));
     assert.equal(r.body.registry_status, 'MATCHED', 'a browser-supplied status is ignored');
     assert.equal(r.body.registry_student_number, '2023-00001-QC-0');
     assert.equal(r.body.client_email, 'jose.registry@example.com');
     await resetData(env.ds);
-    const typed = await start({ registry_student_number: '2023-00001-QC-0', client_email: 'typed@example.com' });
+    const typed = await start({ client_has_no_email: false, registry_student_number: '2023-00001-QC-0', client_email: 'typed@example.com' });
     assert.equal(typed.body.client_email, 'typed@example.com');
   });
 
@@ -206,7 +206,7 @@ describe('CC044 registry resolution at Start', () => {
 describe('CC047 client type eligibility at Start', () => {
   it('refuses a forced disallowed type with 400 before any transaction, audit or mail', async () => {
     env.core.state.services.get(SERVICE_A).allowed_client_types = ['STUDENT'];
-    const r = await start({ client_type: 'EXTERNAL', client_email: 'someone@example.com' });
+    const r = await start({ client_has_no_email: false, client_type: 'EXTERNAL', client_email: 'someone@example.com' });
     assert.equal(r.status, 400);
     assert.equal(r.body.error.code, 'CLIENT_TYPE_NOT_ALLOWED');
     assert.deepEqual(r.body.error.details.allowed_client_types, ['STUDENT']);

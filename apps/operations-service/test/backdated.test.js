@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 const iso = (date, time) => `${date}T${time}:00+08:00`;
-const body = (over = {}) => ({ service_id: SERVICE_A, client_type: 'STUDENT', ...NOT_IN_REGISTRY, requirements_confirmed: true, ...over });
+const body = (over = {}) => ({ client_has_no_email: true, service_id: SERVICE_A, client_type: 'STUDENT', ...NOT_IN_REGISTRY, requirements_confirmed: true, ...over });
 const start = (over = {}, token = tokens.officeStaffA) => call(startRoute, req('POST', '/transactions', { token, body: body(over) }));
 const complete = (id, payload, token = tokens.officeStaffA) => call(completeRoute, req('POST', `/transactions/${id}/complete`, { token, body: payload }), ctx(id));
 const audits = (action) => env.ds.query(`SELECT payload FROM audit_outbox WHERE payload->>'action' = $1 ORDER BY created_at`, [action]);
@@ -125,7 +125,7 @@ describe('CC026 backdated start', () => {
   });
 
   it('start and end in one call records a finished transaction with its result', async () => {
-    const r = await start({ service_id: SERVICE_B, started_at: iso('2026-10-06', '10:00'), ended_at: iso('2026-10-06', '10:45'), backdate_reason: 'Outage', client_email: 'x@example.com' }, tokens.officeStaffB);
+    const r = await start({ client_has_no_email: false, service_id: SERVICE_B, started_at: iso('2026-10-06', '10:00'), ended_at: iso('2026-10-06', '10:45'), backdate_reason: 'Outage', client_email: 'x@example.com' }, tokens.officeStaffB);
     assert.equal(r.status, 201, JSON.stringify(r.body));
     assert.equal(r.body.status, 'COMPLETED');
     assert.equal(r.body.ended_at, '2026-10-06T02:45:00.000Z');

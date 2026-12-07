@@ -30,7 +30,7 @@ const clean = (value) => String(value ?? '').trim().slice(0, 200);
 
 /** UAT-03: the plain sentence for the confirmation dialog. No reason (older Core): the old sentence. */
 export function outsideHoursMessage(reason) {
-  const tail = ' The time count starts at the next opening. Start anyway?';
+  const tail = ' The time count starts at the next opening. Add anyway?';
   switch (reason?.code) {
     case 'NON_WORKING_DAY': return `Today is not a working day for this office.${tail}`;
     case 'HOLIDAY': return `Today is a holiday${clean(reason.description) ? ` (${clean(reason.description)})` : ''}.${tail}`;

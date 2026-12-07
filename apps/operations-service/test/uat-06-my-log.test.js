@@ -41,7 +41,7 @@ describe('UAT-06 my log: who gets what', () => {
     assert.equal(body.transactions.find((t) => t.tracking_no === 'PUP-MINE-ENDED-ONLY').my_part, 'ENDED');
     assert.equal(body.transactions.find((t) => t.tracking_no === 'PUP-MINE-STARTED').my_part, 'STARTED_AND_ENDED');
     assert.deepEqual([body.totals.transactions, body.totals.started, body.totals.ended, body.totals.completed], [2, 1, 2, 2]);
-    assert.equal(body.header.title, 'Transaction Report');
+    assert.equal(body.header.title, 'Transaction report');
   });
 
   it('another staff member’s log is a 403, by person and by office; the same person is fine', async () => {

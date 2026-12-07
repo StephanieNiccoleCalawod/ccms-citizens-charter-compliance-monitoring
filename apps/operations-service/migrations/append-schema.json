@@ -22,5 +22,6 @@
   "index:seeded_ratings.seeded_ratings_pkey": "CREATE UNIQUE INDEX seeded_ratings_pkey ON public.seeded_ratings USING btree (rating_id)",
   "index:seeded_ratings.seeded_ratings_run_idx": "CREATE INDEX seeded_ratings_run_idx ON public.seeded_ratings USING btree (run_id)",
   "table:seed_enrichment_runs": "",
-  "table:seeded_ratings": ""
+  "table:seeded_ratings": "",
+  "column:transactions.client_has_email": "boolean"
 }

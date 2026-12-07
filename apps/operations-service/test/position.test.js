@@ -22,7 +22,7 @@ beforeEach(async () => {
   await resetData(env.ds);
 });
 
-const body = () => ({ service_id: SERVICE_A, client_type: 'STUDENT', ...NOT_IN_REGISTRY, client_reference: null, client_email: null, requirements_confirmed: true });
+const body = () => ({ client_has_no_email: true, service_id: SERVICE_A, client_type: 'STUDENT', ...NOT_IN_REGISTRY, client_reference: null, client_email: null, requirements_confirmed: true });
 const startWith = (identity, user = staff(USERS.staffA)) => startTransaction(env.ds, { core: createCoreClient(), identity, now: () => new Date() }, user, body());
 const stored = async (id) => (await env.ds.query('SELECT started_by_position, started_by_name FROM transactions WHERE transaction_id = $1', [id]))[0];
 const jsonResponse = (status, payload) => new Response(JSON.stringify(payload), { status, headers: { 'content-type': 'application/json' } });

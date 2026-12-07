@@ -54,6 +54,7 @@ export function toTransactionDto(row, { detail = true } = {}) {
   if (detail) {
     dto.client_reference = row.client_reference ?? null;
     dto.client_email = row.client_email ?? null;
+    dto.client_has_email = row.client_has_email ?? null;
     dto.hold_reason = row.hold_reason ?? null;
     dto.cancel_reason = row.cancel_reason ?? null;
     dto.disapproval_reason = row.disapproval_reason ?? null;
