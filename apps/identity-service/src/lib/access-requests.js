@@ -1,11 +1,11 @@
-import { Errors, ROLES, GRANTABLE, REQUESTER_ROLES, isGrantable, recordAudit, resolveEndsOn, toManilaDate, isUuid } from 'ccms-shared';
+import { Errors, ROLES, GRANTABLE, TEXT_LIMITS, REQUESTER_ROLES, isGrantable, recordAudit, resolveEndsOn, toManilaDate, isUuid } from 'ccms-shared';
 import { randomUUID } from 'node:crypto';
 import { kickOutbox } from './outbox.js';
 
 // S8-52 / D-AC-4: request access, grant with an end date, deny, revoke, expire. Every step is audited. Nobody decides their own request.
 // Read ends_on as calendar-date text so the driver never treats it as a server-local timestamp.
 const rowsOf = (result) => (Array.isArray(result) && Array.isArray(result[0]) ? result[0] : result);
-export const REASON_MAX = 500;
+export const REASON_MAX = TEXT_LIMITS.accessRequestReason; // DEF-14: one shared constant
 export const SYSTEM = Object.freeze({ actorUserId: null, actorRole: 'system' });
 export const MSG = Object.freeze({
   NOT_ALLOWED: 'This access cannot be requested.',

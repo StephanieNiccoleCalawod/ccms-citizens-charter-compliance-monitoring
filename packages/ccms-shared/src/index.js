@@ -18,4 +18,6 @@ export * from './client-types.js';
 export * from './capabilities.js';
 export * from './switches.js';
 export * from './grants.js';
+export * from './idempotent-mail.js';
+export * from './text-limits.js';
 export { calculation } from './calculation.js';

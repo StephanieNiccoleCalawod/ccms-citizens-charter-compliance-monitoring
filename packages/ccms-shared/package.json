@@ -14,7 +14,8 @@
     "./client-types": "./src/client-types.js",
     "./report-tables": "./src/report-tables.js",
     "./report-docx": "./src/report-docx.js",
-    "./realtime": "./src/realtime.js"
+    "./realtime": "./src/realtime.js",
+    "./text-limits": "./src/text-limits.js"
   },
   "bin": {
     "ccms-check-time": "./scripts/check-time-usage.mjs"
