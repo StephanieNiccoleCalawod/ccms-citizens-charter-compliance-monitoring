@@ -57,7 +57,7 @@ test('Transaction Report: the same five columns in CSV, Excel and Word, with Dat
       { tracking_no: 'TX-2', service_name: 'Back-dated paper entry', status: 'COMPLETED', result: 'LATE', variance_minutes: 75, working_minutes: 135, created_manila: null, started_manila: '2026-12-01 08:00', ended_manila: '2026-12-01 10:15' },
     ] };
   const data = transactionExport(report, { officeName: 'Registrar', status: 'DRAFT' });
-  assert.deepEqual(data.headings, ['Transaction number', 'Service', 'Date created', 'Working time', 'Result']);
+  assert.deepEqual(data.headings, ['Tracking number', 'Service', 'Date created', 'Working time', 'Result']);
   assert.deepEqual(data.table, transactionReportTable(report));
   assert.deepEqual(data.rows[1], ['TX-2', 'Back-dated paper entry', '—', '2 h 15 min', 'Late']);
   assert.ok(data.rows.every((r) => r.length === 5));

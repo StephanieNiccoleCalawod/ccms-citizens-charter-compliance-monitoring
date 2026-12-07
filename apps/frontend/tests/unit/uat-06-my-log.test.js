@@ -54,7 +54,7 @@ describe('Transaction Report table and result counts (UAT-06)', () => {
   const col = (name) => transactionReportTable({}).headings.indexOf(name);
 
   it('has exactly the five columns in order and carries the transaction number and service name, never a client field', () => {
-    assert.deepEqual(transactionReportTable({}).headings, ['Transaction number', 'Service', 'Date created', 'Working time', 'Result']);
+    assert.deepEqual(transactionReportTable({}).headings, ['Tracking number', 'Service', 'Date created', 'Working time', 'Result']);
     assert.equal(cells(row).length, 5);
     const shaped = cells(row);
     assert.equal(shaped[0], 'CAMP-ADMIN-CLR-001-9999-0001');

@@ -19,10 +19,10 @@ const { SUPER_ADMIN: SA, OFFICE_HEAD: OH, OFFICE_STAFF: OS, EXECUTIVE: EX } = RO
 const row = (key, group, label, sa, oh, os, ex) => Object.freeze({ key, group, label, cells: Object.freeze({ [SA]: sa, [OH]: oh, [OS]: os, [EX]: ex }) });
 
 export const CAPABILITIES = Object.freeze([
-  row('accounts', 'Administration', 'Create and manage accounts', 'yes', 'no', 'no', 'no'),
+  row('accounts', 'Administration', 'Add and manage accounts', 'yes', 'no', 'no', 'no'),
   row('accounts.view', 'Administration', 'View accounts', 'yes', 'own office', 'no', 'read only'),
-  row('offices', 'Administration', 'Create and manage offices', 'yes', 'no', 'no', 'no'),
-  row('services', 'Reference', 'Create and manage services and standards', 'yes', 'no', 'no', 'no'),
+  row('offices', 'Administration', 'Add and manage offices', 'yes', 'no', 'no', 'no'),
+  row('services', 'Reference', 'Add and manage services and standards', 'yes', 'no', 'no', 'no'),
   row('services.view', 'Reference', 'View services and standards', 'yes', 'yes', 'yes', 'yes'),
   row('calendar', 'Reference', 'Manage the calendar and office hours', 'yes', 'no', 'no', 'no'),
   row('calendar.view', 'Reference', 'View the calendar', 'yes', 'yes', 'yes', 'yes'),

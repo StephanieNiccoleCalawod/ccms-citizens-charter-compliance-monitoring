@@ -219,7 +219,7 @@ export function peopleReportTable(report, { officeNames } = {}) {
 // Office Staff Transaction Report
 
 export const TRANSACTION_REPORT_COLUMNS = Object.freeze([
-  { key: 'tracking_no', heading: 'Transaction number', align: 'left', width: 26 },
+  { key: 'tracking_no', heading: 'Tracking number', align: 'left', width: 26 },
   { key: 'service', heading: 'Service', align: 'left', width: 34 },
   { key: 'date_created', heading: 'Date created', align: 'left', width: 18 },
   { key: 'working_time', heading: 'Working time', align: 'right', width: 12 },

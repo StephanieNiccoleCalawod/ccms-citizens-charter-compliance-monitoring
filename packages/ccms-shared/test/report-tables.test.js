@@ -94,7 +94,7 @@ describe('Transaction Report table', () => {
     working_minutes: 195, created_manila: '2026-10-20 09:15', started_manila: '2026-10-16 13:15', ended_manila: '2026-10-16 16:30' };
 
   it('exactly five columns in order, filling a portrait page exactly', () => {
-    assert.deepEqual(transactionReportTable({}).headings, ['Transaction number', 'Service', 'Date created', 'Working time', 'Result']);
+    assert.deepEqual(transactionReportTable({}).headings, ['Tracking number', 'Service', 'Date created', 'Working time', 'Result']);
     assert.equal(total(TRANSACTION_REPORT_COLUMNS), 100);
   });
 
