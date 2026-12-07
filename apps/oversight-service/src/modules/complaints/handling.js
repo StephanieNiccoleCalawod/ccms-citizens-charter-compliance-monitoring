@@ -42,28 +42,9 @@ export const computeDue = (args) => (deadlineProvider ?? coreDeadline)(args);
 
 export const isOverdue = (row, now = new Date()) => row.status !== 'RESOLVED' && Boolean(row.due_at) && new Date(row.due_at).getTime() < now.getTime();
 
-/** A name with only the first letter of each word kept: "Ana Cruz" becomes "A*** C***". The stars are fixed, so the length is not given away. */
-export function maskName(name) {
-  const text = String(name ?? '').trim();
-  if (!text) return null;
-  return text.split(/\s+/).map((word) => `${Array.from(word)[0]}***`).join(' ');
-}
-/** An email with only the first letter of the part before the @ kept: "ana.cruz@example.com" becomes "a***@example.com". */
-export function maskEmail(email) {
-  const text = String(email ?? '').trim();
-  if (!text) return null;
-  const at = text.lastIndexOf('@');
-  if (at < 1) return '***';
-  return `${Array.from(text.slice(0, at))[0]}***${text.slice(at)}`;
-}
-
-/**
- * What a person may see of a complaint. The citizen's name and email are shown in full only to the Super Admin. The Office Head and
- * Office Staff of the office see them masked (the server does the masking, so the full values never leave it). The Executive sees neither.
- */
+/** What a person may see of a complaint. The citizen's name and email only go to the Office Head and Super Admin who reply to it. */
 export function complaintDto(row, viewer, now = new Date()) {
-  const full = viewer.role === ROLES.SUPER_ADMIN;
-  const masked = viewer.role === ROLES.OFFICE_HEAD || viewer.role === ROLES.OFFICE_STAFF;
+  const handler = viewer.role === ROLES.SUPER_ADMIN || viewer.role === ROLES.OFFICE_HEAD;
   const dto = {
     complaint_id: row.complaint_id, reference: row.reference, office_id: row.office_id,
     category: row.category, category_label: CATEGORY_LABEL[row.category] ?? row.category,
@@ -71,8 +52,7 @@ export function complaintDto(row, viewer, now = new Date()) {
     status: row.status, created_at: row.created_at, due_at: row.due_at ?? null, overdue: isOverdue(row, now),
     acknowledged_at: row.acknowledged_at ?? null, resolved_at: row.resolved_at ?? null, reply: row.reply ?? null,
   };
-  if (full) { dto.complainant_name = row.complainant_name ?? null; dto.complainant_email = row.complainant_email ?? null; }
-  else if (masked) { dto.complainant_name = maskName(row.complainant_name); dto.complainant_email = maskEmail(row.complainant_email); }
+  if (handler) { dto.complainant_name = row.complainant_name ?? null; dto.complainant_email = row.complainant_email ?? null; }
   return dto;
 }
 
