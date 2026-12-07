@@ -1,5 +1,6 @@
 'use client';
 
+import { RequiredMark } from '../forms/Field.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ROLES } from 'ccms-shared/roles';
@@ -1404,7 +1405,7 @@ function renderHistoryRow(item, showReinstate) {
                 htmlFor="queue-cancel-reason"
                 className="block text-[11px] font-bold uppercase tracking-wider text-[#55637A]"
               >
-                Cancellation Reason *
+                Cancellation Reason<RequiredMark />
               </label>
               <select
                 id="queue-cancel-reason"
@@ -1435,7 +1436,7 @@ function renderHistoryRow(item, showReinstate) {
                   htmlFor="queue-cancel-explanation"
                   className="block text-[11px] font-bold uppercase tracking-wider text-[#55637A]"
                 >
-                  Explanation *
+                  Explanation<RequiredMark />
                 </label>
                 <textarea
                   id="queue-cancel-explanation"

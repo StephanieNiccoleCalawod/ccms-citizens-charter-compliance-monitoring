@@ -1,5 +1,6 @@
 'use client';
 
+import { RequiredMark } from '../forms/Field.js';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ConfirmDialog from '../dialogs/ConfirmDialog.js';
@@ -806,7 +807,7 @@ export default function TakeTicketForm() {
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label htmlFor="q-service" className="label">
-                    {pickerMode === 'replace' ? 'Replace service *' : 'Service *'}
+                    {pickerMode === 'replace' ? 'Replace service' : 'Service'}<RequiredMark />
                   </label>
                   <div className="flex items-center gap-3">
                     {qrOfficeCode ? (

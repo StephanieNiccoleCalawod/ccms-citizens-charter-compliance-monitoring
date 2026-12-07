@@ -1,5 +1,6 @@
 'use client';
 
+import { RequiredMark } from '../forms/Field.js';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import ErrorBanner from '../feedback/ErrorBanner.js';
@@ -117,7 +118,7 @@ export default function ComplaintForm({ initialTracking = '' }) {
                   {error('tracking_no')}
                 </div>
                 <div>
-                  <label htmlFor="c-category" className="label">Category *</label>
+                  <label htmlFor="c-category" className="label">Category<RequiredMark /></label>
                   <select id="c-category" className="input select-chevron" value={form.category} onChange={set('category')} {...aria('category')}>
                     <option value="">Choose a category</option>
                     {CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
@@ -125,7 +126,7 @@ export default function ComplaintForm({ initialTracking = '' }) {
                   {error('category')}
                 </div>
                 <div>
-                  <label htmlFor="c-description" className="label">{form.category === 'OTHER' ? 'Please specify *' : 'Please specify (optional)'}</label>
+                  <label htmlFor="c-description" className="label">{form.category === 'OTHER' ? <>Please specify<RequiredMark /></> : 'Please specify (optional)'}</label>
                   <textarea id="c-description" className="input" rows={6} maxLength={LIMITS.description} value={form.description} onChange={set('description')} {...aria('description')} />
                   <p className="mt-1 text-xs text-slate-500">{remaining(form)} characters left</p>
                   {error('description')}
