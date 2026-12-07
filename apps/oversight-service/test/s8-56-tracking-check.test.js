@@ -7,7 +7,7 @@ import { OFFICE_A } from './helpers.js';
 
 const env = { OPERATIONS_SERVICE_URL: 'http://ops', SERVICE_KEY: 'k' };
 const answer = (body, status = 200) => async () => ({ ok: status < 400, status, json: async () => body });
-const good = (over = {}) => ({ office_id: OFFICE_A, category: 'DELAYED_SERVICE', description: 'Waited three weeks.', ...over });
+const good = (over = {}) => ({ office_id: OFFICE_A, category: 'DELAYED_SERVICE', description: 'Waited three weeks.', name: 'Ana Cruz', email: 'ana.cruz@example.com', ...over });
 
 describe('checkTrackingNumber', () => {
   it('asks Operations with the service key and returns only office, service and the Manila day', async () => {

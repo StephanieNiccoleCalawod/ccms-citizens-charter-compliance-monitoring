@@ -117,6 +117,10 @@ export function validateComplaint(body) {
   const trackingNo = optional('tracking_no', LIMITS.tracking, 'Tracking number');
   const name = optional('name', LIMITS.name, 'Name');
   const email = optional('email', LIMITS.email, 'Email', (v) => EMAIL_RE.test(v));
+  // The name and the email are required: the office needs to know who to answer, and the reference number is sent to the email.
+  // A missing one is reported by field like any other problem (an invalid or too long one is already reported above).
+  if (!name && !d.name) d.name = 'Enter your name.';
+  if (!email && !d.email) d.email = 'Enter your email address.';
   if (Object.keys(d).length) throw Errors.validation('Please correct the highlighted fields.', d);
   return { officeId: officeId.toLowerCase(), category, description, trackingNo, name, email: email ? email.toLowerCase() : null };
 }

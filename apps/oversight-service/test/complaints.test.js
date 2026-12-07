@@ -13,7 +13,7 @@ import { entities } from '../src/lib/entities/index.js';
 import { CATEGORY_VALUES, fileComplaint, isReference, limitRequest, makeReference, officeIsActive, setLimiters, validateComplaint } from '../src/modules/complaints/complaints.js';
 import { OFFICE_A, call, req, roleUrl, setupTestEnv } from './helpers.js';
 
-const good = (over = {}) => ({ office_id: OFFICE_A, category: 'DELAYED_SERVICE', description: 'Waited three weeks for a certificate.', ...over });
+const good = (over = {}) => ({ office_id: OFFICE_A, category: 'DELAYED_SERVICE', description: 'Waited three weeks for a certificate.', name: 'Ana Cruz', email: 'ana.cruz@example.com', ...over });
 const active = async () => true;
 
 describe('validation and references', () => {
@@ -27,11 +27,18 @@ describe('validation and references', () => {
     assert.throws(() => validateComplaint(good({ description: 'bad\u0000text' })), (e) => 'description' in e.details);
   });
   it('accepts the optional fields as empty and trims text', () => {
-    const v = validateComplaint(good({ tracking_no: '', name: '  ', email: 'Ana@Example.COM ', description: '  hello  ' }));
+    const v = validateComplaint(good({ tracking_no: '', name: '  Ana  ', email: 'Ana@Example.COM ', description: '  hello  ' }));
     assert.equal(v.trackingNo, null);
-    assert.equal(v.name, null);
+    assert.equal(v.name, 'Ana');
     assert.equal(v.email, 'ana@example.com');
     assert.equal(v.description, 'hello');
+  });
+  it('requires the name and the email, each reported by its own field', () => {
+    for (const blank of [undefined, null, '', '   ']) {
+      assert.throws(() => validateComplaint(good({ name: blank })), (e) => e.status === 400 && e.details.name === 'Enter your name.' && !('email' in e.details));
+      assert.throws(() => validateComplaint(good({ email: blank })), (e) => e.status === 400 && e.details.email === 'Enter your email address.' && !('name' in e.details));
+    }
+    assert.throws(() => validateComplaint(good({ name: '', email: '' })), (e) => 'name' in e.details && 'email' in e.details);
   });
   it('makes references that look right and are not guessable by shape alone', () => {
     const refs = new Set(Array.from({ length: 200 }, () => makeReference(new Date('2026-11-13T00:00:00Z'))));
@@ -85,7 +92,7 @@ describe('Complaints through the routes (real database, runtime role)', () => {
     assert.equal(r.status, 201);
     assert.match(r.body.reference, /^CMP-\d{8}-[A-Z2-9]{6}$/);
     assert.equal(r.body.status, 'RECEIVED');
-    assert.equal(r.body.email_sent, null);
+    assert.equal(r.body.email_sent, false); // an email is always given now; this test has no mailer set up, so none was sent
     const [row] = await env.ds.query('SELECT * FROM complaints');
     assert.equal(row.reference, r.body.reference);
     assert.equal(row.office_id, OFFICE_A);
