@@ -81,7 +81,7 @@ export default function RegistryPicker({ clientType, value, onChange, errors = {
             <p className="mt-1 text-xs text-emerald-800">Valid registry record{value.record.valid_until ? ` until ${formatDate(value.record.valid_until)}` : ''}.</p>
           )}
           <button type="button" className="btn-secondary mt-2" onClick={() => choose({ choice: 'none', record: null, reason: '', note: '' })} disabled={disabled}>
-            Choose someone else
+            Edit
           </button>
         </div>
       ) : null}

@@ -283,7 +283,7 @@ function TransactionList({ user }) {
                 colSpan={columns}
                 icon="document"
                 title="No Transactions Yet"
-                actionLabel={readOnly ? null : 'Start transaction'}
+                actionLabel={readOnly ? null : 'Add transaction'}
                 onAction={readOnly ? null : () => setAddOpen(true)}
                 actionVariant="primary"
               >
@@ -400,7 +400,7 @@ function AddTransactionButton({ className = '', onClick }) {
       <svg aria-hidden="true" viewBox="0 0 20 20" className="mr-1.5 h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
         <path d="M10 4v12M4 10h12" />
       </svg>
-      Start transaction
+      Add transaction
     </button>
   );
 }
