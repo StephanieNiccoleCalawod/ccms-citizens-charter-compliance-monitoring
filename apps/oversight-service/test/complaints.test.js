@@ -239,3 +239,16 @@ describe('Complaints through the routes (real database, runtime role)', () => {
     assert.equal((await env.ds.query('SELECT count(*)::int AS n FROM audit_log'))[0].n, before);
   });
 });
+
+describe('masking the citizen contact details', () => {
+  it('keeps the first letter of each name word and of the email, and gives nothing for an empty value', async () => {
+    const { maskName, maskEmail } = await import('../src/modules/complaints/handling.js');
+    assert.equal(maskName('Ana Cruz'), 'A*** C***');
+    assert.equal(maskName('  Maria   de la Cruz '), 'M*** d*** l*** C***');
+    assert.equal(maskName(''), null);
+    assert.equal(maskName(null), null);
+    assert.equal(maskEmail('ana.cruz@example.com'), 'a***@example.com');
+    assert.equal(maskEmail(''), null);
+    assert.equal(maskEmail('not-an-email'), '***');
+  });
+});
