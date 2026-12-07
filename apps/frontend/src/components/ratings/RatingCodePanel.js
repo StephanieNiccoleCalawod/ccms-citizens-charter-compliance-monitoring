@@ -50,7 +50,7 @@ export default function RatingCodePanel({ transactionId }) {
       <p className="font-semibold text-slate-900">Service rating code</p>
       {current.failed ? <p className="text-slate-600">The code could not be loaded right now.</p> : (
         <>
-          <p className="font-mono text-lg tracking-widest" data-testid="rating-code">{current.code}</p>
+          <p className="font-mono text-lg font-bold tracking-widest" data-testid="rating-code">{current.code}</p>
           <p className="text-xs text-slate-600">{current.used ? 'This code has been used.' : 'Give this to the citizen to rate the service on the Rate page. It works once.'}</p>
           {!current.used && origin ? (
             <>
