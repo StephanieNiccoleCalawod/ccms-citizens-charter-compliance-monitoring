@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { AppError, Errors, ROLES, isUuid } from 'ccms-shared';
+import { AppError, Errors, ROLES, TEXT_LIMITS, isUuid } from 'ccms-shared';
 import { COMPLAINT_CATEGORIES } from './complaints.js';
+import { emailDelivery, emailStatuses, getComplaintTransport, queueAndSend, smtpTransport } from './emails.js';
 
 // Sprint 7 CC034 / CC035: staff handle the complaints of an office. RECEIVED -> ACKNOWLEDGED -> RESOLVED, forward only; resolving needs a
 // written reply. A complaint is due 5 working days after it was filed (Core /deadline, which knows the calendar); after that, if it is not
 // resolved, it is overdue. The audit trail carries the reference and the status change, never the citizen's name, email or the reply text.
 export const WORKING_DAYS_TO_RESOLVE = 5; // TEAM DEFAULT from the backlog ("due 5 working days from filing")
-export const REPLY_MAX = 2000;
+export const REPLY_MAX = TEXT_LIMITS.complaintReply; // DEF-14: one shared constant
 export const ACTION_ACKNOWLEDGED = 'COMPLAINT_ACKNOWLEDGED';
 export const ACTION_RESOLVED = 'COMPLAINT_RESOLVED';
 const STATUSES = ['RECEIVED', 'ACKNOWLEDGED', 'RESOLVED'];
@@ -42,9 +43,28 @@ export const computeDue = (args) => (deadlineProvider ?? coreDeadline)(args);
 
 export const isOverdue = (row, now = new Date()) => row.status !== 'RESOLVED' && Boolean(row.due_at) && new Date(row.due_at).getTime() < now.getTime();
 
-/** What a person may see of a complaint. The citizen's name and email only go to the Office Head and Super Admin who reply to it. */
-export function complaintDto(row, viewer, now = new Date()) {
-  const handler = viewer.role === ROLES.SUPER_ADMIN || viewer.role === ROLES.OFFICE_HEAD;
+// DEF-11: who sees the citizen's name and email. Super Admin: in full. Office Head (own office): masked, on the server, so the full value never
+// leaves it. Office Staff and Executive: none (as before; not widened). A hash would help nobody (it cannot be read), so values are masked.
+const maskWord = (word) => `${[...word][0]}***`;
+/** "Juan Dela Cruz" -> "J*** D*** C***"; one word -> "J***"; empty or missing -> null. */
+export function maskName(name) {
+  const words = String(name ?? '').trim().split(/\s+/).filter(Boolean);
+  return words.length ? words.map(maskWord).join(' ') : null;
+}
+/** "juan@gmail.com" -> "j***@g***.com"; the first label of the domain is masked and the last (the ending) is kept. Missing or malformed -> null. */
+export function maskEmail(email) {
+  const text = String(email ?? '').trim();
+  const at = text.lastIndexOf('@');
+  if (at < 1 || at === text.length - 1) return null;
+  const local = text.slice(0, at);
+  const labels = text.slice(at + 1).split('.').filter(Boolean);
+  if (!labels.length) return null;
+  const domain = labels.length === 1 ? maskWord(labels[0]) : `${maskWord(labels[0])}.${labels.at(-1)}`;
+  return `${maskWord(local)}@${domain}`;
+}
+
+/** What a person may see of a complaint. Name and email: Super Admin in full, Office Head masked, nobody else (DEF-11). `emails` = the queue result per kind (handlers only). */
+export function complaintDto(row, viewer, now = new Date(), emails = null) {
   const dto = {
     complaint_id: row.complaint_id, reference: row.reference, office_id: row.office_id,
     category: row.category, category_label: CATEGORY_LABEL[row.category] ?? row.category,
@@ -52,7 +72,15 @@ export function complaintDto(row, viewer, now = new Date()) {
     status: row.status, created_at: row.created_at, due_at: row.due_at ?? null, overdue: isOverdue(row, now),
     acknowledged_at: row.acknowledged_at ?? null, resolved_at: row.resolved_at ?? null, reply: row.reply ?? null,
   };
-  if (handler) { dto.complainant_name = row.complainant_name ?? null; dto.complainant_email = row.complainant_email ?? null; }
+  if (viewer.role === ROLES.SUPER_ADMIN) {
+    dto.complainant_name = row.complainant_name ?? null;
+    dto.complainant_email = row.complainant_email ?? null;
+  } else if (viewer.role === ROLES.OFFICE_HEAD) {
+    dto.complainant_name = maskName(row.complainant_name);
+    dto.complainant_email = maskEmail(row.complainant_email);
+  }
+  // DEF-10 E: the Office Head and Super Admin see how each email went ("The citizen could not be emailed."). Nobody else does.
+  if (viewer.role === ROLES.SUPER_ADMIN || viewer.role === ROLES.OFFICE_HEAD) dto.email_delivery = emailDelivery(emails ?? {}, Boolean(row.complainant_email));
   return dto;
 }
 
@@ -78,11 +106,18 @@ async function load(db, id, { forUpdate = false } = {}) {
   return row;
 }
 
+const isHandler = (actor) => actor.role === ROLES.SUPER_ADMIN || actor.role === ROLES.OFFICE_HEAD;
+/** The email results for these complaints, only for the people who may see them (a failed read never hides the complaint). */
+async function emailsFor(db, actor, rows) {
+  if (!isHandler(actor)) return {};
+  try { return await emailStatuses(db, rows.map((r) => r.complaint_id)); } catch { return {}; }
+}
+
 export async function getComplaint(db, actor, id, { now = new Date() } = {}) {
   let row = await load(db, id);
   if (!canSee(actor, row)) throw Errors.notFound('Complaint not found', 'COMPLAINT_NOT_FOUND');
   row = await ensureDue(db, row);
-  return complaintDto(row, actor, now);
+  return complaintDto(row, actor, now, await emailsFor(db, actor, [row]).then((m) => m[row.complaint_id]));
 }
 
 /** GET /complaints?office_id=&status=&overdue=true&page=&page_size= : newest first. */
@@ -118,7 +153,8 @@ export async function listComplaints(db, actor, params, { now = new Date() } = {
   const [{ total }] = rowsOf(await db.query(`SELECT count(*)::int AS total FROM complaints ${clause}`, values));
   let rows = rowsOf(await db.query(`SELECT ${COLUMNS} FROM complaints ${clause} ORDER BY created_at DESC, complaint_id LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`, values));
   rows = await Promise.all(rows.map((row) => ensureDue(db, row)));
-  return { items: rows.map((row) => complaintDto(row, actor, now)), total, page, page_size: pageSize };
+  const emails = await emailsFor(db, actor, rows);
+  return { items: rows.map((row) => complaintDto(row, actor, now, emails[row.complaint_id])), total, page, page_size: pageSize };
 }
 
 async function writeAudit(manager, actor, row, action, before, after) {
@@ -135,7 +171,7 @@ function assertHandler(actor, row) {
 }
 
 /** POST /complaints/:id/acknowledge : RECEIVED -> ACKNOWLEDGED. */
-export async function acknowledgeComplaint(db, actor, id, { now = new Date() } = {}) {
+export async function acknowledgeComplaint(db, actor, id, { now = new Date(), transport = null, mailer = null, env = process.env } = {}) {
   if (actor.role !== ROLES.SUPER_ADMIN && actor.role !== ROLES.OFFICE_HEAD) throw Errors.forbidden();
   const saved = await db.transaction(async (manager) => {
     const row = await load(manager, id, { forUpdate: true });
@@ -145,11 +181,14 @@ export async function acknowledgeComplaint(db, actor, id, { now = new Date() } =
     await writeAudit(manager, actor, row, ACTION_ACKNOWLEDGED, { status: 'RECEIVED' }, { status: 'ACKNOWLEDGED' });
     return { ...row, status: 'ACKNOWLEDGED', acknowledged_at: now, acknowledged_by: actor.id };
   });
-  return complaintDto(await ensureDue(db, saved), actor, now);
+  const withDue = await ensureDue(db, saved);
+  // DEF-10 E: the "acknowledged" email is queued and tried once; it never blocks or undoes the acknowledgement.
+  await queueAndSend(db, withDue, 'ACKNOWLEDGED', { transport: transport ?? (mailer ? smtpTransport(mailer) : getComplaintTransport(env)), now, env });
+  return complaintDto(withDue, actor, now, (await emailsFor(db, actor, [withDue]))[withDue.complaint_id]);
 }
 
 /** POST /complaints/:id/resolve { reply } : ACKNOWLEDGED -> RESOLVED. A written reply is required. */
-export async function resolveComplaint(db, actor, id, body, { now = new Date() } = {}) {
+export async function resolveComplaint(db, actor, id, body, { now = new Date(), transport = null, mailer = null, env = process.env } = {}) {
   if (actor.role !== ROLES.SUPER_ADMIN && actor.role !== ROLES.OFFICE_HEAD) throw Errors.forbidden();
   const reply = typeof body?.reply === 'string' ? body.reply.trim() : '';
   if (!reply) throw Errors.validation('Write the reply to resolve this complaint.', { reply: 'Write the reply to resolve this complaint.' });
@@ -163,7 +202,9 @@ export async function resolveComplaint(db, actor, id, body, { now = new Date() }
     await writeAudit(manager, actor, row, ACTION_RESOLVED, { status: 'ACKNOWLEDGED' }, { status: 'RESOLVED' }); // the reply text stays out of the audit log
     return { ...row, status: 'RESOLVED', resolved_at: now, resolved_by: actor.id, reply };
   });
-  return complaintDto(saved, actor, now);
+  // DEF-10 E: the "resolved" email carries a secure link, never the reply text. It never blocks or undoes the resolution.
+  await queueAndSend(db, saved, 'RESOLVED', { transport: transport ?? (mailer ? smtpTransport(mailer) : getComplaintTransport(env)), now, env });
+  return complaintDto(saved, actor, now, (await emailsFor(db, actor, [saved]))[saved.complaint_id]);
 }
 
 export { AppError };

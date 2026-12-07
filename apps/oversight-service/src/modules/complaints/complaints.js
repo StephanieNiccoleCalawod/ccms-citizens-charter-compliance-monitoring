@@ -1,7 +1,7 @@
 import { createHash, randomInt, randomUUID } from 'node:crypto';
-import { AppError, Errors, buildErrorBody, clientIp, createDbStore, createRateLimiter, isUniqueViolation, isUuid, publicLimits } from 'ccms-shared';
+import { AppError, Errors, TEXT_LIMITS, buildErrorBody, clientIp, createDbStore, createRateLimiter, isUniqueViolation, isUuid, publicLimits } from 'ccms-shared';
 import { getDb } from '../../lib/data-source.js';
-import { getMailer } from '../../lib/mailer.js';
+import { queueAndSend, smtpTransport, getComplaintTransport } from './emails.js';
 import { checkTrackingNumber, trackingRequired } from './tracking-check.js';
 
 // CC032 / CC033: a citizen files a complaint without an account and checks its status with the reference. Oversight holds them
@@ -22,24 +22,44 @@ export const COMPLAINT_CATEGORIES = Object.freeze([
   { value: 'OTHER', label: 'Other' },
 ]);
 export const CATEGORY_VALUES = COMPLAINT_CATEGORIES.map((c) => c.value);
-export const LIMITS = Object.freeze({ description: 2000, name: 200, email: 254, tracking: 60 });
+// DEF-14: the numbers come from ccms-shared/text-limits, the same constant the screen's character counter reads.
+export const LIMITS = Object.freeze({ description: TEXT_LIMITS.complaintDescription, name: TEXT_LIMITS.complaintName, email: TEXT_LIMITS.complaintEmail, tracking: TEXT_LIMITS.complaintTrackingNo });
 export const STATUS_RECEIVED = 'RECEIVED';
 export const RATE_LIMITED = 'Too many requests. Please wait a while and try again.';
 
 // Letters and digits without the look-alikes (no 0/O, 1/I/L).
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const REFERENCE_RE = /^CMP-\d{8}-[A-HJKMNP-Z2-9]{6}$/;
+// DEF-10 B: a reference is 16 random characters in four groups, CMP-20261207-XXXX-XXXX-XXXX-XXXX (about 79 bits). The old 6-character
+// references (CMP-20261207-XXXXXX) stay valid for a status lookup only: they are never regenerated and never unlock a reply.
+const GROUP = '[A-HJKMNP-Z2-9]{4}';
+const REFERENCE_RE = new RegExp(`^CMP-\\d{8}-${GROUP}-${GROUP}-${GROUP}-${GROUP}$`);
+const LEGACY_REFERENCE_RE = /^CMP-\d{8}-[A-HJKMNP-Z2-9]{6}$/;
 const EMAIL_RE = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:]+$/;
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
+export const REFERENCE_LENGTH = 16;
 
 export const makeReference = (date = new Date()) => {
   const day = date.toISOString().slice(0, 10).replaceAll('-', '');
-  let code = '';
-  for (let i = 0; i < 6; i += 1) code += ALPHABET[randomInt(ALPHABET.length)];
-  return `CMP-${day}-${code}`;
+  const groups = [];
+  for (let g = 0; g < REFERENCE_LENGTH / 4; g += 1) {
+    let code = '';
+    for (let i = 0; i < 4; i += 1) code += ALPHABET[randomInt(ALPHABET.length)];
+    groups.push(code);
+  }
+  return `CMP-${day}-${groups.join('-')}`;
 };
-export const isReference = (value) => typeof value === 'string' && REFERENCE_RE.test(value);
+export const isNewReference = (value) => typeof value === 'string' && REFERENCE_RE.test(value);
+export const isLegacyReference = (value) => typeof value === 'string' && LEGACY_REFERENCE_RE.test(value);
+export const isReference = (value) => isNewReference(value) || isLegacyReference(value);
+
+/** What a person typed or pasted, as a reference: upper case, no spaces, and the hyphens put back (CMP20261207ABCD... works too). A value that is not a reference is returned cleaned but unchanged in shape. */
+export function normalizeReference(value) {
+  const compact = typeof value === 'string' ? value.toUpperCase().replace(/[\s-]+/g, '') : '';
+  const m = /^CMP(\d{8})([A-HJKMNP-Z2-9]{16}|[A-HJKMNP-Z2-9]{6})$/.exec(compact);
+  if (!m) return typeof value === 'string' ? value.trim().toUpperCase() : '';
+  return m[2].length === 16 ? `CMP-${m[1]}-${m[2].match(/.{4}/g).join('-')}` : `CMP-${m[1]}-${m[2]}`;
+}
 
 // Global duplicate-request protection: a double-click, a slow-network resend, or two tabs filing the same complaint
 // within this window reuse the first filing's reference instead of creating a second row or sending a second email.
@@ -55,22 +75,37 @@ async function findByDedupeKey(db, dedupeKey) {
   return found?.[0] ?? null;
 }
 
-const limiters = { file: null, status: null };
+const limiters = { file: null, status: null, recover: null, miss: null };
 const limiter = (kind) => (limiters[kind] ??= createRateLimiter({ store: createDbStore(getDb) }));
-export const setLimiters = (value) => { limiters.file = value?.file ?? null; limiters.status = value?.status ?? null; };
+export const setLimiters = (value) => { for (const kind of Object.keys(limiters)) limiters[kind] = value?.[kind] ?? null; };
 
-/** Per client address. Filing is strict (PROPOSED: 5 per hour, COMPLAINT_RATE_LIMIT / COMPLAINT_RATE_WINDOW_SECONDS); status uses the public limits. */
+const tooMany = (correlationId, retryAfterSeconds) => new Response(JSON.stringify(buildErrorBody({ code: 'RATE_LIMITED', message: RATE_LIMITED, correlationId })), {
+  status: 429,
+  headers: { 'content-type': 'application/json; charset=utf-8', 'retry-after': String(retryAfterSeconds), 'cache-control': 'no-store' },
+});
+const positive = (value, fallback) => (Number(value) > 0 ? Number(value) : fallback);
+
+/** Per client address. Filing and reference recovery are strict (PROPOSED: 5 per hour, COMPLAINT_RATE_LIMIT / COMPLAINT_RATE_WINDOW_SECONDS, COMPLAINT_RECOVER_LIMIT / COMPLAINT_RECOVER_WINDOW_SECONDS); status uses the public limits. */
 export async function limitRequest(request, correlationId, kind, env = process.env) {
   const key = `complaints:${kind}:${clientIp(request) ?? 'unknown'}`;
-  const own = kind === 'file'
-    ? { limit: Number(env.COMPLAINT_RATE_LIMIT) > 0 ? Number(env.COMPLAINT_RATE_LIMIT) : 5, windowMs: (Number(env.COMPLAINT_RATE_WINDOW_SECONDS) > 0 ? Number(env.COMPLAINT_RATE_WINDOW_SECONDS) : 3600) * 1000 }
-    : publicLimits(env);
+  let own;
+  if (kind === 'file') own = { limit: positive(env.COMPLAINT_RATE_LIMIT, 5), windowMs: positive(env.COMPLAINT_RATE_WINDOW_SECONDS, 3600) * 1000 };
+  else if (kind === 'recover') own = { limit: positive(env.COMPLAINT_RECOVER_LIMIT, 5), windowMs: positive(env.COMPLAINT_RECOVER_WINDOW_SECONDS, 3600) * 1000 };
+  else own = publicLimits(env);
   const result = await limiter(kind).check(key, own);
-  if (result.allowed) return null;
-  return new Response(JSON.stringify(buildErrorBody({ code: 'RATE_LIMITED', message: RATE_LIMITED, correlationId })), {
-    status: 429,
-    headers: { 'content-type': 'application/json; charset=utf-8', 'retry-after': String(result.retryAfterSeconds), 'cache-control': 'no-store' },
-  });
+  return result.allowed ? null : tooMany(correlationId, result.retryAfterSeconds);
+}
+
+// DEF-10 C: a back-off after repeated misses on the status lookup (a guesser misses a lot; a citizen with a typo, a few times). Only
+// misses count: askedTooManyMisses() looks without counting, recordMiss() counts one. Per client address; COMPLAINT_MISS_LIMIT (default 10)
+// per COMPLAINT_MISS_WINDOW_SECONDS (default 900). It complements the strong reference; it does not replace it.
+const missLimits = (env) => ({ limit: positive(env.COMPLAINT_MISS_LIMIT, 10), windowMs: positive(env.COMPLAINT_MISS_WINDOW_SECONDS, 900) * 1000 });
+export async function askedTooManyMisses(request, correlationId, env = process.env) {
+  const result = await limiter('miss').check(`complaints:miss:${clientIp(request) ?? 'unknown'}`, { ...missLimits(env), consume: false });
+  return result.allowed ? null : tooMany(correlationId, result.retryAfterSeconds);
+}
+export async function recordMiss(request, env = process.env) {
+  await limiter('miss').check(`complaints:miss:${clientIp(request) ?? 'unknown'}`, missLimits(env));
 }
 
 /** Is this an active office? Asked of Core with the shared service key (Oversight keeps no office list). Core down is a 503, not a guess. */
@@ -121,13 +156,11 @@ export function validateComplaint(body) {
   return { officeId: officeId.toLowerCase(), category, description, trackingNo, name, email: email ? email.toLowerCase() : null };
 }
 
-const mailText = (reference) => `Your complaint has been received.\n\nReference number: ${reference}\n\nKeep this number. You can check the status of your complaint at any time with it on the CCMS website, without signing in.\n\nThis is an automatic message. Please do not reply.`;
-
 /**
  * POST /complaints. Returns { reference, status, email_sent }. The email never decides whether the complaint is saved.
  * `ip` (the filer's client address) feeds the duplicate-request guard below; it never decides whether the complaint is valid.
  */
-export async function fileComplaint(db, body, { now = new Date(), isActiveOffice = officeIsActive, mailer = null, checkTracking = checkTrackingNumber, env = process.env, ip = null } = {}) {
+export async function fileComplaint(db, body, { now = new Date(), isActiveOffice = officeIsActive, mailer = null, transport = null, checkTracking = checkTrackingNumber, env = process.env, ip = null } = {}) {
   const v = validateComplaint(body);
   // S8-56 (COMPLAINT_REQUIRE_TRACKING=true): the complaint must carry a tracking number Operations confirms, and the office must be that transaction's office.
   if (trackingRequired(env)) {
@@ -147,6 +180,7 @@ export async function fileComplaint(db, body, { now = new Date(), isActiveOffice
   if (already) return { reference: already.reference, status: already.status, email_sent: null };
 
   let reference;
+  const complaintId = randomUUID();
   for (let attempt = 0; attempt < 5 && !reference; attempt += 1) {
     const candidate = makeReference(now);
     let rows;
@@ -154,7 +188,7 @@ export async function fileComplaint(db, body, { now = new Date(), isActiveOffice
       rows = await db.query(
         `INSERT INTO complaints (complaint_id, reference, office_id, category, description, tracking_no, complainant_name, complainant_email, status, created_at, dedupe_key)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) ON CONFLICT (reference) DO NOTHING RETURNING reference`,
-        [randomUUID(), candidate, v.officeId, v.category, v.description, v.trackingNo, v.name, v.email, STATUS_RECEIVED, now, dedupeKey],
+        [complaintId, candidate, v.officeId, v.category, v.description, v.trackingNo, v.name, v.email, STATUS_RECEIVED, now, dedupeKey],
       );
     } catch (err) {
       // A racing duplicate request reached the unique index first: reuse its reference instead of failing.
@@ -167,27 +201,48 @@ export async function fileComplaint(db, body, { now = new Date(), isActiveOffice
     if (inserted?.length) reference = candidate;
   }
   if (!reference) throw new AppError(503, 'REFERENCE_UNAVAILABLE', 'The complaint could not be saved. Please try again.');
+  // DEF-10 E: queued in complaint_emails and tried once now through the same sender as the cron job. The result only decides what the
+  // citizen is told (email_sent); it never decides whether the complaint is saved. No address: nothing is sent (email_sent stays null).
   let emailSent = null;
-  if (v.email) {
-    emailSent = false;
-    try {
-      const m = mailer ?? getMailer();
-      if (m.configured) {
-        await m.send({ to: v.email, subject: `Your CCMS complaint ${reference}`, text: mailText(reference) });
-        emailSent = true;
-      }
-    } catch (err) {
-      console.warn('Complaint reference email failed:', err?.message);
-    }
-  }
+  const sender = transport ?? (mailer ? smtpTransport(mailer) : getComplaintTransport(env));
+  const result = await queueAndSend(db, { complaint_id: complaintId, reference, complainant_email: v.email, due_at: null }, 'RECEIVED', { transport: sender, now, env });
+  if (v.email) emailSent = result === 'SENT';
   return { reference, status: STATUS_RECEIVED, email_sent: emailSent };
 }
 
-/** GET /complaints/status?ref=. Only the status; an unknown or malformed reference gets the same 404 and nothing else. */
-export async function complaintStatus(db, ref) {
-  const reference = typeof ref === 'string' ? ref.trim().toUpperCase() : '';
-  const rows = isReference(reference) ? await db.query('SELECT status FROM complaints WHERE reference = $1', [reference]) : [];
+const firstRow = (rows) => {
   const found = Array.isArray(rows) && Array.isArray(rows[0]) ? rows[0] : rows;
-  if (!found?.length) throw Errors.notFound('We could not find a complaint with that reference number.', 'COMPLAINT_NOT_FOUND');
-  return { reference, status: found[0].status };
+  return found?.[0] ?? null;
+};
+const notFound = () => Errors.notFound('We could not find a complaint with that reference number.', 'COMPLAINT_NOT_FOUND');
+
+/**
+ * GET /complaints/status?ref= (kept so the old page keeps working until the front end sends POST; the reference in a URL lands in logs and
+ * history, so this answer carries the status ONLY, for every reference). An unknown or malformed reference gets the same 404 and nothing else.
+ */
+export async function complaintStatus(db, ref) {
+  const reference = normalizeReference(ref);
+  const row = isReference(reference) ? firstRow(await db.query('SELECT status FROM complaints WHERE reference = $1', [reference])) : null;
+  if (!row) throw notFound();
+  return { reference, status: row.status };
+}
+
+/**
+ * POST /complaints/status { reference } (DEF-10 C). A NEW-format reference shows the status, the filed date, the due date and, once
+ * resolved, the Office Head's reply: nothing else. The fields are listed one by one below (an allow-list, never SELECT * or a spread), so no
+ * internal note, staff account, name, email or description can ever come out. An OLD 6-character reference shows the status only.
+ */
+export async function complaintStatusDetail(db, ref) {
+  const reference = normalizeReference(ref);
+  if (!isReference(reference)) throw notFound();
+  const row = firstRow(await db.query('SELECT status, created_at, due_at, reply FROM complaints WHERE reference = $1', [reference]));
+  if (!row) throw notFound();
+  if (isLegacyReference(reference)) return { reference, status: row.status };
+  return {
+    reference,
+    status: row.status,
+    filed_at: row.created_at,
+    due_at: row.due_at ?? null,
+    reply: row.status === 'RESOLVED' ? row.reply ?? null : null,
+  };
 }

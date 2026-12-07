@@ -113,7 +113,8 @@ export const Complaint = new EntitySchema({
   tableName: 'complaints',
   columns: {
     complaintId: { name: 'complaint_id', type: 'uuid', primary: true, primaryKeyConstraintName: 'complaints_pkey' },
-    reference: { type: 'varchar', length: 20 },
+    // DEF-10 B: 6 characters for old references, 32 (CMP-YYYYMMDD-XXXX-XXXX-XXXX-XXXX) for new ones.
+    reference: { type: 'varchar', length: 40 },
     officeId: { name: 'office_id', type: 'uuid' },
     category: { type: 'varchar', length: 40 },
     description: { type: 'varchar', length: 2000 },
@@ -135,6 +136,35 @@ export const Complaint = new EntitySchema({
     dedupeKey: { name: 'dedupe_key', type: 'varchar', length: 64, nullable: true },
   },
   uniques: [{ name: 'complaints_reference_uq', columns: ['reference'] }],
+});
+
+
+// DEF-10 E: the complaint email queue. One row per complaint and kind (received, acknowledged, resolved); the idempotency key is
+// stable for every attempt. subject/body are written when queued so a retry sends the same bytes. The recipient is read from the
+// complaint at send time, never copied here. The CHECK, the partial index and the grants are in after-sync / migrations/1797000000000-ComplaintEmails.js.
+export const ComplaintEmail = new EntitySchema({
+  name: 'ComplaintEmail',
+  tableName: 'complaint_emails',
+  columns: {
+    emailId: { name: 'email_id', type: 'uuid', primary: true, primaryKeyConstraintName: 'complaint_emails_pkey' },
+    complaintId: { name: 'complaint_id', type: 'uuid' },
+    kind: { type: 'varchar', length: 20 },
+    status: { type: 'varchar', length: 20 },
+    subject: { type: 'varchar', length: 200 },
+    body: { type: 'text' },
+    idempotencyKey: { name: 'idempotency_key', type: 'varchar', length: 100 },
+    attempts: { type: 'int', default: 0 },
+    nextAttemptAt: { name: 'next_attempt_at', type: 'timestamptz', default: () => 'now()' },
+    firstAttemptAt: { name: 'first_attempt_at', type: 'timestamptz', nullable: true },
+    lastError: { name: 'last_error', type: 'varchar', length: 40, nullable: true },
+    providerMessageId: { name: 'provider_message_id', type: 'varchar', length: 200, nullable: true },
+    sentAt: { name: 'sent_at', type: 'timestamptz', nullable: true },
+    createdAt: { name: 'created_at', type: 'timestamptz', default: () => 'now()' },
+  },
+  uniques: [
+    { name: 'complaint_emails_complaint_kind_uq', columns: ['complaintId', 'kind'] },
+    { name: 'complaint_emails_key_uq', columns: ['idempotencyKey'] },
+  ],
 });
 
 
@@ -247,4 +277,4 @@ export const SeededComplaint = new EntitySchema({
   },
 });
 
-export const entities = [SeedEnrichmentRun, SeededComplaint, AuditLog, AnalyticsTransaction, AnalyticsBackfillState, AnalyticsTombstone, Complaint, RateLimitHit, Report, PersonalReport, SubmissionWindow, NotificationRead];
+export const entities = [SeedEnrichmentRun, SeededComplaint, AuditLog, AnalyticsTransaction, AnalyticsBackfillState, AnalyticsTombstone, Complaint, ComplaintEmail, RateLimitHit, Report, PersonalReport, SubmissionWindow, NotificationRead];

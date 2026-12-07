@@ -36,7 +36,7 @@ describe('validation and references', () => {
   it('makes references that look right and are not guessable by shape alone', () => {
     const refs = new Set(Array.from({ length: 200 }, () => makeReference(new Date('2026-11-13T00:00:00Z'))));
     assert.equal(refs.size, 200);
-    for (const r of refs) { assert.match(r, /^CMP-20261113-[A-Z2-9]{6}$/); assert.ok(isReference(r)); }
+    for (const r of refs) { assert.match(r, /^CMP-20261113(-[A-HJKMNP-Z2-9]{4}){4}$/); assert.ok(isReference(r)); }
     assert.equal(isReference("x'; DROP TABLE complaints;--"), false);
     assert.ok(CATEGORY_VALUES.includes('OTHER'));
   });
@@ -83,7 +83,7 @@ describe('Complaints through the routes (real database, runtime role)', () => {
   it('AC1/AC3: no account needed; a reference comes back and the row is stored', async () => {
     const r = await file(good({ name: 'Ana', tracking_no: 'OSA-20261105-0001' }));
     assert.equal(r.status, 201);
-    assert.match(r.body.reference, /^CMP-\d{8}-[A-Z2-9]{6}$/);
+    assert.match(r.body.reference, /^CMP-\d{8}(-[A-HJKMNP-Z2-9]{4}){4}$/);
     assert.equal(r.body.status, 'RECEIVED');
     assert.equal(r.body.email_sent, null);
     const [row] = await env.ds.query('SELECT * FROM complaints');

@@ -141,6 +141,10 @@ async function complaintRules(dataSource) {
   await addConstraint(dataSource, 'seeded_complaints', 'seeded_complaints_complaint_fk', 'FOREIGN KEY (complaint_id) REFERENCES complaints(complaint_id)');
   await addConstraint(dataSource, 'seeded_complaints', 'seeded_complaints_run_fk', 'FOREIGN KEY (run_id) REFERENCES seed_enrichment_runs(run_id)');
   await dataSource.query('CREATE INDEX IF NOT EXISTS seeded_complaints_run_idx ON seeded_complaints(run_id)');
+  // DEF-10 E: the complaint email queue (keep identical to migrations/1797000000000-ComplaintEmails.js).
+  await addConstraint(dataSource, 'complaint_emails', 'complaint_emails_complaint_fk', 'FOREIGN KEY (complaint_id) REFERENCES complaints(complaint_id) ON DELETE CASCADE');
+  await addConstraint(dataSource, 'complaint_emails', 'complaint_emails_values_ck', "CHECK (kind IN ('RECEIVED', 'ACKNOWLEDGED', 'RESOLVED') AND status IN ('PENDING', 'SENT', 'FAILED', 'NO_ADDRESS') AND attempts >= 0)");
+  await dataSource.query("CREATE INDEX IF NOT EXISTS complaint_emails_due_idx ON complaint_emails (next_attempt_at) WHERE status = 'PENDING'");
 }
 
 // Runtime access, after auditLogGrants (which first revokes everything from the runtime roles).
@@ -149,6 +153,8 @@ async function complaintRules(dataSource) {
 export async function complaintGrants(dataSource) {
   await dataSource.query(`GRANT SELECT, INSERT, UPDATE ON complaints TO ${LOGS_WRITER_ROLE}`);
   await dataSource.query(`GRANT SELECT ON complaints TO ${OVERSIGHT_APP_ROLE}`);
+  await dataSource.query(`GRANT SELECT, INSERT, UPDATE ON complaint_emails TO ${LOGS_WRITER_ROLE}`);
+  await dataSource.query(`GRANT SELECT ON complaint_emails TO ${OVERSIGHT_APP_ROLE}`);
   await dataSource.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON rate_limit_hits TO ${LOGS_WRITER_ROLE}`);
 }
 

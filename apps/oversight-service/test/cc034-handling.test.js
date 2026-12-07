@@ -70,13 +70,20 @@ describe('access', () => {
     assert.equal((await ack(tokens.officeStaffA, id)).status, 403);
     assert.equal((await resolve(tokens.officeStaffA, id, { reply: 'x' })).status, 403);
   });
-  it('the citizen name and email go only to Super Admin and Office Head', async () => {
+  it('DEF-11: the citizen name and email are in full for the Super Admin, masked for the Office Head, and absent for Staff and Executive', async () => {
     const id = await insert();
     switchState.STAFF_VIEW_COMPLAINTS = true;
-    for (const t of [tokens.superAdmin, tokens.officeHeadA]) assert.equal((await get(t, id)).body.complainant_email, 'ana@example.com');
+    const full = (await get(tokens.superAdmin, id)).body;
+    assert.equal(full.complainant_email, 'ana@example.com');
+    assert.equal(full.complainant_name, 'Ana Citizen');
+    const head = (await get(tokens.officeHeadA, id)).body;
+    assert.equal(head.complainant_email, 'a***@e***.com');
+    assert.equal(head.complainant_name, 'A*** C***');
+    assert.ok(!JSON.stringify(head).includes('ana@example.com') && !JSON.stringify(head).includes('Citizen'));
+    assert.ok(!JSON.stringify((await list(tokens.officeHeadA)).body).includes('ana@example.com'));
     for (const t of [tokens.executive, tokens.officeStaffA]) {
       const b = (await get(t, id)).body;
-      assert.ok(!('complainant_name' in b) && !('complainant_email' in b));
+      assert.ok(!('complainant_name' in b) && !('complainant_email' in b) && !('email_delivery' in b));
       assert.ok(!JSON.stringify((await list(t)).body).includes('ana@example.com'));
     }
   });

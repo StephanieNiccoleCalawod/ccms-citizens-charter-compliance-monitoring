@@ -1,4 +1,19 @@
 {
+  "column:complaint_emails.attempts": "integer NOT NULL DEFAULT 0",
+  "column:complaint_emails.body": "text NOT NULL",
+  "column:complaint_emails.complaint_id": "uuid NOT NULL",
+  "column:complaint_emails.created_at": "timestamp with time zone NOT NULL DEFAULT now()",
+  "column:complaint_emails.email_id": "uuid NOT NULL",
+  "column:complaint_emails.first_attempt_at": "timestamp with time zone",
+  "column:complaint_emails.idempotency_key": "character varying(100) NOT NULL",
+  "column:complaint_emails.kind": "character varying(20) NOT NULL",
+  "column:complaint_emails.last_error": "character varying(40)",
+  "column:complaint_emails.next_attempt_at": "timestamp with time zone NOT NULL DEFAULT now()",
+  "column:complaint_emails.provider_message_id": "character varying(200)",
+  "column:complaint_emails.sent_at": "timestamp with time zone",
+  "column:complaint_emails.status": "character varying(20) NOT NULL",
+  "column:complaint_emails.subject": "character varying(200) NOT NULL",
+  "column:complaints.reference": "character varying(40) NOT NULL",
   "column:seed_enrichment_runs.counts": "jsonb NOT NULL",
   "column:seed_enrichment_runs.created_at": "timestamp with time zone NOT NULL DEFAULT now()",
   "column:seed_enrichment_runs.kind": "character varying(20) NOT NULL",
@@ -17,6 +32,7 @@
   "index:seed_enrichment_runs.seed_enrichment_runs_pkey": "CREATE UNIQUE INDEX seed_enrichment_runs_pkey ON public.seed_enrichment_runs USING btree (run_id)",
   "index:seeded_complaints.seeded_complaints_pkey": "CREATE UNIQUE INDEX seeded_complaints_pkey ON public.seeded_complaints USING btree (complaint_id)",
   "index:seeded_complaints.seeded_complaints_run_idx": "CREATE INDEX seeded_complaints_run_idx ON public.seeded_complaints USING btree (run_id)",
+  "table:complaint_emails": "",
   "table:seed_enrichment_runs": "",
   "table:seeded_complaints": ""
 }

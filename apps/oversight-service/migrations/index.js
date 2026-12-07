@@ -17,6 +17,8 @@ import { PersonalReportsKind1796400000000 } from './1796400000000-PersonalReport
 import { SubmissionWindowBoundaries1796500000000 } from './1796500000000-SubmissionWindowBoundaries.js';
 import { DeleteDraftReports1796600000000 } from './1796600000000-DeleteDraftReports.js';
 import { ReportsPrivateCopies1796800000000 } from './1796800000000-ReportsPrivateCopies.js';
+import { ComplaintReferenceWiden1796900000000 } from './1796900000000-ComplaintReferenceWiden.js';
+import { ComplaintEmails1797000000000 } from './1797000000000-ComplaintEmails.js';
 
 // Ordered migrations. Naming: <13-digit epoch ms>-<Name>.js exporting class <Name><timestamp>. Append only: never edit
 // or reorder a migration that may have run on the hosted database; add a new one instead.
@@ -25,7 +27,7 @@ import { ReportsPrivateCopies1796800000000 } from './1796800000000-ReportsPrivat
 export const migrations = [OversightBaseline1793491200000, Tt2AnalyticsTransactions1794355300000, Tt1AnalyticsTombstones1794528400000, Cc032Complaints1794600000000, Cc029Reports1794700000000, Cc034ComplaintHandling1794800000000,
   Cc040QueueWait1794900000000, Cc032RateLimitKeyName1794900100000, Cc055NotificationReads1795000000000, ComplaintsDedupe1796000000000, PersonalReports1796100000000,
   SubmissionWindows1796200000000, ReportsOfficeServiceScope1796300000000, PersonalReportsKind1796400000000, SubmissionWindowBoundaries1796500000000,
-  DeleteDraftReports1796600000000, SeededComplaints1796700000000, ReportsPrivateCopies1796800000000];
+  DeleteDraftReports1796600000000, SeededComplaints1796700000000, ReportsPrivateCopies1796800000000, ComplaintReferenceWiden1796900000000, ComplaintEmails1797000000000];
 
 export const baseline = {
   name: 'OversightBaseline1793491200000',

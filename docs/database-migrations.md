@@ -285,6 +285,20 @@ do not introduce QA fixtures into the demo database.
    nothing left to synchronize.
 4. Never run `db:sync` against a hosted database; it is refused.
 
+### Defense handoff DEF-10 (BE Dev 2, December 7, 2026)
+
+Oversight appends two migrations, in this order:
+
+- `ComplaintReferenceWiden1796900000000`: `complaints.reference` from `varchar(20)` to `varchar(40)`, for the new
+  16-character references (`CMP-YYYYMMDD-XXXX-XXXX-XXXX-XXXX`). Additive: every existing 6-character reference and the
+  unique constraint `complaints_reference_uq` stay. Revert refuses while any reference is longer than 20 characters.
+- `ComplaintEmails1797000000000`: the `complaint_emails` queue (received, acknowledged, resolved), one row per complaint
+  and kind, with a stable idempotency key. It holds the subject and text, never a copy of the recipient. Revert refuses
+  while the table has rows, unless the existing data-loss override is deliberately authorized.
+
+Both run as the schema owner, first on a copy of the database. Apply them before releasing the new Oversight code.
+`npm run complaints:legacy-count` (read only) counts the real complaints that still have an old reference.
+
 ### Defense handoff DEF-12 (BE Dev 1, December 7, 2026)
 
 Operations appends `Def12ClientEmailChoice1796700300000`: nullable boolean
