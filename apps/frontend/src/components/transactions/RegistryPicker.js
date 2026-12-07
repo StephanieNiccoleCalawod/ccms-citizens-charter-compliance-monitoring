@@ -5,7 +5,7 @@ import { searchRegistry } from '../../lib/api/registry.js';
 import { formatDate } from '../../lib/ui/date-format.js';
 import { REGISTRY_NOTE_MAX, REGISTRY_REASONS, isSearchable, registryNeedsReason } from '../../lib/ui/start-transaction.js';
 import SearchInput from '../forms/SearchInput.js';
-import { FieldError } from '../forms/Field.js';
+import { FieldError, RequiredMark } from '../forms/Field.js';
 import Checkbox from '../ui/Checkbox.js';
 import StatusBadge from '../ui/StatusBadge.js';
 
@@ -147,10 +147,10 @@ export default function RegistryPicker({ clientType, value, onChange, errors = {
             <FieldError id="start-registry-reason-error">{errors.registry_miss_reason}</FieldError>
           </div>
           <div>
-            <label className="label" htmlFor="start-registry-note">Note {value.reason === 'OTHER' ? '' : '(optional)'}</label>
+            <label className="label" htmlFor="start-registry-note">{value.reason === 'OTHER' ? <>Note<RequiredMark /></> : 'Note (optional)'}</label>
             <input id="start-registry-note" className="input" value={value.note} maxLength={REGISTRY_NOTE_MAX} disabled={disabled}
               onChange={(e) => choose({ note: e.target.value })}
-              aria-invalid={errors.registry_miss_note ? true : undefined} aria-describedby={errors.registry_miss_note ? 'start-registry-note-error' : undefined} />
+              aria-required={value.reason === 'OTHER' ? true : undefined} aria-invalid={errors.registry_miss_note ? true : undefined} aria-describedby={errors.registry_miss_note ? 'start-registry-note-error' : undefined} />
             <p className="mt-1 text-xs text-slate-500">Visible to staff on the transaction only. {value.note.length} / {REGISTRY_NOTE_MAX}</p>
             <FieldError id="start-registry-note-error">{errors.registry_miss_note}</FieldError>
           </div>

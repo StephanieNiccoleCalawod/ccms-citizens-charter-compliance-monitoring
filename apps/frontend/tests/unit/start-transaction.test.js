@@ -522,3 +522,11 @@ describe('Late entry wording (source checks, not a browser)', () => {
     assert.match(form, /className="btn-secondary order-2" onClick=\{onCancel\}[^>]*>\s*Close\s*<\/button>/);
   });
 });
+
+describe('the registry reason note (source checks, not a browser)', () => {
+  const picker = readFileSync(fileURLToPath(new URL('../../src/components/transactions/RegistryPicker.js', import.meta.url)), 'utf8');
+  it('shows a red required mark on Note when the reason is Other, and "(optional)" otherwise', () => {
+    assert.ok(picker.includes("value.reason === 'OTHER' ? <>Note<RequiredMark /></> : 'Note (optional)'"));
+    assert.ok(picker.includes("aria-required={value.reason === 'OTHER' ? true : undefined}"));
+  });
+});
