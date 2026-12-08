@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { isValidManilaDate } from 'ccms-shared';
 import { occurrencesInRange } from './engine/recurrence.js';
 
 // Calendar message cal-1.0 (FMS contract, locked by FMS 10/30/2026). This file is the ONLY place that decides what a
@@ -26,17 +25,7 @@ export class IncompleteEntryError extends Error {
   }
 }
 
-// Recurring entries are sent as one dated entry per date (FMS scenario 3). Which dates: the FMS term
-// (AY 2026-2027 1st Semester, 2026-08-17 to 2026-12-22) unless CAL_WINDOW_FROM / CAL_WINDOW_TO say otherwise.
-export const DEFAULT_WINDOW = Object.freeze({ from: '2026-08-17', to: '2026-12-22' });
-
-export function calendarWindow(env = process.env) {
-  const from = env.CAL_WINDOW_FROM;
-  const to = env.CAL_WINDOW_TO;
-  const ok = isValidManilaDate(from ?? '') && isValidManilaDate(to ?? '') && from <= to;
-  return ok ? { from, to } : { ...DEFAULT_WINDOW };
-}
-
+// Recurrence and FMS windows are resolved from persisted term authority by fms-window.js.
 const affectsClasses = (entry) => entry.applies_to !== 'WORK';
 
 /** The dates an entry produces messages for: its own date, or every occurrence inside the window when recurring. */
@@ -99,19 +88,19 @@ export const buildMessage = ({ messageId, ...rest }) => ({ messageId, ...buildEn
 // unknown or missing field rejects the whole message. SMS keeps cal-1.0 above.
 //
 // FMS keys every declaration to one FMS Academic Term ID (`sms:<dataset>:term:<native-id>`, from the FMS/SMS reference
-// mapping). CCMS cannot derive it, so the operator sets FMS_TERM_ID; the calendar window (CAL_WINDOW_FROM/TO) is that
-// term's dates. Nothing is queued for or served to FMS until FMS_TERM_ID is set.
-// shortcut: one FMS term per deployment; add a term_dates -> FMS term ID mapping when FMS needs more than one term.
+// mapping). The operator sets FMS_TERM_ID; admitted SMS authority supplies the term's dates.
+// Nothing is queued for or served to FMS until that mapping and authority are verified.
+// The configured FMS_TERM_ID anchors the SMS dataset; fms-window.js resolves every admitted active/upcoming term.
 
 export const FMS_SCHEMA_VERSION = 3;
 
 /** The FMS term this deployment serves, or null when FMS_TERM_ID is not set. */
-export function fmsTarget(env = process.env) {
+export function fmsTarget(env = process.env, window = null) {
   const termId = env.FMS_TERM_ID?.trim();
-  if (!termId) return null;
+  if (!termId || !window) return null;
   return {
     termId,
-    window: calendarWindow(env),
+    window,
     // The message-format revision FMS records as provenance. FMS compares it when the same entity revision arrives
     // again (push, then pull), so it must not change per deploy: change it only when the message content changes.
     artifactRevision: env.CAL_ARTIFACT_REVISION?.trim() || 'ccms-fms-calendar-v3',

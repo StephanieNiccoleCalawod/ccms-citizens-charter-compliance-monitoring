@@ -164,6 +164,13 @@ async function calendarRules(dataSource) {
     "CHECK (status IN ('PENDING', 'SENT', 'ACKNOWLEDGED', 'FAILED', 'SUPERSEDED'))",
   );
 
+  // The development/test schema uses the same production-intended J9 migration.
+  const [{ ready }] = await dataSource.query("SELECT to_regclass('public.sms_catalogue_state') IS NOT NULL AS ready");
+  if (!ready) {
+    const { J9bSmsReconciliation1796457600000 } = await import('../../migrations/1796457600000-J9bSmsReconciliation.js');
+    await dataSource.transaction(manager => new J9bSmsReconciliation1796457600000().up(manager));
+  }
+
   // The schedule always has seven rows: seed Mon-Fri 08:00-17:00 working, Sat/Sun non-working.
   await dataSource.query(DEFAULT_SCHEDULE_SQL);
 }

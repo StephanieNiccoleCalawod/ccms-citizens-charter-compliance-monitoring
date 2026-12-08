@@ -4,7 +4,7 @@ import { smsTermCode } from './sms-snapshot.js';
 import { toExceptionDto } from './exceptions.js';
 import { dayIndexOfDate, MAX_SPAN_DAYS } from './engine/working-time.js';
 import { occurrencesInRange } from './engine/recurrence.js';
-import { CHANGE_KIND, FMS_SCHEMA_VERSION, IncompleteEntryError, SCHEMA_VERSION, buildEntry, buildFmsMessage, entityIdOf, fmsPullMessageId, fmsTarget, inFmsTerm } from './message.js';
+import { CHANGE_KIND, FMS_SCHEMA_VERSION, IncompleteEntryError, SCHEMA_VERSION, buildEntry, buildFmsMessage, entityIdOf, fmsPullMessageId } from './message.js';
 
 // EB6: the snapshot FMS pulls to recover after an outage or a missed message.
 //   GET /declarations?fromDate=&untilDate=&cursor=&limit=     (the Gateway shows it as /calendar/declarations)
@@ -18,6 +18,9 @@ import { CHANGE_KIND, FMS_SCHEMA_VERSION, IncompleteEntryError, SCHEMA_VERSION, 
 // CALENDAR_SNAPSHOT_CHANGED) and FMS starts again from the first page. A complete read is therefore one consistent cut.
 //
 // SMS (?term= or from/to with an SMS key) still gets the cal-1.0 listing (listDeclarations).
+
+import { resolveFmsRange } from './fms-window.js';
+import { lockCalendar } from './calendar-rules.js';
 
 export const DEFAULT_PAGE_SIZE = 100;
 export const MAX_PAGE_SIZE = 500;
@@ -112,34 +115,35 @@ export async function listDeclarations(dataSource, query) {
 
 /** The FMS schema 3 snapshot page. FMS sends fromDate/untilDate; from/to are accepted as older names. */
 export async function listFmsDeclarations(dataSource, query, env = process.env) {
-  const target = fmsTarget(env);
-  if (!target) throw Errors.unavailable('The FMS calendar term is not configured (FMS_TERM_ID)', 'FMS_TERM_NOT_CONFIGURED');
+  return dataSource.transaction(async manager => {
+  await lockCalendar(manager);
   const named = { ...query, fromDate: query.fromDate ?? query.from, untilDate: query.untilDate ?? query.to };
-  const { from, to, limit, cursor } = parseQuery(named, 'fromDate', 'untilDate', 3);
-  if (!inFmsTerm(target, from) || !inFmsTerm(target, to)) {
-    throw Errors.validation(`The range must lie inside the FMS term (${target.window.from} to ${target.window.to})`, { fromDate: 'Range is outside the FMS term' });
-  }
-  const { items, watermark } = await snapshotOf(dataSource, { from, to }, (entry, date, changeKind, row) => buildFmsMessage({
+  const { from, to, limit, cursor } = parseQuery(named, 'fromDate', 'untilDate', 4);
+  const target = await resolveFmsRange(manager,env,from,to,query.termId);
+  const { items, watermark } = await snapshotOf(manager, { from, to }, (entry, date, changeKind, row) => buildFmsMessage({
     messageId: fmsPullMessageId(entityIdOf(entry, date), entry.revision, changeKind),
     entry, date, changeKind, target,
     sourceTimestamp: row.updatedAt ?? row.createdAt,
   }));
   const mark = String(watermark);
+  const scope = JSON.stringify([target.scopeHash,from,to]);
+  if (cursor && cursor[1] !== scope) throw Errors.conflict('The FMS scope changed. Start a fresh full pull','FMS_SCOPE_CHANGED');
   if (cursor && cursor[0] !== mark) {
     throw Errors.conflict('The calendar changed while it was being read. Start again from the first page', 'CALENDAR_SNAPSHOT_CHANGED');
   }
-  const rest = after(items, cursor && cursor.slice(1));
+  const rest = after(items, cursor && cursor.slice(2));
   const page = rest.slice(0, limit);
   const last = page.length ? page[page.length - 1] : null;
   return {
     schemaVersion: FMS_SCHEMA_VERSION,
-    snapshotId: `ccms-calendar:${from}:${to}:${mark}`,
+    snapshotId: `ccms-calendar:${target.scopeHash}:${from}:${to}:${mark}`,
     watermark,
     scope: { termId: target.termId, fromDate: from, untilDate: to },
     totalCount: items.length,
     entries: page.map((item) => item.body),
-    nextCursor: rest.length > limit && last ? encodeCursor([mark, last.date, last.entityId]) : null,
+    nextCursor: rest.length > limit && last ? encodeCursor([mark, scope, last.date, last.entityId]) : null,
   };
+  });
 }
 
 /**
@@ -149,7 +153,7 @@ export async function listFmsDeclarations(dataSource, query, env = process.env) 
 export async function termRange(dataSource, term) {
   const wanted = smsTermCode(term);
   if (!wanted) throw Errors.validation('term is not a term code', { term: 'term must look like 2026-1S' });
-  const rows = await dataSource.query('SELECT term_name, start_date::text AS start_date, end_date::text AS end_date FROM term_dates');
+  const rows = await dataSource.query('SELECT term_name, start_date::text AS start_date, end_date::text AS end_date FROM term_dates WHERE archived_at IS NULL');
   const found = rows.find((row) => smsTermCode(row.term_name) === wanted);
   if (!found) throw Errors.notFound(`Term ${wanted} was not found`, 'TERM_NOT_FOUND');
   return { from: found.start_date, to: found.end_date };

@@ -5,6 +5,7 @@ import { kickOutbox } from '../outbox.js';
 import { kickSync } from '../outbox.js';
 import { enqueueSync } from './sync.js';
 import { termsEnabled } from './sms-terms-client.js';
+import { smsTermCode } from './sms-snapshot.js';
 
 /** While SMS_TERMS_ENABLED=true the Syllabus Management System owns the terms: Core does not add or edit its own. */
 export function assertTermsEditable(env = process.env) {
@@ -39,12 +40,19 @@ export function parseTermInput(body) {
 
 const overlapError = () => Errors.conflict(MSG.TERM_OVERLAP, 'TERM_OVERLAP');
 
+async function assertNotRemoved(manager, name) {
+  const code = smsTermCode(name);
+  if (!code) return;
+  const rows = await manager.query('SELECT 1 FROM sms_term_removal_markers WHERE term_code=$1', [code]);
+  if (rows.length) throw Errors.conflict('A removed SMS term requires an agreed restoration procedure', 'SMS_TERM_REMOVAL_RECORDED');
+}
+
 async function assertNoOverlap(manager, { startDate, endDate }, exceptId = null) {
   // End dates are inclusive: terms that share even one day overlap.
   const qb = manager
     .getRepository(TermDate)
     .createQueryBuilder('t')
-    .where('t.startDate <= :endDate AND t.endDate >= :startDate', { startDate, endDate });
+    .where('t.archivedAt IS NULL AND t.startDate <= :endDate AND t.endDate >= :startDate', { startDate, endDate });
   if (exceptId) qb.andWhere('t.termId <> :exceptId', { exceptId });
   if ((await qb.getCount()) > 0) throw overlapError();
 }
@@ -67,12 +75,12 @@ function audit(manager, actor, action, before, after, ipAddress) {
 
 async function findOrFail(manager, id) {
   const row = await manager.getRepository(TermDate).findOneBy({ termId: id });
-  if (!row) throw Errors.notFound('Term not found', 'TERM_NOT_FOUND');
+  if (!row || row.archivedAt) throw Errors.notFound('Term not found', 'TERM_NOT_FOUND');
   return row;
 }
 
 export async function listTerms(dataSource) {
-  const rows = await dataSource.getRepository(TermDate).find({ order: { startDate: 'ASC' } });
+  const rows = await dataSource.getRepository(TermDate).createQueryBuilder('t').where('t.archivedAt IS NULL').orderBy('t.startDate','ASC').getMany();
   return rows.map(toTermDto);
 }
 
@@ -85,6 +93,7 @@ export async function createTerm(dataSource, actor, body, { ipAddress, env = pro
   try {
     const dto = await dataSource.transaction(async (manager) => {
       await lockCalendar(manager);
+      await assertNotRemoved(manager, input.termName);
       await assertNoOverlap(manager, input);
       const termId = newId();
       await manager.getRepository(TermDate).insert({ termId, ...input });
@@ -116,6 +125,7 @@ export async function updateTerm(dataSource, actor, id, body, { ipAddress, env =
   try {
     const dto = await dataSource.transaction(async (manager) => {
       await lockCalendar(manager);
+      await assertNotRemoved(manager, input.termName);
       const before = toTermDto(await findOrFail(manager, id));
       if (before.term_name === input.termName && before.start_date === input.startDate && before.end_date === input.endDate
         && (!fromSms || before.academic_year === input.academicYear)) {

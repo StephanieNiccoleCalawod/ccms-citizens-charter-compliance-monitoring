@@ -44,6 +44,7 @@ export function syncSettings(env = process.env) {
  * Run by the Vercel Cron route (/api/jobs/calendar-sync) and right after a change commits.
  */
 export async function runCalendarSync({ env = process.env, ...overrides } = {}) {
+  if (env.VERCEL_ENV === 'preview') return {skipped:true,reason:'Preview dispatch is disabled',sent:0,failed:0};
   const settings = syncSettings(env);
   if (!settings.enabledConsumers.length) {
     return { skipped: true, reason: 'No enabled calendar receiver has a URL and Bearer token', sent: 0, failed: 0 };

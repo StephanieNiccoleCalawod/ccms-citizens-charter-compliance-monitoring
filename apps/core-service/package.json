@@ -21,7 +21,7 @@
     "setup:pup": "node --env-file-if-exists=.env.local scripts/setup-pup.js",
     "db:bootstrap": "node --env-file-if-exists=.env.local scripts/bootstrap.js",
     "dev": "next dev -p 3003",
-    "build": "next build",
+    "build": "node scripts/j9-release-gate.js && next build",
     "start": "next start -p 3003",
     "lint": "eslint .",
     "check:time": "ccms-check-time src scripts mocks",

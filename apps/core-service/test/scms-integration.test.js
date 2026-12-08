@@ -13,6 +13,8 @@ import { fetchSmsTerms, readTermsForScreen } from '../src/lib/calendar/sms-terms
 import { assertTermsEditable, createTerm, updateTerm } from '../src/lib/calendar/terms.js';
 import { getSyncStatus } from '../src/lib/calendar/sync.js';
 import { ctx, req, setupTestEnv, tokens } from './calendar-helpers.js';
+import { catalogueFixture, termFixture } from './verified-fms-fixture.js';
+import { reconcileSmsTerms } from '../src/lib/calendar/sms-reconciliation.js';
 
 let env;
 before(async () => {
@@ -24,9 +26,11 @@ after(async () => env?.teardown());
 beforeEach(async () => {
   await env.ds.query('DELETE FROM sync_log');
   await env.ds.query('DELETE FROM calendar_exceptions');
+  await env.ds.query('DELETE FROM sms_catalogue_state');
   await env.ds.query('DELETE FROM term_dates');
   await env.ds.query('DELETE FROM machine_keys');
   await env.ds.query(`INSERT INTO term_dates (term_id, term_name, start_date, end_date) VALUES (gen_random_uuid(), '2026-1S', '2026-08-17', '2026-12-12')`);
+  await reconcileSmsTerms(env.ds,catalogueFixture([termFixture('2026-1S','2026-08-17','2026-12-12',{academic_year:null})]));
 });
 
 const save = async (body) => {

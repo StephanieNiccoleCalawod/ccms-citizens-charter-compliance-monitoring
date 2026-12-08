@@ -48,6 +48,7 @@ export function readSmsDate(value) {
 /** An instant ACMS sent (UTC ISO-8601), as an ISO string, or null when it is empty or not a real instant. */
 export function readSmsInstant(value) {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T/.test(value.trim())) return null;
+  if (!isRealDate(value.trim().slice(0, 10)) || !/(?:Z|[+-]\d{2}:\d{2})$/.test(value.trim())) return null;
   const ms = Date.parse(value.trim());
   return Number.isNaN(ms) ? null : new Date(ms).toISOString();
 }
@@ -146,7 +147,10 @@ export function parseSmsCatalogue(body) {
       }
     }
   }
-  return { terms, deleted, revision, watermark, versioned: revision !== null && watermark !== null };
+  const complete = !Array.isArray(body) && body.count === list.length && body.total_count === list.length
+    && body.complete !== false && !body.nextCursor && !body.next_cursor && !body.next_page && !body.has_more
+    && body.pagination == null;
+  return { terms, deleted, revision, watermark, versioned: revision !== null && watermark !== null, complete };
 }
 
 /** The live terms of a checked answer (what callers have always read). */

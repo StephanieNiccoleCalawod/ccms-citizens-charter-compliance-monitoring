@@ -1,3 +1,6 @@
+import { lockCalendar } from './calendar-rules.js';
+import { resolveFmsTargets } from './fms-window.js';
+import { smsTermCode } from './sms-snapshot.js';
 import { randomUUID } from 'node:crypto';
 import { SyncLog } from '../entities/index.js';
 import { SMS_CONSUMER, SNAPSHOT_ENTITY_TYPE, interpretReply, toSmsWire } from './sms-snapshot.js';
@@ -15,7 +18,7 @@ export async function dispatchSyncLogs(
   dataSource,
   { urls, receiverTokens, fetchImpl = fetch, retryIntervalMs = 60_000, maxAttempts = 20, batchSize = 50, timeoutMs = 5000, leaseMs = 60_000, now = () => new Date(), enabledConsumers = ['FMS', 'AUDIT'], onlySmsEntityTypes = null },
 ) {
-  const repo = dataSource.getRepository(SyncLog);
+  if (process.env.VERCEL_ENV === 'preview') return {sent:0,failed:0};
   // Claim the due rows atomically (SKIP LOCKED) and push their next attempt forward by a lease, so two
   // overlapping cron runs never send the same row. A run that dies midway leaves the lease to expire.
   const claimed = await dataSource.query(
@@ -27,18 +30,44 @@ export async function dispatchSyncLogs(
          AND ($6::text[] IS NULL OR consumer_system <> 'AUDIT' OR entity_type = ANY($6::text[]))
        ORDER BY created_at ASC LIMIT $4
        FOR UPDATE SKIP LOCKED)
-     RETURNING sync_id, consumer_system, entity_type, payload, created_at`,
+     RETURNING sync_id, consumer_system, entity_type, payload, created_at, calendar_scope`,
     [maxAttempts, now(), new Date(now().getTime() + leaseMs), batchSize, enabledConsumers, onlySmsEntityTypes],
   );
   // TypeORM returns [rows, count] for UPDATE ... RETURNING.
   const claimedRows = Array.isArray(claimed[0]) ? claimed[0] : claimed;
   const due = claimedRows
-    .map((r) => ({ syncId: r.sync_id, consumerSystem: r.consumer_system, entityType: r.entity_type, payload: r.payload, createdAt: r.created_at }))
+    .map((r) => ({ syncId: r.sync_id, consumerSystem: r.consumer_system, entityType: r.entity_type, payload: r.payload, createdAt: r.created_at, calendarScope:r.calendar_scope }))
     .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
 
   let sent = 0;
   let failed = 0;
   for (const row of due) {
+    await dataSource.transaction(async manager => {
+    // Serialize provider sends with reconciliation, then re-read the claimed row. A superseded lease is never sent.
+    await lockCalendar(manager);
+    const repo=manager.getRepository(SyncLog);
+    const [current]=await manager.query('SELECT status FROM sync_log WHERE sync_id=$1',[row.syncId]);
+    if (!current || !['PENDING','FAILED'].includes(current.status)) return;
+    let obsolete=false;
+    if(row.consumerSystem==='FMS' && row.payload?.schemaVersion===3) {
+      if(!process.env.FMS_TERM_ID?.trim())return;
+      let targets;
+      try { targets=await resolveFmsTargets(manager); }
+      catch(error) { if(['FMS_TERM_UNVERIFIED','FMS_TERM_MAPPING_INVALID'].includes(error.code))return; throw error; }
+      if(!targets.length)return;
+      const target=targets.find(t=>t.termId===row.payload.scope?.termId);
+      obsolete=!target || row.calendarScope!==target.scopeHash;
+    }
+    if(row.consumerSystem===SMS_CONSUMER && row.entityType===SNAPSHOT_ENTITY_TYPE) {
+      const code=smsTermCode(row.payload.termCode);
+      if(code) {
+      const terms=await manager.query(`SELECT start_date::text AS f,end_date::text AS t FROM term_dates
+        WHERE archived_at IS NULL AND regexp_replace(upper(term_name),'-MY$','-MIDYEAR')=$1
+          AND NOT EXISTS(SELECT 1 FROM sms_term_removal_markers WHERE term_code=$1)`,[code]);
+      obsolete=terms.length!==1 || terms[0].f!==row.payload.from || terms[0].t!==row.payload.to;
+      }
+    }
+    if(obsolete) { await repo.update({syncId:row.syncId},{status:'SUPERSEDED'}); return; }
     const url = urls?.[row.consumerSystem];
     const token = receiverTokens?.[row.consumerSystem];
     const attemptAt = now();
@@ -117,6 +146,7 @@ export async function dispatchSyncLogs(
         .execute();
       failed += 1;
     }
+    });
   }
   return { sent, failed };
 }
