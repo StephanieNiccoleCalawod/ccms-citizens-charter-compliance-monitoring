@@ -5,7 +5,7 @@ import { enqueueAffectedSnapshots } from './sms-snapshot.js';
 import { CHANGE_KIND, buildFmsMessage, buildMessage, entityIdOf, inFmsTerm, occurrenceDates } from './message.js';
 import { kickOutbox, kickSync } from '../outbox.js';
 
-import { resolveCalendarWindow, resolveFmsTarget } from './fms-window.js';
+import { resolveCalendarWindow, resolveFmsTargets } from './fms-window.js';
 
 export const CONSUMERS = Object.freeze(['FMS', 'AUDIT']);
 
@@ -50,9 +50,9 @@ export async function enqueueSync(manager, { eventType, entityType, entityId, da
  * its term and only once FMS_TERM_ID is set; the SMS queue (AUDIT) gets cal-1.0.
  */
 export async function enqueueCalendarChange(manager, { eventType, entry, previous = null, removed = false, consumers = CONSUMERS, env = process.env }) {
-  let target = null;
+  let targets = [];
   if (consumers.includes('FMS')) {
-    try { target = await resolveFmsTarget(manager, env); }
+    try { targets = await resolveFmsTargets(manager, env); }
     catch (error) { if (!['FMS_TERM_UNVERIFIED','FMS_TERM_MAPPING_INVALID'].includes(error.code)) throw error; }
   }
   const smsWindow = consumers.includes('AUDIT') ? await resolveCalendarWindow(manager) : null;
@@ -62,7 +62,7 @@ export async function enqueueCalendarChange(manager, { eventType, entry, previou
 
   for (const consumerSystem of consumers) {
     const fms = consumerSystem === 'FMS';
-    if (fms && !target) continue;
+    for (const target of fms ? targets : [null]) {
     const window = fms ? target.window : smsWindow;
     if (entry.is_recurring && !window) continue;
     const accepts = (date) => !fms || inFmsTerm(target, date);
@@ -72,8 +72,10 @@ export async function enqueueCalendarChange(manager, { eventType, entry, previou
     } else {
       const now = new Set();
       for (const date of occurrenceDates(entry, window)) {
-        now.add(entityIdOf(entry, date));
-        if (accepts(date)) planned.push({ value: entry, date, changeKind: CHANGE_KIND.UPSERT });
+        if (accepts(date)) {
+          now.add(entityIdOf(entry, date));
+          planned.push({ value: entry, date, changeKind: CHANGE_KIND.UPSERT });
+        }
       }
       // What an earlier version sent and this version no longer has (a moved date, or a recurring entry that changed
       // shape) is withdrawn.
@@ -98,6 +100,7 @@ export async function enqueueCalendarChange(manager, { eventType, entry, previou
         payload,
         status: 'PENDING',
       });
+    }
     }
   }
   // EB17: SMS also gets a fresh term snapshot (it recalculates its deadlines from the whole term).

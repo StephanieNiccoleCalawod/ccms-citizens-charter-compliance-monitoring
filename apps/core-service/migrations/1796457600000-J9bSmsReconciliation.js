@@ -12,7 +12,7 @@ export class J9bSmsReconciliation1796457600000 {
     await runner.query(`CREATE TABLE sms_catalogue_state (
       id integer PRIMARY KEY CHECK(id=1), revision bigint NOT NULL CHECK(revision>=0),
       watermark timestamptz NOT NULL, payload_hash text NOT NULL CHECK(length(payload_hash)=64),
-      operation_id uuid NOT NULL UNIQUE, source_ref text NOT NULL, recorded_at timestamptz NOT NULL DEFAULT now())`);
+      operation_id uuid NOT NULL UNIQUE, source_ref text NOT NULL, catalogue_payload jsonb NOT NULL CHECK(jsonb_typeof(catalogue_payload)='object'), recorded_at timestamptz NOT NULL DEFAULT now())`);
     await runner.query(`CREATE TABLE sms_term_authority (
       term_code text PRIMARY KEY, term_id uuid NOT NULL UNIQUE REFERENCES term_dates(term_id) ON DELETE CASCADE,
       revision bigint NOT NULL CHECK(revision>=0), watermark timestamptz NOT NULL,
@@ -22,7 +22,7 @@ export class J9bSmsReconciliation1796457600000 {
     await runner.query(`CREATE TABLE sms_term_reconciliation_history (
       operation_id uuid NOT NULL, term_id uuid NOT NULL REFERENCES term_dates(term_id),
       before_image jsonb NOT NULL CHECK(jsonb_typeof(before_image)='object'),
-      disposition text NOT NULL CHECK(disposition IN ('MODIFIED','REMOVED')),
+      disposition text NOT NULL CHECK(disposition IN ('MODIFIED','REMOVED','RETIRED','RESTORED')),
       revision bigint NOT NULL CHECK(revision>=0), watermark timestamptz NOT NULL,
       deleted_at timestamptz, recorded_at timestamptz NOT NULL DEFAULT now(),
       PRIMARY KEY(operation_id,term_id), CHECK(disposition<>'REMOVED' OR deleted_at IS NOT NULL))`);

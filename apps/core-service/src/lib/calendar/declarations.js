@@ -4,7 +4,7 @@ import { smsTermCode } from './sms-snapshot.js';
 import { toExceptionDto } from './exceptions.js';
 import { dayIndexOfDate, MAX_SPAN_DAYS } from './engine/working-time.js';
 import { occurrencesInRange } from './engine/recurrence.js';
-import { CHANGE_KIND, FMS_SCHEMA_VERSION, IncompleteEntryError, SCHEMA_VERSION, buildEntry, buildFmsMessage, entityIdOf, fmsPullMessageId, inFmsTerm } from './message.js';
+import { CHANGE_KIND, FMS_SCHEMA_VERSION, IncompleteEntryError, SCHEMA_VERSION, buildEntry, buildFmsMessage, entityIdOf, fmsPullMessageId } from './message.js';
 
 // EB6: the snapshot FMS pulls to recover after an outage or a missed message.
 //   GET /declarations?fromDate=&untilDate=&cursor=&limit=     (the Gateway shows it as /calendar/declarations)
@@ -19,7 +19,7 @@ import { CHANGE_KIND, FMS_SCHEMA_VERSION, IncompleteEntryError, SCHEMA_VERSION, 
 //
 // SMS (?term= or from/to with an SMS key) still gets the cal-1.0 listing (listDeclarations).
 
-import { resolveFmsTarget } from './fms-window.js';
+import { resolveFmsRange } from './fms-window.js';
 import { lockCalendar } from './calendar-rules.js';
 
 export const DEFAULT_PAGE_SIZE = 100;
@@ -117,13 +117,9 @@ export async function listDeclarations(dataSource, query) {
 export async function listFmsDeclarations(dataSource, query, env = process.env) {
   return dataSource.transaction(async manager => {
   await lockCalendar(manager);
-  const target = await resolveFmsTarget(manager, env);
-  if (!target) throw Errors.unavailable('The FMS calendar term is not configured (FMS_TERM_ID)', 'FMS_TERM_NOT_CONFIGURED');
   const named = { ...query, fromDate: query.fromDate ?? query.from, untilDate: query.untilDate ?? query.to };
   const { from, to, limit, cursor } = parseQuery(named, 'fromDate', 'untilDate', 4);
-  if (!inFmsTerm(target, from) || !inFmsTerm(target, to)) {
-    throw Errors.validation(`The range must lie inside the FMS term (${target.window.from} to ${target.window.to})`, { fromDate: 'Range is outside the FMS term' });
-  }
+  const target = await resolveFmsRange(manager,env,from,to,query.termId);
   const { items, watermark } = await snapshotOf(manager, { from, to }, (entry, date, changeKind, row) => buildFmsMessage({
     messageId: fmsPullMessageId(entityIdOf(entry, date), entry.revision, changeKind),
     entry, date, changeKind, target,

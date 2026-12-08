@@ -1,5 +1,5 @@
 import { lockCalendar } from './calendar-rules.js';
-import { resolveFmsTarget } from './fms-window.js';
+import { resolveFmsTargets } from './fms-window.js';
 import { smsTermCode } from './sms-snapshot.js';
 import { randomUUID } from 'node:crypto';
 import { SyncLog } from '../entities/index.js';
@@ -50,11 +50,13 @@ export async function dispatchSyncLogs(
     if (!current || !['PENDING','FAILED'].includes(current.status)) return;
     let obsolete=false;
     if(row.consumerSystem==='FMS' && row.payload?.schemaVersion===3) {
-      let target;
-      try { target=await resolveFmsTarget(manager); }
+      if(!process.env.FMS_TERM_ID?.trim())return;
+      let targets;
+      try { targets=await resolveFmsTargets(manager); }
       catch(error) { if(['FMS_TERM_UNVERIFIED','FMS_TERM_MAPPING_INVALID'].includes(error.code))return; throw error; }
-      if(!target)return;
-      obsolete=row.calendarScope!==target.scopeHash || row.payload.scope?.termId!==target.termId;
+      if(!targets.length)return;
+      const target=targets.find(t=>t.termId===row.payload.scope?.termId);
+      obsolete=!target || row.calendarScope!==target.scopeHash;
     }
     if(row.consumerSystem===SMS_CONSUMER && row.entityType===SNAPSHOT_ENTITY_TYPE) {
       const code=smsTermCode(row.payload.termCode);

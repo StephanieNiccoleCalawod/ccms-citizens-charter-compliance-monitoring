@@ -103,7 +103,9 @@ describe('EB6: GET /declarations (FMS schema 3)', () => {
   });
 
   it('refuses a range outside the FMS term, and answers 503 while FMS_TERM_ID is not set', async () => {
-    assert.equal((await pull({ fromDate: '2026-08-17', untilDate: '2026-12-31' })).response.status, 400);
+    const outside = await pull({ fromDate: '2026-08-17', untilDate: '2026-12-31' });
+    assert.equal(outside.response.status, 422);
+    assert.equal(outside.body.error.code, 'FMS_CALENDAR_OUT_OF_RANGE');
     delete process.env.FMS_TERM_ID;
     const { response, body } = await pull(range);
     assert.equal(response.status, 503);

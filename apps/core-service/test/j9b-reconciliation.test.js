@@ -30,12 +30,25 @@ const on={SMS_TERMS_ENABLED:'true',SMS_URL:'https://sms.example',SMS_SERVICE_TOK
 const reply=body=>async()=>new Response(JSON.stringify(body));
 
 describe('J9 production migration and atomic reconciliation on PostgreSQL',()=>{
-  it('rejects the observed live SMS catalogue without importing a partial subset',async()=>{
+  it('admits the confirmed complete SMS catalogue and excludes retired and undated records from scheduling',async()=>{
     const fixture=JSON.parse(readFileSync(new URL('./fixtures/j9b-live-catalogue-20261205.json',import.meta.url),'utf8'));
     const result=await importSmsTerms(env.ds,{env:on,fetchImpl:reply(fixture.rawCatalogue)});
-    assert.equal(result.reason,'SMS_TERM_INVALID');
-    assert.equal((await rows()).length,0);
-    assert.equal((await env.ds.query('SELECT count(*)::int AS n FROM sms_catalogue_state'))[0].n,0);
+    assert.equal(result.state,'OK');
+    assert.deepEqual((await rows()).map(r=>[r.term_name,r.s,r.e]),[
+      ['2026-1S','2026-08-17','2026-12-22'],['2026-2027-SUM','2027-06-07','2027-07-18'],['2026-2S','2027-01-20','2027-05-30']]);
+    const [state]=await env.ds.query('SELECT catalogue_payload FROM sms_catalogue_state');
+    assert.equal(state.catalogue_payload.retired.length,7);
+    assert.equal(state.catalogue_payload.undated[0].termCode,'2029-S');
+    const fmsEnv={FMS_TERM_ID:'sms:pupqc:term:2026-1S'};
+    for(const [code,from,to] of [['2026-1S','2026-08-17','2026-12-22'],['2026-2S','2027-01-20','2027-05-30'],['2026-2027-SUM','2027-06-07','2027-07-18']]){
+      const page=await listFmsDeclarations(env.ds,{fromDate:from,untilDate:to},fmsEnv);
+      assert.equal(page.schemaVersion,3);
+      assert.deepEqual(page.scope,{termId:'sms:pupqc:term:'+code,fromDate:from,untilDate:to});
+      assert.equal(page.totalCount,page.entries.length);
+    }
+    for(const [from,to] of [['2026-12-23','2027-01-19'],['2026-12-22','2027-01-20'],['2027-05-31','2027-06-06']]){
+      await assert.rejects(listFmsDeclarations(env.ds,{fromDate:from,untilDate:to},fmsEnv),e=>e.status===422&&e.code==='FMS_CALENDAR_OUT_OF_RANGE');
+    }
   });
   it('archives before extending across an overlapping semester, preserving complete before-images and IDs',async()=>{
     await apply([first(),second()]);

@@ -90,7 +90,7 @@ export const buildMessage = ({ messageId, ...rest }) => ({ messageId, ...buildEn
 // FMS keys every declaration to one FMS Academic Term ID (`sms:<dataset>:term:<native-id>`, from the FMS/SMS reference
 // mapping). The operator sets FMS_TERM_ID; admitted SMS authority supplies the term's dates.
 // Nothing is queued for or served to FMS until that mapping and authority are verified.
-// shortcut: one FMS term per deployment; add a term_dates -> FMS term ID mapping when FMS needs more than one term.
+// The configured FMS_TERM_ID anchors the SMS dataset; fms-window.js resolves every admitted active/upcoming term.
 
 export const FMS_SCHEMA_VERSION = 3;
 

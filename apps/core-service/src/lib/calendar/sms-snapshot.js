@@ -116,7 +116,9 @@ const TERM_CODE = /^(\d{4})-(\d{1}S|MIDYEAR|MY)$/i;
 
 /** The SMS term code for our term name, or null when the name is not shaped like one. */
 export function smsTermCode(name) {
-  const match = TERM_CODE.exec(String(name ?? '').trim());
+  const text = String(name ?? '').trim().toUpperCase();
+  if (/^\d{4}-\d{4}-SUM$/.test(text)) return text;
+  const match = TERM_CODE.exec(text);
   if (!match) return null;
   const part = match[2].toUpperCase();
   return `${match[1]}-${part === 'MY' ? 'MIDYEAR' : part}`;
