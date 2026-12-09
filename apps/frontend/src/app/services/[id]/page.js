@@ -18,7 +18,7 @@ import Checkbox from '../../../components/ui/Checkbox.js';
 import StatusBadge from '../../../components/ui/StatusBadge.js';
 import DateHint from '../../../components/forms/DateHint.js';
 import ServiceForm, { formToBody, serviceToForm } from '../../../components/forms/ServiceForm.js';
-import { FieldError, FieldWarning, RequiredMark } from '../../../components/forms/Field.js';
+import { FieldError, FieldWarning, RequiredLegend, RequiredMark } from '../../../components/forms/Field.js';
 import { formatDate } from '../../../lib/ui/date-format.js';
 import { CATALOGUE_API, classificationLabel, clearCatalogueCache, scopeLabel, standardText, standardWarning, transactionTypesText } from '../../../lib/api/catalogue.js';
 import { apiFetch } from '../../../lib/auth/session.js';
@@ -509,9 +509,7 @@ function ServiceDetail({ user, id }) {
             {isAdmin ? (
               <form id="standard-form" onSubmit={addStandard} noValidate className="mt-5 border-t border-slate-200 pt-5">
                 <h3 className="font-sans text-base font-bold text-slate-900">Add New Version</h3>
-                <p className="mt-1 text-xs text-slate-500">
-                  Fields marked <span className="font-bold text-red-700">*</span> are required.
-                </p>
+                <RequiredLegend className="mt-1" />
                 <div className="mt-3 grid gap-4">
                   <div role="group" aria-labelledby="std-duration-label">
                     <p id="std-duration-label" className="label">
@@ -627,6 +625,7 @@ function ServiceDetail({ user, id }) {
       >
         {doc ? (
           <form id="doc-form" onSubmit={saveDoc} noValidate className="space-y-4">
+            <RequiredLegend />
             <div>
               <label className="label" htmlFor="doc-name">
                 Document name

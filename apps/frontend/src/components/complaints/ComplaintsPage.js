@@ -13,7 +13,7 @@ import { COULD_NOT_EMAIL, NO_ADDRESS, REPLY_MAX, STATUS_FILTERS, STATUS_LABEL, c
 import CharCounter from '../forms/CharCounter.js';
 import ConfirmDialog from '../dialogs/ConfirmDialog.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
-import { FieldError, RequiredMark } from '../forms/Field.js';
+import { FieldError, RequiredLegend, RequiredMark } from '../forms/Field.js';
 import FilterBar from '../forms/FilterBar.js';
 import Button from '../ui/Button.js';
 import Checkbox from '../ui/Checkbox.js';
@@ -108,6 +108,7 @@ function Detail({ complaint, role, onChanged }) {
       ) : null}
       <ConfirmDialog open={confirm} title="Resolve this complaint" confirmLabel="Resolve" busy={busy === 'resolve'} busyLabel="Resolving…" onConfirm={resolve} onCancel={() => setConfirm(false)}
         message="Write the reply to the complaint. A resolved complaint cannot be reopened.">
+        <RequiredLegend />
         <label htmlFor="complaint-reply" className="label mt-3">Reply<RequiredMark /></label>
         <textarea id="complaint-reply" className="input" rows={5} maxLength={REPLY_MAX} value={reply} onChange={(e) => setReply(e.target.value)} aria-required="true" aria-invalid={Boolean(problem)} aria-describedby={problem ? 'complaint-reply-error complaint-reply-count' : 'complaint-reply-count'} />
         <CharCounter id="complaint-reply-count" value={reply} max={REPLY_MAX} />

@@ -1,6 +1,6 @@
 'use client';
 
-import { RequiredMark } from '../forms/Field.js';
+import { RequiredLegend, RequiredMark } from '../forms/Field.js';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import ErrorBanner from '../feedback/ErrorBanner.js';
@@ -89,8 +89,9 @@ export default function ComplaintForm({ initialTracking = '' }) {
                 <h2 className="text-xl font-bold text-maroon-950">File a complaint</h2>
                 <p className="mt-1 text-sm text-slate-600">You do not need an account. First, confirm the transaction your complaint is about.</p>
               </div>
+              <RequiredLegend />
               <div>
-                <label htmlFor="c-tracking" className="label">Enter your transaction tracking number</label>
+                <label htmlFor="c-tracking" className="label">Enter your transaction tracking number<RequiredMark /></label>
                 <div className="flex flex-wrap items-start gap-3">
                   <input id="c-tracking" className="input min-w-0 flex-1" maxLength={LIMITS.tracking} value={tracking} onChange={(e) => setTracking(e.target.value)} readOnly={check.status === 'found'}
                     aria-invalid={check.status === 'notfound' || undefined} aria-describedby="c-tracking-help" autoComplete="off" />

@@ -8,7 +8,7 @@ import { saveFailureMessage, savedMessage } from '../../lib/ui/save-feedback.js'
 import SearchInput from '../../components/forms/SearchInput.js';
 import FilterBar from '../../components/forms/FilterBar.js';
 import Button from '../../components/ui/Button.js';
-import { RequiredMark } from '../../components/forms/Field.js';
+import { RequiredLegend, RequiredMark } from '../../components/forms/Field.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AppliesToSetting from '../../components/calendar/AppliesToSetting.js';
 import ConfirmDialog from '../../components/dialogs/ConfirmDialog.js';
@@ -657,6 +657,7 @@ export default function Holidays({ canWrite = false, onChanged }) {
           >
             {form ? (
               <form id="exception-form" onSubmit={save} className="space-y-4">
+                <RequiredLegend />
                 <ErrorBanner message={offices.error ? `Offices could not be loaded: ${offices.error}` : null} />
                 <ErrorBanner message={formLevelErrors.join(' ') || null} />
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -669,7 +670,7 @@ export default function Holidays({ canWrite = false, onChanged }) {
                   </div>
                   <div>
                     <label className="label" htmlFor="exception_type">
-                      Type
+                      Type<RequiredMark />
                     </label>
                     <select id="exception_type" className="input select-chevron" value={form.exception_type} onChange={(e) => setType(e.target.value)} required>
                       <option value="" disabled>Choose holiday type</option>

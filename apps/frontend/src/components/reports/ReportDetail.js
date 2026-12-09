@@ -10,7 +10,7 @@ import {
 } from '../../lib/ui/reports.js';
 import ConfirmDialog from '../dialogs/ConfirmDialog.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
-import { FieldError, RequiredMark } from '../forms/Field.js';
+import { FieldError, RequiredLegend, RequiredMark } from '../forms/Field.js';
 import Button from '../ui/Button.js';
 import DownloadReportMenu from './DownloadReportMenu.js';
 import StatusBadge from '../ui/StatusBadge.js';
@@ -150,6 +150,7 @@ export default function ReportDetail({ report, role, onOpen, onSave, onPublish, 
 
       <ConfirmDialog open={confirm === 'correct'} title="Correct with a new version" confirmLabel="Start new version" busy={busy === 'correct'} busyLabel="Starting…" onConfirm={doCorrect} onCancel={() => setConfirm(null)}
         message="This starts a draft with fresh figures. The published version stays official until you publish the new one.">
+        <RequiredLegend />
         <label htmlFor="report-reason" className="label mt-3">Reason for the correction<RequiredMark /></label>
         <textarea id="report-reason" className="input" aria-required="true" rows={3} maxLength={REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)} aria-invalid={Boolean(reasonProblem)} aria-describedby={reasonProblem ? 'report-reason-error' : undefined} />
         <FieldError id="report-reason-error">{reasonProblem}</FieldError>

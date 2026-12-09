@@ -1,5 +1,6 @@
 'use client';
 
+import { RequiredLegend, RequiredMark } from '../forms/Field.js';
 import { notify } from '../../lib/ui/notify.js';
 import { CONFIRM } from '../../lib/ui/tier1-confirm.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -488,8 +489,9 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
         onCancel={closeCompleteDialog}
         returnFocusRef={completeButtonRef}
       >
+        <RequiredLegend />
         <fieldset className="mt-4 space-y-2" aria-describedby={outcomeFieldErrors.outcome ? 'complete-outcome-error' : undefined}>
-          <legend className="label">Outcome</legend>
+          <legend className="label">Outcome<RequiredMark /></legend>
           <div className="flex flex-wrap gap-4">
             {OUTCOMES.map((value) => (
               <label key={value} className="flex items-center gap-2 text-sm text-slate-800">
@@ -502,7 +504,7 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
           {outcomeChoice.outcome === 'DISAPPROVED' ? (
             <div className="space-y-3 pt-1">
               <div>
-                <label className="label" htmlFor="complete-disapproval-reason">Reason for disapproval</label>
+                <label className="label" htmlFor="complete-disapproval-reason">Reason for disapproval<RequiredMark /></label>
                 <textarea id="complete-disapproval-reason" className="input min-h-20" value={outcomeChoice.reason} maxLength={DISAPPROVAL_REASON_MAX} required disabled={busy === 'complete'} onChange={(e) => { const reason = e.target.value; setOutcomeChoice((c) => ({ ...c, reason })); setOutcomeFieldErrors((x) => ({ ...x, disapproval_reason: undefined })); }} aria-invalid={reasonError ? true : undefined} aria-describedby={reasonError ? 'complete-disapproval-reason-error' : 'complete-disapproval-reason-count'} />
                 <CharCounter id="complete-disapproval-reason-count" value={outcomeChoice.reason} max={DISAPPROVAL_REASON_MAX} />
                 {reasonError ? <p id="complete-disapproval-reason-error" className="mt-1 text-xs text-red-700">{reasonError}</p> : null}
@@ -520,12 +522,12 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
             <div className="space-y-3">
               <p className="text-xs text-slate-500">Use this when the work finished earlier and is being recorded now. Times are Philippine time. The end must be after the start ({formatDateTime(tx.started_at) || '-'}) and not in the future.</p>
               <div>
-                <label className="label" htmlFor="complete-end">Ended (Philippine time)</label>
+                <label className="label" htmlFor="complete-end">Ended (Philippine time)<RequiredMark /></label>
                 <input id="complete-end" type="datetime-local" className="input" value={manualEnd.ended_at} disabled={busy === 'complete'} onChange={(e) => { setManualEnd((m) => ({ ...m, ended_at: e.target.value })); setManualErrors((x) => ({ ...x, ended_at: undefined })); }} aria-invalid={manualErrors.ended_at ? true : undefined} aria-describedby={manualErrors.ended_at ? 'complete-end-error' : undefined} />
                 {manualErrors.ended_at ? <p id="complete-end-error" className="mt-1 text-xs text-red-700">{manualErrors.ended_at}</p> : null}
               </div>
               <div>
-                <label className="label" htmlFor="complete-end-reason">Why is the end time entered by hand?</label>
+                <label className="label" htmlFor="complete-end-reason">Why is the end time entered by hand?<RequiredMark /></label>
                 <textarea id="complete-end-reason" className="input min-h-20" value={manualEnd.reason} maxLength={BACKDATE_REASON_MAX} disabled={busy === 'complete'} onChange={(e) => { setManualEnd((m) => ({ ...m, reason: e.target.value })); setManualErrors((x) => ({ ...x, backdate_reason: undefined })); }} aria-invalid={manualErrors.backdate_reason ? true : undefined} aria-describedby={manualErrors.backdate_reason ? 'complete-end-reason-error complete-end-reason-count' : 'complete-end-reason-count'} />
                 <CharCounter id="complete-end-reason-count" value={manualEnd.reason} max={BACKDATE_REASON_MAX} />
                 {manualErrors.backdate_reason ? <p id="complete-end-reason-error" className="mt-1 text-xs text-red-700">{manualErrors.backdate_reason}</p> : null}
@@ -550,8 +552,9 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
         }
       >
         <form id="cancel-form" onSubmit={confirmCancel} noValidate>
+          <RequiredLegend />
           <p className="mb-3 text-sm text-slate-600">{CANCEL_MESSAGES.warning}</p>
-          <label htmlFor="cancel-reason-input" className="label">Reason</label>
+          <label htmlFor="cancel-reason-input" className="label mt-3">Reason<RequiredMark /></label>
           <textarea
             id="cancel-reason-input"
             className="input min-h-24"
@@ -584,8 +587,9 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
         }
       >
         <form id="hold-form" onSubmit={confirmHold} noValidate>
+          <RequiredLegend />
           <p className="mb-3 text-sm text-slate-600">Time on hold is not counted against the standard. Tell us why the work is paused.</p>
-          <label htmlFor="hold-reason" className="label">Reason</label>
+          <label htmlFor="hold-reason" className="label mt-3">Reason<RequiredMark /></label>
           <textarea
             id="hold-reason"
             className="input min-h-24"

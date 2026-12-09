@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { SWITCH_SCOPE_ALL, SWITCH_SCOPE_SPECIFIC, buildSwitchUpdate, switchOfficeIdsOf, switchScopeOf } from '../../lib/ui/account.js';
 import ConfirmDialog from '../dialogs/ConfirmDialog.js';
-import { RequiredMark } from '../forms/Field.js';
+import { RequiredLegend, RequiredMark } from '../forms/Field.js';
 import OfficeCheckboxList from '../forms/OfficeCheckboxList.js';
 
 /**
@@ -66,6 +66,7 @@ export default function PermissionConfirmModal({ open, pending, switchInfo, affe
 
       {pending.nextEnabled ? (
         <div className="mt-4 space-y-3 border-t border-line pt-3">
+          <RequiredLegend />
           <div>
             <label htmlFor="permission-office-scope" className="label">Office scope<RequiredMark /></label>
             <select

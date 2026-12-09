@@ -1,6 +1,6 @@
 'use client';
 
-import { RequiredMark } from '../../components/forms/Field.js';
+import { RequiredLegend, RequiredMark } from '../../components/forms/Field.js';
 import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -61,6 +61,7 @@ function ResetForm() {
   }
   return (
     <form onSubmit={onSubmit} className="space-y-5" noValidate>
+      <RequiredLegend />
       <div>
         <label className="label" htmlFor="password">New password<RequiredMark /></label>
         <input id="password" type="password" autoComplete="new-password" className="input" value={password} onChange={(e) => setPassword(e.target.value)} required autoFocus />

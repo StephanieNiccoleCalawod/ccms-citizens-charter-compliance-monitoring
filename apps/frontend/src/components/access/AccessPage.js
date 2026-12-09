@@ -11,7 +11,7 @@ import {
 } from '../../lib/ui/access.js';
 import ConfirmDialog from '../dialogs/ConfirmDialog.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
-import { FieldError, RequiredMark } from '../forms/Field.js';
+import { FieldError, RequiredLegend, RequiredMark } from '../forms/Field.js';
 import CharCounter from '../forms/CharCounter.js';
 import DateHint from '../forms/DateHint.js';
 import Modal from '../modals/Modal.js';
@@ -132,6 +132,7 @@ function AskForAccess({ initialKey }) {
           <Button type="submit" form="access-request-form" loading={busy} loadingLabel="Sending…" data-testid="access-send">Send request</Button>
         </>}>
         <form id="access-request-form" onSubmit={send} className="space-y-4" aria-label="Ask for access" data-testid="access-form" noValidate>
+          <RequiredLegend />
           <ErrorBanner message={error} onDismiss={() => setError('')} />
           <div>
             <label htmlFor="acc-key" className="label">What do you need?<RequiredMark /></label>
@@ -244,6 +245,7 @@ function ManageAccess() {
           <div className="space-y-3">
             <p className="text-sm text-slate-700">{granting.account_name} asked for “{granting.permission_label}”: {granting.reason}</p>
             <div>
+              <RequiredLegend />
               <label htmlFor="acc-ends" className="label">Works until (last day)<RequiredMark /></label>
               <input id="acc-ends" type="date" className="input" value={endsOn} min={bounds.min} max={bounds.max} onChange={(e) => setEndsOn(e.target.value)} aria-invalid={Boolean(endsError)} aria-describedby={endsError ? 'acc-ends-error acc-ends-hint' : 'acc-ends-hint'} />
               <DateHint id="acc-ends-hint" />

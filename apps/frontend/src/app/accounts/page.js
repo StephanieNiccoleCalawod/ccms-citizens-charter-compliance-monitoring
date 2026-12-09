@@ -12,7 +12,7 @@ import { saveFailureMessage } from '../../lib/ui/save-feedback.js';
 import SearchInput from '../../components/forms/SearchInput.js';
 import FilterBar from '../../components/forms/FilterBar.js';
 import Button from '../../components/ui/Button.js';
-import { RequiredMark } from '../../components/forms/Field.js';
+import { RequiredLegend, RequiredMark } from '../../components/forms/Field.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { ROLES, ROLE_LABELS, ROLE_LIST, isOfficeBound } from 'ccms-shared/roles';
@@ -540,6 +540,7 @@ function AccountsManager() {
       >
         {form ? (
           <form id="account-form" onSubmit={save} className="space-y-4" noValidate>
+            <RequiredLegend />
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="label" htmlFor="employee_no">Employee no. <span className="text-xs font-normal text-slate-500">(optional)</span></label>
@@ -597,7 +598,7 @@ function AccountsManager() {
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="label" htmlFor="role">Role</label>
+                <label className="label" htmlFor="role">Role<RequiredMark /></label>
                 <select id="role" className="input select-chevron" value={form.role} onChange={(e) => changeRole(e.target.value)}>
                   {ROLE_LIST.map((role) => (
                     <option key={role} value={role}>{ROLE_LABELS[role]}</option>

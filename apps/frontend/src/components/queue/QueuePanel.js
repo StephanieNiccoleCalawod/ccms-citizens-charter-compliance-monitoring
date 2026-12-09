@@ -1,6 +1,6 @@
 'use client';
 
-import { RequiredMark } from '../forms/Field.js';
+import { RequiredLegend, RequiredMark } from '../forms/Field.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ROLES } from 'ccms-shared/roles';
@@ -1400,6 +1400,7 @@ function renderHistoryRow(item, showReinstate) {
               Cancelling removes this ticket from the active waiting queue while preserving its historical record, selected services, and audit trail.
             </p>
 
+            <RequiredLegend />
             <div>
               <label
                 htmlFor="queue-cancel-reason"

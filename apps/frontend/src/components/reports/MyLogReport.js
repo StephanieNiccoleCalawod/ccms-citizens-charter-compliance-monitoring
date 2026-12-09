@@ -16,7 +16,7 @@ import { formatDateRange } from '../../lib/ui/date-format.js';
 import AcademicTermSelect from '../forms/AcademicTermSelect.js';
 import { useTermsResult } from '../forms/TermPeriodOptions.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
-import { FieldError, RequiredMark } from '../forms/Field.js';
+import { FieldError, RequiredLegend, RequiredMark } from '../forms/Field.js';
 
 /**
  * UAT-06 + the Reports-module plan: Office Staff's own Transaction Report. No office, person or service is picked
@@ -133,6 +133,7 @@ export default function MyLogReport({ user, offices = [], hideHeading = false, c
         </div>
       )}
       <form id={formId} onSubmit={run} noValidate className={`${compact ? '' : 'card p-4'} space-y-4 print:hidden`} aria-label="Transaction Report">
+        <RequiredLegend />
         <div>
           <span className="label">Office</span>
           <p className="text-sm text-slate-900" data-testid="my-log-office">{officeName || '—'}</p>
