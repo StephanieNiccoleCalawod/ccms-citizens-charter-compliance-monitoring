@@ -1,4 +1,4 @@
-// Rules for the Start Transaction screen, as pure functions (no React, no network). The Operations service checks
+// Rules for the Add transaction screen, as pure functions (no React, no network). The Operations service checks
 // everything again and owns what matters: the tracking number, the standard copied onto the transaction, the
 // one-open-transaction rules and the audit entry. This only gives early feedback and explains the answers.
 
