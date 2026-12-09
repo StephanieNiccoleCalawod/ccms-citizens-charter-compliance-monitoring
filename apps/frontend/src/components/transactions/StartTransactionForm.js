@@ -835,6 +835,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
                       className="accent-pup-maroon"
                       value={option.value}
                       checked={checked}
+                      required
                       onChange={() => chooseEmail(option.value)}
                       disabled={submitting}
                       data-testid={option.id}
@@ -850,7 +851,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
             <div>
               <label className="label" htmlFor="start-email">Client email address<RequiredMark /></label>
               {registry.choice === 'match' && !registry.record?.is_expired ? <p id="start-email-hint" className="mb-1 text-xs text-slate-500">Leave it empty to use the email in the registry, if it has one.</p> : null}
-              <input id="start-email" type="email" className="input" value={form.client_email} onChange={set('client_email')} maxLength={EMAIL_MAX} autoComplete="off" aria-invalid={fieldErrors.client_email ? true : undefined} aria-describedby={fieldErrors.client_email ? 'start-email-error' : undefined} />
+              <input id="start-email" type="email" className="input" value={form.client_email} onChange={set('client_email')} maxLength={EMAIL_MAX} autoComplete="off" aria-required="true" aria-invalid={fieldErrors.client_email ? true : undefined} aria-describedby={fieldErrors.client_email ? 'start-email-error' : undefined} />
               <FieldError id="start-email-error">{fieldErrors.client_email}</FieldError>
             </div>
           ) : null}
