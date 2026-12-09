@@ -115,7 +115,7 @@ export default function ServiceCharterPanel({
     } catch (failure) {
       if (seq === cellSeqRef.current) {
         setCharterCellData(null);
-        notify.error(failure?.message || 'Detail could not be loaded.');
+        notify.toast.error(failure?.message || 'Detail could not be loaded.');
       }
     }
   }

@@ -4,6 +4,7 @@ import { firstInvalidIn, resubmitForm, showActionFailure, showActionSuccess, sho
 import { sortNewestFirst } from '../../lib/ui/newest-first.js';
 import SubmitButton from '../../components/ui/SubmitButton.js';
 import { notify } from '../../lib/ui/notify.js';
+import { CONFIRM } from '../../lib/ui/tier1-confirm.js';
 import { saveFailureMessage, savedMessage } from '../../lib/ui/save-feedback.js';
 import SearchInput from '../../components/forms/SearchInput.js';
 import FilterBar from '../../components/forms/FilterBar.js';
@@ -263,7 +264,7 @@ export function OfficesManager() {
                             { label: 'Ticket QR', disabled: !office.is_active, onSelect: () => setQrOffice(office) },
                             office.is_active
                               ? { label: 'Deactivate', danger: true, onSelect: () => setConfirm(office) }
-                              : { label: 'Reactivate', disabled: saving, onSelect: () => setActive(office, true) },
+                              : { label: 'Reactivate', disabled: saving, onSelect: () => notify.confirm({ ...CONFIRM.reactivateOffice(office.office_name), onConfirm: () => setActive(office, true) }) },
                           ]}
                         />
                       </div>

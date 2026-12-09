@@ -62,6 +62,13 @@ async function fillBasics(page) {
   await page.locator('#start-client-type').selectOption('EXTERNAL');
 }
 
+// DEF-08: Add transaction asks first; a form with a problem never reaches the confirm.
+async function submitAdd(page) {
+  await page.getByRole('button', { name: 'Add transaction', exact: true }).click();
+  const confirm = page.getByTestId('result-confirm');
+  if (await confirm.waitFor({ timeout: 1500 }).then(() => true, () => false)) await confirm.click();
+}
+
 (async () => {
   const browser = await chromium.launch();
   try {
@@ -71,6 +78,11 @@ async function fillBasics(page) {
     await fillBasics(page);
     await page.locator("#start-email-none").check();
     await page.getByRole("button", { name: "Add transaction", exact: true }).click();
+    const ask = page.getByTestId("result-confirm");
+    await ask.waitFor({ timeout: 10000 });
+    ok("DEF-08: Add transaction asks first and sends nothing yet", log.posts.length === 0 && (await page.getByTestId("result-title").innerText()).trim() === "Add transaction?");
+    await shot(page, "def08-confirm-add-transaction");
+    await ask.dblclick();
     const dialog = page.getByRole("dialog").or(page.getByRole("alertdialog"));
     await page.getByTestId("result-action").waitFor({ timeout: 30000 });
     const text = await dialog.first().innerText();
@@ -81,7 +93,7 @@ async function fillBasics(page) {
     await page.getByTestId("result-action").click();
     await page.waitForURL(new RegExp("/transactions/" + TID + "/acknowledgement"), { timeout: 30000 }).catch(() => {});
     ok("the action opens the acknowledgement slip", page.url().endsWith("/transactions/" + TID + "/acknowledgement"));
-    ok("one POST was sent", log.posts.length === 1);
+    ok("DEF-08: a double click on confirm sends one POST", log.posts.length === 1);
     await ctx.close();
   } finally {
     await browser.close();

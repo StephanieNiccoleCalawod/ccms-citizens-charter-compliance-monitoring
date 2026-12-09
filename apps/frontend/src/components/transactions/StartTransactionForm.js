@@ -7,6 +7,8 @@ import { showActionFailure, showActionSuccess, showInvalidForm } from '../../lib
 import { FieldError, RequiredMark } from '../forms/Field.js';
 import SearchableSelect from '../forms/SearchableSelect.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { notify } from '../../lib/ui/notify.js';
+import { CONFIRM } from '../../lib/ui/tier1-confirm.js';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ROLES } from 'ccms-shared/roles';
@@ -428,7 +430,9 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
       showInvalidForm({ title: START_FAILED, focus: () => focusFirst(errors) });
       return;
     }
-    await sendStart(withBackdate({ ...buildStartBody({ form, countersEnabled }), ...registryBody(form.client_type, registry) }, past));
+    const body = withBackdate({ ...buildStartBody({ form, countersEnabled }), ...registryBody(form.client_type, registry) }, past);
+    // DEF-08 Tier 1: ask first. The body is fixed now; the confirm runs once, and sendStart keeps its own in-flight guard.
+    notify.confirm({ ...CONFIRM.addTransaction(past.enabled), onConfirm: () => sendStart(body) });
   }
 
   async function sendStart(body) {
@@ -698,7 +702,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
               <button type="button" className="btn-secondary" onClick={() => loadTickets(selected?.office_id ?? null)} disabled={tickets.state === 'loading'}>Refresh</button>
             </div>
             <p id="start-queue-ticket-hint" className="mt-1 text-xs text-slate-500">
-              {tickets.state === 'failed' ? 'The queue could not be loaded. You can still start without a ticket.' : 'Today’s called and waiting tickets of this office. The waiting time from the ticket to this start is recorded; it never affects compliance.'}
+              {tickets.state === 'failed' ? 'The queue could not be loaded. You can still add the transaction without a ticket.' : 'Today’s called and waiting tickets of this office. The waiting time from the ticket to when the transaction is added is recorded; it never affects compliance.'}
             </p>
             <FieldError id="start-queue-ticket-error">{fieldErrors.queue_ticket}</FieldError>
           </div>
@@ -762,7 +766,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
               </dl>
             ) : null}
           </div>
-          {standard.state === 'ready' ? <p className="mt-3 text-xs text-slate-500">This standard is saved with the transaction when you start it, so later changes to the Charter do not change it.</p> : null}
+          {standard.state === 'ready' ? <p className="mt-3 text-xs text-slate-500">This standard is saved with the transaction when you add it, so later changes to the Charter do not change it.</p> : null}
           <FieldError id="start-standard-error">{fieldErrors.standard}</FieldError>
           </>
           )}

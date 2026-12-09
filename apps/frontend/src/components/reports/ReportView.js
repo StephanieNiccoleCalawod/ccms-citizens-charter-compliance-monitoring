@@ -3,6 +3,8 @@
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { showActionFailure, showActionSuccess } from '../../lib/ui/action-result.js';
+import { notify } from '../../lib/ui/notify.js';
+import { CONFIRM } from '../../lib/ui/tier1-confirm.js';
 import { ROLES } from 'ccms-shared/roles';
 import { createPersonalReport, getMyLog, getPersonalReport, getReport, getSubmissionWindow, publishPersonalReport, publishOfficePreview, publishReport, saveExistingOfficeReport, saveOfficeReport } from '../../lib/api/reports.js';
 import { getCachedOffices } from '../../lib/api/catalogue.js';
@@ -87,7 +89,7 @@ function OfficeReportView({ user, entry, router }) {
         generatedBy={entry.generatedBy}
         onOpen={onOpen}
         onSave={save}
-        onPublish={publish}
+        onPublish={() => notify.confirm({ ...CONFIRM.publish(), onConfirm: publish })}
         saving={saving}
         onCancel={() => { setViewedReport(null); router.push('/reports'); }}
       />
@@ -317,7 +319,7 @@ function StaffTransactionReportView({ entry, router, onPersisted }) {
             tabIndex={publishReason ? 0 : undefined} role={publishReason ? 'group' : undefined}
             aria-label={publishReason ? 'Publish, unavailable' : undefined}
             aria-describedby={publishReason ? 'publish-disabled-reason' : undefined}>
-            <Button onClick={publish} loading={action === 'publishing'} loadingLabel="Publishing…" disabled={busy || Boolean(publishReason)} data-testid="transaction-report-publish">Publish</Button>
+            <Button onClick={() => notify.confirm({ ...CONFIRM.publish(), onConfirm: publish })} loading={action === 'publishing'} loadingLabel="Publishing…" disabled={busy || Boolean(publishReason)} data-testid="transaction-report-publish">Publish</Button>
             {publishReason ? <span id="publish-disabled-reason" role="tooltip" data-testid="transaction-report-publish-status"
               className="invisible absolute bottom-full right-0 z-10 mb-2 w-56 rounded bg-slate-900 px-3 py-2 text-sm text-white group-hover:visible group-focus:visible">{publishReason}</span> : null}
           </span>

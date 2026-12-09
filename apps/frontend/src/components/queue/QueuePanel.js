@@ -159,7 +159,7 @@ export default function QueuePanel({ user }) {
         origin: window.location.origin,
       });
     } catch {
-      notify.error('Could not download the Queue QR code right now. Please try again.');
+      notify.toast.error('Could not download the Queue QR code right now. Please try again.');
     } finally {
       setDownloadingQr(false);
     }
@@ -247,14 +247,14 @@ export default function QueuePanel({ user }) {
       const text = success(await action());
       // Issue Ticket is an explicit submit: one result dialog with the ticket number. Call next and Skip keep their toasts.
       if (text && kind === 'issue') showActionSuccess({ title: 'Ticket issued', message: text });
-      else if (text) notify.success(text);
+      else if (text) notify.toast.success(text);
     } catch (err) {
       const message = err?.code === 'SKIP_TOO_EARLY'
           ? 'Skip is available 3 minutes after the call.'
           : err?.message || 'That did not work. Please try again.';
       // An unclear failure may already have issued the ticket: the dialog asks to check the waiting list first (no resend).
       if (kind === 'issue') showActionFailure({ title: 'Unable to issue ticket', err, message, retry: () => retryRef.current?.(), focus: 'queue-issue-ticket' });
-      else notify.error(message);
+      else notify.toast.error(message);
     } finally {
       busyRef.current = null;
       setBusy(null);
@@ -331,7 +331,7 @@ export default function QueuePanel({ user }) {
         h.id === entry.id ? { ...h, action: 'REINSTATED' } : h
       )),
     }));
-    notify.success(`${entry.ticket_no} is active in the waiting queue.`);
+    notify.toast.success(`${entry.ticket_no} is active in the waiting queue.`);
     load();
   }
 
@@ -375,14 +375,14 @@ export default function QueuePanel({ user }) {
       setCancelExplanation('');
       setCancelTouched(false);
       setCancelServerError(null);
-      notify.success(`Ticket ${response?.ticket?.ticket_no ?? target.ticket_no} cancelled and removed from the waiting queue.`);
+      notify.toast.success(`Ticket ${response?.ticket?.ticket_no ?? target.ticket_no} cancelled and removed from the waiting queue.`);
       load();
     } catch (err) {
       if (err?.status === 400 && (err?.details?.reason_code || err?.details?.explanation || err?.details?.reason)) {
         setCancelServerError(err.details.explanation || err.details.reason_code || err.details.reason);
       } else {
         setConfirmCancelTarget(null);
-        notify.error(err?.message || 'That did not work. Please try again.');
+        notify.toast.error(err?.message || 'That did not work. Please try again.');
         load();
       }
     } finally {

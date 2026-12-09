@@ -7,6 +7,7 @@ import PasswordField from '../../components/forms/PasswordField.js';
 import { passwordStatus } from '../../lib/ui/password-guidance.js';
 import SubmitButton from '../../components/ui/SubmitButton.js';
 import { notify } from '../../lib/ui/notify.js';
+import { CONFIRM } from '../../lib/ui/tier1-confirm.js';
 import { saveFailureMessage } from '../../lib/ui/save-feedback.js';
 import SearchInput from '../../components/forms/SearchInput.js';
 import FilterBar from '../../components/forms/FilterBar.js';
@@ -499,7 +500,7 @@ function AccountsManager() {
                               : [
                                   { label: 'Edit', onSelect: () => openForm(account) },
                                   ...(grantsOf(account).length ? [{ label: `Extra access (${grantsOf(account).length})`, onSelect: () => setAccessFor(account) }] : []),
-                                  { label: 'Reactivate', disabled: busy, onSelect: () => reactivate(account) },
+                                  { label: 'Reactivate', disabled: busy, onSelect: () => notify.confirm({ ...CONFIRM.reactivateAccount(account.full_name), onConfirm: () => reactivate(account) }) },
                                 ]
                           }
                         />

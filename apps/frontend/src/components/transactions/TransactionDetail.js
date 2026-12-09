@@ -1,6 +1,7 @@
 'use client';
 
 import { notify } from '../../lib/ui/notify.js';
+import { CONFIRM } from '../../lib/ui/tier1-confirm.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { isTransactionReadOnly } from '../../lib/auth/permissions.js';
@@ -78,8 +79,8 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
   const completeButtonRef = useRef(null);
   const cancelButtonRef = useRef(null);
 
-  // The result of an action: success and failure are the app-wide toast (said once, after the server answered); a warning or an
-  // "outcome unclear" note that needs reading stays as a banner in the page.
+  // The result of an action: success and failure open the Success / Failed dialog (DEF-08, said once, after the server
+  // answered); a warning or an "outcome unclear" note that needs reading stays as a banner in the page.
   function report(next) {
     if (next?.variant === 'success') notify.success(next.message);
     else if (next?.variant === 'error') notify.error(next.message);
@@ -454,7 +455,7 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
               </button>
             ) : null}
             {onHold ? (
-              <button type="button" className="btn-primary" onClick={confirmResume} disabled={busy !== null} aria-busy={busy === 'resume' || undefined}>
+              <button type="button" className="btn-primary" onClick={() => notify.confirm({ ...CONFIRM.resume(), onConfirm: confirmResume })} disabled={busy !== null} aria-busy={busy === 'resume' || undefined}>
                 {busy === 'resume' ? 'Resuming…' : banner?.variant === 'error' ? 'Try resuming again' : 'Resume'}
               </button>
             ) : canHold(tx, holdEnabled) ? (

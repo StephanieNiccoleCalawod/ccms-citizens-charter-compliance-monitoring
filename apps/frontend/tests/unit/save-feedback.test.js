@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, it, mock } from 'node:test';
-import { ERROR_MS, MAX_TOASTS, SUCCESS_MS, getToasts, notify, resetNotifications } from '../../src/lib/ui/notify.js';
+import { ERROR_MS, MAX_TOASTS, SUCCESS_MS, dismissResult, getResult, getToasts, notify, resetNotifications } from '../../src/lib/ui/notify.js';
 import { MESSAGES, saveFailureMessage, savedMessage } from '../../src/lib/ui/save-feedback.js';
 
 const read = (path) => readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), 'utf8');
@@ -59,34 +59,68 @@ describe('the one sentence for a failed save', () => {
   });
 });
 
-describe('the notification store', () => {
+describe('the notification store (toasts: messages that are not about data)', () => {
   it('shows a success once, and the same message twice in a row is still one notification', () => {
-    notify.success('Office created successfully.');
-    notify.success('Office created successfully.');
+    notify.toast.success('Office created successfully.');
+    notify.toast.success('Office created successfully.');
     assert.equal(getToasts().length, 1);
     assert.deepEqual([getToasts()[0].kind, getToasts()[0].message], ['success', 'Office created successfully.']);
   });
   it('keeps a success and an error apart, at most three at a time, and ignores empty messages', () => {
-    notify.success('a');
-    notify.error('b');
-    notify.success('c');
-    notify.error('d');
+    notify.toast.success('a');
+    notify.toast.error('b');
+    notify.toast.success('c');
+    notify.toast.error('d');
     assert.equal(getToasts().length, MAX_TOASTS);
     assert.deepEqual(getToasts().map((t) => t.message), ['b', 'c', 'd']);
-    assert.equal(notify.success('   '), null);
-    assert.equal(notify.error(undefined), null);
+    assert.equal(notify.toast.success('   '), null);
+    assert.equal(notify.toast.error(undefined), null);
   });
   it('can be dismissed, and goes away by itself (success 5 s, error 8 s)', () => {
     mock.timers.enable({ apis: ['setTimeout'] });
-    const id = notify.success('Saved');
-    notify.error('Failed');
+    const id = notify.toast.success('Saved');
+    notify.toast.error('Failed');
     notify.dismiss(id);
     assert.deepEqual(getToasts().map((t) => t.message), ['Failed']);
-    notify.success('Again');
+    notify.toast.success('Again');
     mock.timers.tick(SUCCESS_MS);
     assert.deepEqual(getToasts().map((t) => t.message), ['Failed']);
     mock.timers.tick(ERROR_MS - SUCCESS_MS);
     assert.equal(getToasts().length, 0);
+  });
+});
+
+describe('DEF-08: data changes end in the Success or Failed dialog; Tier 1 asks first', () => {
+  it('notify.success and notify.error open the result dialog, never a toast', () => {
+    notify.success('Office saved.');
+    assert.deepEqual([getResult().variant, getResult().title, getResult().message], ['success', 'Success', 'Office saved.']);
+    assert.equal(getToasts().length, 0);
+    notify.error('The office could not be saved.');
+    assert.deepEqual([getResult().variant, getResult().title, getResult().confirmLabel], ['error', 'Failed', 'Close']);
+    assert.equal(getToasts().length, 0);
+    assert.equal(notify.success('  '), null);
+  });
+  it('notify.confirm asks first; confirming runs the action once, even on a double click', () => {
+    let runs = 0;
+    notify.confirm({ title: 'Reactivate office?', message: 'It will be offered again.', confirmLabel: 'Reactivate', onConfirm: () => { runs += 1; } });
+    assert.deepEqual([getResult().variant, getResult().title, getResult().confirmLabel, getResult().danger], ['confirm', 'Reactivate office?', 'Reactivate', false]);
+    dismissResult('confirm');
+    dismissResult('confirm');
+    assert.equal(runs, 1);
+    assert.equal(getResult(), null);
+  });
+  it('Cancel closes without running the action; a danger confirm is marked', () => {
+    let runs = 0;
+    notify.confirm({ message: 'Delete it?', danger: true, onConfirm: () => { runs += 1; } });
+    assert.equal(getResult().danger, true);
+    dismissResult();
+    dismissResult('confirm');
+    assert.equal(runs, 0);
+  });
+  it('the confirm button closes and runs through the store, and carries a test id', () => {
+    const modal = read('src/components/feedback/ResultModal.js');
+    assert.ok(modal.includes("const confirm = () => dismissResult('confirm');"));
+    assert.ok(modal.includes('data-testid="result-confirm"'));
   });
 });
 

@@ -99,7 +99,7 @@ export default function ServiceLateRateMatrix({
     } catch (failure) {
       if (seq === reqSeqRef.current) {
         setCellData(null);
-        notify.error(failure?.message || 'Detail could not be loaded.');
+        notify.toast.error(failure?.message || 'Detail could not be loaded.');
       }
     }
   }

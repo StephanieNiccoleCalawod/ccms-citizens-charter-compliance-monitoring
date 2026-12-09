@@ -91,7 +91,7 @@ export default function ReceiptPanel({ transactionId, serviceId = null, status, 
       forget();
       setImageUrl(URL.createObjectURL(blob));
     } catch (err) {
-      notify.error(err?.message || 'The proof of payment photo could not be loaded.');
+      notify.toast.error(err?.message || 'The proof of payment photo could not be loaded.');
       if (err?.status === 404) load();
     } finally {
       setBusy(null);
