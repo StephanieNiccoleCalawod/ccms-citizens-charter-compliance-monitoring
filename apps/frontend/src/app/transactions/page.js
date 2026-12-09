@@ -363,7 +363,7 @@ function TransactionList({ user }) {
 
       <Modal
         open={addOpen}
-        title="Start transaction"
+        title="Add transaction"
         widthClass="max-w-2xl"
         showClose
         flushBody

@@ -122,7 +122,7 @@ const MODALS = [
   ['Add / Edit Service', 'src/app/services/page.js', ["title: 'Service updated'", "title: 'Service created'"], 'service-form'],
   ['Edit Service, Add Document, Add standard version (details)', 'src/app/services/[id]/page.js', ["title: 'Service updated'", "'Document updated' : 'Document added'", "title: 'Standard version added'"], 'edit-service-form'],
   ['Add / Edit Holiday and Suspension', 'src/app/calendar/Holidays.js', ["'Suspension' : 'Holiday'"], 'exception-form'],
-  ['Add Transaction', 'src/components/transactions/StartTransactionForm.js', ["title: 'Transaction started'"], null],
+  ['Add Transaction', 'src/components/transactions/StartTransactionForm.js', ["...addedMessage(transaction)"], null],
 ];
 
 // Every save in these modals reports its outcome in the ONE result dialog (lib/ui/action-result.js): success only after the

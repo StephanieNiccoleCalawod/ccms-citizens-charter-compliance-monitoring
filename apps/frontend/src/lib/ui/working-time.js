@@ -5,8 +5,8 @@
 // date-format.js) exactly where Decision C32 says that happens: at the moment of showing it, never before.
 import { formatTimeRange } from './date-format.js';
 
-export const DEFAULT_OUTSIDE_HOURS_MESSAGE = 'It is outside working hours. The time count starts at the next opening. Start anyway?';
-const TAIL = ' The time count starts at the next opening. Start anyway?';
+export const DEFAULT_OUTSIDE_HOURS_MESSAGE = 'It is outside working hours. The time count starts at the next opening. Add anyway?';
+const TAIL = ' The time count starts at the next opening. Add anyway?';
 
 const clean = (value) => (typeof value === 'string' ? value.trim().slice(0, 200) : '');
 

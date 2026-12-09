@@ -85,9 +85,14 @@ export default function ResultModal() {
               <Button variant="secondary" onClick={() => dismissResult('close')} className="min-w-[8.5rem]" data-testid="result-close">{result.confirmLabel === 'OK' ? 'Close' : result.confirmLabel}</Button>
             </>
           ) : (
-            <Button ref={okRef} variant="primary" onClick={() => dismissResult(isSuccess ? 'done' : 'close')} className={isSuccess ? 'min-w-[11rem]' : 'min-w-[7rem]'} data-testid="result-ok">
-              {result.confirmLabel}
-            </Button>
+            <>
+              <Button ref={okRef} variant="primary" onClick={() => dismissResult(isSuccess ? 'done' : 'close')} className={isSuccess ? 'min-w-[11rem]' : 'min-w-[7rem]'} data-testid="result-ok">
+                {result.confirmLabel}
+              </Button>
+              {isSuccess && result.actionLabel ? (
+                <Button variant="secondary" onClick={() => dismissResult('action')} className="min-w-[11rem]" data-testid="result-action">{result.actionLabel}</Button>
+              ) : null}
+            </>
           )}
         </div>
       </div>

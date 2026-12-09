@@ -23,6 +23,7 @@ import {
   startErrorResult,
   startErrors,
   statusLabel,
+  addedMessage,
 } from '../../src/lib/ui/start-transaction.js';
 
 // Mocked answers shaped like the real contract (Operations start.js, Core standards.js and documents.js).
@@ -388,8 +389,9 @@ describe('the screen\'s own guards (source checks, not a browser)', () => {
     // the button is the shared SubmitButton: busy while sending (spinner and "Creating…"), disabled while not ready
     assert.ok(page.includes('busy={submitting}'));
     assert.ok(page.includes('disabled={!ready || !settings.loaded}'));
-    assert.ok(page.includes("label={past.enabled ? (past.manual_end ? 'Record past transaction' : 'Start past transaction') : 'Start transaction'}"));
-    assert.ok(page.includes('busyLabel="Creating…"'));
+    // DEF-03: one verb. "Add transaction"; both past modes say "Record past transaction".
+    assert.ok(page.includes("label={past.enabled ? 'Record past transaction' : 'Add transaction'}"));
+    assert.ok(page.includes('busyLabel="Adding…"'));
   });
 
   it('the Start button stays disabled until the service, its standard and every document confirmation are in place', () => {
@@ -425,7 +427,7 @@ describe('Add Transaction opens in a modal on the Transactions page (source chec
     assert.ok(!list.includes('href="/transactions/new"'));
   });
   it('the modal has the width of the other CCMS form modals (max-w-2xl), an X, is full screen on mobile and shows the one shared form', () => {
-    assert.ok(list.includes('title="Start transaction"'));
+    assert.ok(list.includes('title="Add transaction"'));
     for (const flag of ['widthClass="max-w-2xl"', 'showClose', 'fullScreenOnMobile', 'onCancel={addGuard.requestClose}']) assert.ok(list.includes(flag), flag);
     assert.ok(read('src/app/services/page.js').includes('widthClass="max-w-2xl"'), 'same width as Add Service');
     assert.ok(list.includes('<StartTransactionForm key="add" user={user} embedded'));
@@ -439,9 +441,17 @@ describe('Add Transaction opens in a modal on the Transactions page (source chec
   it('on success the modal closes, a success message with the tracking number shows, and the list is read again from page 1 with the same filters', () => {
     assert.ok(form.includes('if (embedded && onCreated) onCreated(transaction);'));
     assert.ok(list.includes('run(applied, 1, pageSize);'));
-    assert.ok(form.includes("title: 'Transaction started'"));
-    assert.ok(form.includes('message: transaction?.tracking_no ? `Tracking number: ${transaction.tracking_no}.`'));
+    assert.ok(form.includes('...addedMessage(transaction)'));
     assert.ok(!list.includes('setCreated'), 'one success message, from the form');
+  });
+  it('DEF-03: the success message says the time count started, with the tracking number, and offers the slip', () => {
+    assert.deepEqual(addedMessage({ tracking_no: 'T-1' }), { title: 'Transaction added', message: 'Transaction added. The time count has started. Tracking number: T-1.' });
+    assert.deepEqual(addedMessage({ tracking_no: 'T-2', is_backdated: true, ended_at: '2026-12-01T02:00:00Z' }), { title: 'Past transaction recorded', message: 'Past transaction recorded. Tracking number: T-2.' });
+    assert.equal(addedMessage({ tracking_no: 'T-3', is_backdated: true, ended_at: null }).message, 'Past transaction recorded. The time count has started. Tracking number: T-3.');
+    assert.ok(form.includes("actionLabel: 'Print acknowledgement slip'"));
+    assert.ok(form.includes('/acknowledgement`)'));
+    const all = form + list + read('src/app/transactions/new/page.js') + read('src/components/queue/QueuePanel.js') + read('src/components/transactions/TransactionDetail.js');
+    assert.doesNotMatch(all, /Start transaction|Start Transaction|Start past transaction|Start a transaction|Start anyway/, 'no "Start" label is left');
   });
   it('a failed submit goes through the form\'s own error path, so the modal stays open with the values', () => {
     assert.ok(form.includes('setFieldErrors(fields);'));

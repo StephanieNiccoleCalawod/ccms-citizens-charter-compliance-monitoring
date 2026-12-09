@@ -45,7 +45,7 @@ let nextResultId = 1;
 
 const fn = (value) => (typeof value === 'function' ? value : null);
 
-function result({ variant = 'success', title, message, confirmLabel, cancelLabel, onConfirm, danger = false, onDone, onRetry, onClose, retryLabel } = {}) {
+function result({ variant = 'success', title, message, confirmLabel, cancelLabel, onConfirm, danger = false, onDone, onRetry, onClose, retryLabel, actionLabel, onAction } = {}) {
   const text = typeof message === 'string' ? message.trim() : '';
   if (!text) return null;
   const kind = RESULT_VARIANTS.includes(variant) ? variant : 'error';
@@ -63,6 +63,9 @@ function result({ variant = 'success', title, message, confirmLabel, cancelLabel
     onRetry: kind === 'error' ? fn(onRetry) : null,
     onClose: fn(onClose),
     retryLabel: retryLabel || 'Try again',
+    // DEF-03: a success may offer one follow-up ("Print acknowledgement slip"); Done stays the main button.
+    actionLabel: kind === 'success' && fn(onAction) && typeof actionLabel === 'string' && actionLabel.trim() ? actionLabel.trim() : null,
+    onAction: kind === 'success' ? fn(onAction) : null,
   };
   emit();
   return current.id;
@@ -78,7 +81,7 @@ export function dismissResult(how = 'close') {
   const closed = current;
   current = null;
   emit();
-  const next = how === 'retry' ? closed.onRetry : how === 'done' ? (closed.onDone ?? closed.onClose) : (closed.onClose ?? closed.onDone);
+  const next = how === 'action' ? closed.onAction : how === 'retry' ? closed.onRetry : how === 'done' ? (closed.onDone ?? closed.onClose) : (closed.onClose ?? closed.onDone);
   if (next) next();
 }
 
@@ -87,8 +90,8 @@ export function dismissResult(how = 'close') {
  *   succeeded: green check, the action's title and message, one Done button.
  *   failed:    red warning, the action's title, the plain reason, Try again and Close.
  */
-function succeeded({ title, message, onDone } = {}) {
-  return result({ variant: 'success', title, message, confirmLabel: 'Done', onDone });
+function succeeded({ title, message, onDone, actionLabel, onAction } = {}) {
+  return result({ variant: 'success', title, message, confirmLabel: 'Done', onDone, actionLabel, onAction });
 }
 function failed({ title, message, onRetry, onClose } = {}) {
   return result({ variant: 'error', title, message, confirmLabel: 'Close', onRetry, onClose });

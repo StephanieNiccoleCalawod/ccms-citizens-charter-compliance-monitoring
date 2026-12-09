@@ -89,7 +89,7 @@ export function resolveTicketServices(ticket, { collapseLimit = COLLAPSED_TICKET
   };
 }
 
-/** Builds the /transactions/new URL for Start Transaction with ticket, office, and linked service preselection. */
+/** Builds the /transactions/new URL for Add transaction with ticket, office, and linked service preselection. */
 export function buildStartTransactionHref(ticket) {
   const params = new URLSearchParams();
   if (ticket?.ticket_id) params.set('queue_ticket_id', ticket.ticket_id);

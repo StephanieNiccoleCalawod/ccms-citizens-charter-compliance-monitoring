@@ -312,7 +312,7 @@ export default function Counters({ user, canWrite }) {
       <ConfirmDialog
         open={confirm !== null}
         title="Deactivate counter?"
-        message={confirm ? `"${confirm.label}" will no longer be offered when starting transactions. It is kept in the records and can be reactivated later.` : ''}
+        message={confirm ? `"${confirm.label}" will no longer be offered when adding transactions. It is kept in the records and can be reactivated later.` : ''}
         confirmLabel="Deactivate"
         danger
         busy={saving}

@@ -347,7 +347,7 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
           {loadError.kind === 'network' || loadError.kind === 'server' ? (
             <button type="button" className="btn-secondary" onClick={loadTransaction}>Try again</button>
           ) : null}
-          {embedded || readOnly ? null : <Link href="/transactions/new" className="btn-secondary">Start a transaction</Link>}
+          {embedded || readOnly ? null : <Link href="/transactions/new" className="btn-secondary">Add transaction</Link>}
         </div>
       </div>
     );

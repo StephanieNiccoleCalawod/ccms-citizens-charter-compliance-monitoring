@@ -1120,7 +1120,7 @@ function renderHistoryRow(item, showReinstate) {
                                     data-testid="queue-start-transaction-link"
                                     className="btn btn-primary btn-sm"
                                   >
-                                    Start Transaction
+                                    Add transaction
                                   </Link>
                                 </div>
                                 ) : null}

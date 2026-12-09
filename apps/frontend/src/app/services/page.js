@@ -365,7 +365,7 @@ function ServicesManager({ user }) {
           confirm
             ? confirm.active
               ? `${confirm.service.service_name} will appear again in the catalogue and on the public page.`
-              : `${confirm.service.service_name} will disappear from the public page and can no longer be used to start transactions. Existing records keep it. You can reactivate it later.`
+              : `${confirm.service.service_name} will disappear from the public page and can no longer be used to add transactions. Existing records keep it. You can reactivate it later.`
             : ''
         }
         confirmLabel={confirm?.active ? 'Reactivate' : 'Deactivate'}

@@ -38,8 +38,8 @@ export function focusAfterDialog(target) {
 }
 
 /** The success dialog: the action's title and message (with the ticket or tracking number when there is one), and Done. */
-export function showActionSuccess({ title, message, onDone } = {}) {
-  return notify.succeeded({ title, message, onDone });
+export function showActionSuccess({ title, message, onDone, actionLabel, onAction } = {}) {
+  return notify.succeeded({ title, message, onDone, actionLabel, onAction });
 }
 
 /** A form that the screen itself found incomplete: nothing was sent. Focus goes back to the first field to fix. */

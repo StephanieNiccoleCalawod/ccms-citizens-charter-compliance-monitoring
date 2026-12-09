@@ -230,7 +230,7 @@ function ServiceDetail({ user, id }) {
   const steps = parseProcedureSteps(service.processing_steps);
 
   const confirmText = {
-    deactivate: ['Deactivate service?', 'Deactivate', `${service.service_name} will disappear from the public page and can no longer be used to start transactions. You can reactivate it later.`],
+    deactivate: ['Deactivate service?', 'Deactivate', `${service.service_name} will disappear from the public page and can no longer be used to add transactions. You can reactivate it later.`],
     reactivate: ['Reactivate service?', 'Reactivate', `${service.service_name} will appear again in the catalogue and on the public page.`],
     document: ['Remove document?', 'Remove', confirm?.item ? `${confirm.item.document_name} will be removed from the checklist.` : ''],
     standard: ['Delete standard version?', 'Delete', confirm?.item ? `Version ${confirm.item.version_no} has not started yet and will be deleted.` : ''],

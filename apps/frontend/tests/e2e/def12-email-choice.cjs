@@ -71,7 +71,7 @@ async function fillBasics(page) {
       ok('the form starts with neither choice selected', !(await page.locator('#start-email-has').isChecked()) && !(await page.locator('#start-email-none').isChecked()));
       ok('no address box before a choice', (await page.locator('#start-email').count()) === 0);
       await shot(page, 'def12-empty-choice');
-      await page.getByRole('button', { name: /Start transaction|Add transaction/ }).click();
+      await page.getByRole('button', { name: 'Add transaction', exact: true }).click();
       await page.getByText('Choose whether the client has an email address').first().waitFor();
       ok('submitting without a choice sends nothing and shows the error', log.posts.length === 0);
       await closeResult(page);
@@ -82,13 +82,13 @@ async function fillBasics(page) {
       await page.locator('#start-email-has').check();
       ok('has email: a required address box appears', (await page.locator('#start-email').count()) === 1 && /Client email address\s*\*/i.test(await page.locator('label[for="start-email"]').innerText()));
       await page.locator('#start-email').fill('bad@');
-      await page.getByRole('button', { name: /Start transaction|Add transaction/ }).click();
+      await page.getByRole('button', { name: 'Add transaction', exact: true }).click();
       await page.getByText('Enter a valid email address').first().waitFor();
       ok('has email: a malformed address is refused before sending', log.posts.length === 0);
       await closeResult(page);
       await page.locator('#start-email').fill('  client@example.com ');
       await shot(page, 'def12-has-email');
-      await page.getByRole('button', { name: /Start transaction|Add transaction/ }).click();
+      await page.getByRole('button', { name: 'Add transaction', exact: true }).click();
       await page.getByTestId('tracking-no').waitFor({ timeout: 30000 });
       const body = log.posts.at(-1);
       ok('has email: the body has client_has_no_email false (a real boolean) and the trimmed address', body.client_has_no_email === false && body.client_email === 'client@example.com');
@@ -107,7 +107,7 @@ async function fillBasics(page) {
       ok('a typed address is cleared by choosing no email', (await page.locator('#start-email').inputValue()) === '');
       await page.locator('#start-email-none').check();
       await shot(page, 'def12-no-email');
-      await page.getByRole('button', { name: /Start transaction|Add transaction/ }).click();
+      await page.getByRole('button', { name: 'Add transaction', exact: true }).click();
       await page.getByTestId('tracking-no').waitFor({ timeout: 30000 });
       const body = log.posts.at(-1);
       ok('no email: the body has client_has_no_email true and no address', body.client_has_no_email === true && !Object.hasOwn(body, 'client_email'));
@@ -119,7 +119,7 @@ async function fillBasics(page) {
       const { ctx, page } = await open(browser, { answer: (r) => json(r, 400, { error: { code: 'VALIDATION_ERROR', message: 'Please correct the highlighted fields', details: { client_has_no_email: 'Remove the email address, or choose “Client has an email address”' } } }) });
       await fillBasics(page);
       await page.locator('#start-email-none').check();
-      await page.getByRole('button', { name: /Start transaction|Add transaction/ }).click();
+      await page.getByRole('button', { name: 'Add transaction', exact: true }).click();
       await closeResult(page);
       await page.locator('#start-email-choice-error').waitFor();
       ok('a server choice error shows beside the group', /Remove the email address/.test(await page.locator('#start-email-choice-error').innerText()));

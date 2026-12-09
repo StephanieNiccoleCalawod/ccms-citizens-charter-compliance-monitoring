@@ -8,7 +8,7 @@ import { DEFAULT_OUTSIDE_HOURS_MESSAGE, outsideHoursMessage } from '../../src/li
 // OUTSIDE_WORKING_TIME answer carries (Operations working-time.js / Core engine/working-time.js explainOf()).
 // Times on the wire are 24-hour HH:MM; the dialog must read in 12-hour time (Decision C32).
 const read = (path) => readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), 'utf8');
-const TAIL = ' The time count starts at the next opening. Start anyway?';
+const TAIL = ' The time count starts at the next opening. Add anyway?';
 
 describe('outsideHoursMessage (UAT-03)', () => {
   it('falls back to the old fixed sentence when there is no reason at all (an older Core deployment)', () => {

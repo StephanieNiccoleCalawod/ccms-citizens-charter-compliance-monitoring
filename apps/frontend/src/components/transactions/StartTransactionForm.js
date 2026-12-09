@@ -8,6 +8,7 @@ import { FieldError, RequiredMark } from '../forms/Field.js';
 import SearchableSelect from '../forms/SearchableSelect.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ROLES } from 'ccms-shared/roles';
 import StatusBanner from '../feedback/StatusBanner.js';
 import ConfirmDialog from '../dialogs/ConfirmDialog.js';
@@ -51,6 +52,7 @@ import {
   startErrorResult,
   startErrors,
   statusLabel,
+  addedMessage,
 } from '../../lib/ui/start-transaction.js';
 
 // The element to focus for each field error, so a keyboard or screen-reader user lands on the first problem.
@@ -71,17 +73,18 @@ function Section({ title, children, id, flat = false }) {
 }
 
 /**
- * The Start Transaction form with everything it does (service search, standard in force, required documents, client, past
+ * The Add transaction form with everything it does (service search, standard in force, required documents, client, past
  * transaction, validation, submit). Shown on its own page, and inside the Transactions modal (embedded):
  *  - onCreated(transaction): embedded only. The modal closes and the list refreshes, instead of showing the result view here.
  *  - onCancel(): embedded only. The Cancel button in the footer (the modal asks before discarding what was entered).
  *  - onDirtyChange(boolean): true while there is something typed or chosen, so the modal can ask before it is dismissed.
  *  - onBusyChange(boolean): true while the transaction is being sent, so the modal is not closed under the request.
  */
-const START_FAILED = 'Unable to start transaction';
+const START_FAILED = 'Unable to add transaction';
 
 export default function StartTransactionForm({ user, embedded = false, onCreated, onCancel, onDirtyChange, onBusyChange }) {
   const isSuperAdmin = user.role === ROLES.SUPER_ADMIN;
+  const router = useRouter();
   const [services, setServices] = useState({ loading: true, items: [], error: null });
   const [settings, setSettings] = useState({ loaded: false, countersEnabled: false, error: null });
   const [form, setForm] = useState({ ...EMPTY_START_FORM });
@@ -236,7 +239,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
     prefillActionsRef.current = { loadForService, loadTickets };
   });
 
-  // Preselect queue_ticket_id and its persisted service_id when navigated from Queue Management's Start Transaction link.
+  // Preselect queue_ticket_id and its persisted service_id when navigated from Queue Management's Add transaction link.
   useEffect(() => {
     if (embedded || prefilledRef.current || services.loading || (!settings.loaded && !settings.error)) return undefined;
     if (typeof window === 'undefined') return undefined;
@@ -472,10 +475,14 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
     }
   }
 
+  // DEF-03: one verb, "Add". That monitoring starts is said here, in the message, not on a button.
   function started(transaction) {
     showActionSuccess({
-      title: 'Transaction started',
-      message: transaction?.tracking_no ? `Tracking number: ${transaction.tracking_no}.` : 'The transaction was started.',
+      ...addedMessage(transaction),
+      ...(transaction?.transaction_id ? {
+        actionLabel: 'Print acknowledgement slip',
+        onAction: () => router.push(`/transactions/${transaction.transaction_id}/acknowledgement`),
+      } : {}),
     });
     if (embedded && onCreated) onCreated(transaction);
     else setResult(transaction);
@@ -511,7 +518,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
   if (result) {
     return (
       <div className="space-y-4">
-        <StatusBanner variant="success" message={result.is_backdated === true ? (result.ended_at ? 'The past transaction has been recorded.' : 'The past transaction has been started.') : 'The transaction has been started.'} />
+        <StatusBanner variant="success" message={result.is_backdated === true ? (result.ended_at ? 'The past transaction has been recorded.' : 'The past transaction has been recorded. The time count has started.') : 'Transaction added. The time count has started.'} />
         <section className="card p-6" aria-labelledby="started-heading">
           <h2 id="started-heading" className="text-lg">Tracking number</h2>
           <p className="mt-1 font-mono text-2xl font-semibold text-slate-900" data-testid="tracking-no">{result.tracking_no}</p>
@@ -592,7 +599,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
           ) : null}
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <button type="button" className="btn-primary" onClick={startAnother}>
-              Start another transaction
+              Add another transaction
             </button>
             {result.transaction_id ? (
               <Link href={`/transactions/${result.transaction_id}/acknowledgement`} className="btn-secondary" data-testid="acknowledgement-link">
@@ -614,7 +621,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
   // CC047: only the client types the service allows (Core's answer for the start date, else the catalogue row).
   const clientTypeOptions = allowedClientTypeOptions(past.enabled ? pastStandard.data ?? std : std, selected);
   return (
-    <form className={embedded ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4'} noValidate onSubmit={submit} aria-label="Start a transaction">
+    <form className={embedded ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4'} noValidate onSubmit={submit} aria-label="Add transaction">
       {/* In the modal this is the only part that scrolls; the actions below stay put in their own footer. */}
       <div className={embedded ? 'min-h-0 flex-1 space-y-5 overflow-y-auto overflow-x-hidden px-6 pb-6 pt-5' : 'space-y-4'}>
       {services.error ? <StatusBanner variant="error" message={services.error} /> : null}
@@ -989,8 +996,8 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
         <SubmitButton
           busy={submitting}
           disabled={!ready || !settings.loaded}
-          label={past.enabled ? (past.manual_end ? 'Record past transaction' : 'Start past transaction') : 'Start transaction'}
-          busyLabel="Creating…"
+          label={past.enabled ? 'Record past transaction' : 'Add transaction'}
+          busyLabel="Adding…"
           className={`btn-primary${embedded ? ' order-3' : ''}`}
         />
         {!ready ? (
@@ -1011,10 +1018,10 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
       </div>
       <ConfirmDialog
         open={outsideDraft !== null}
-        title="Start outside working hours"
+        title="Add outside working hours"
         message={outsideHoursMessage(outsideDraft?.reason)}
-        confirmLabel="Start anyway"
-        busyLabel="Creating…"
+        confirmLabel="Add anyway"
+        busyLabel="Adding…"
         busy={submitting}
         onConfirm={confirmOutsideHours}
         onCancel={() => setOutsideDraft(null)}
