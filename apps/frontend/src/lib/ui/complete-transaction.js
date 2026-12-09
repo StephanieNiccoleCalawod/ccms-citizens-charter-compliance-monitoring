@@ -3,6 +3,8 @@
 // with Core), the compliance rule, and the audit entries TRANSACTION_COMPLETED and TRANSACTION_RESULT_COMPUTED.
 // Nothing here calculates a result or invents a time: it only decides what to show from what the server returned.
 
+import { TEXT_LIMITS } from 'ccms-shared/text-limits';
+
 export const COMPLETE_MESSAGES = {
   confirmTitle: 'Complete this transaction?',
   confirm: 'Completing records the end time now and checks the transaction against the standard that was saved when it started. This cannot be undone.',
@@ -131,7 +133,7 @@ export function reconcileBanner(status) {
 export const OUTCOMES = Object.freeze(['GRANTED', 'DISAPPROVED']);
 export const OUTCOME_LABELS = Object.freeze({ GRANTED: 'Granted', DISAPPROVED: 'Disapproved' });
 export const NOT_RECORDED_LABEL = 'Not recorded';
-export const DISAPPROVAL_REASON_MAX = 1000;
+export const DISAPPROVAL_REASON_MAX = TEXT_LIMITS.disapprovalReason; // DEF-14: the shared server limit (ccms-shared/text-limits)
 export const NOTICE_LABEL = 'Written notice of disapproval given to the client';
 /** The request fields the service may name in a 400 (Operations complete.js parseOutcome). */
 export const OUTCOME_FIELDS = Object.freeze(['outcome', 'disapproval_reason', 'disapproval_notice_given']);

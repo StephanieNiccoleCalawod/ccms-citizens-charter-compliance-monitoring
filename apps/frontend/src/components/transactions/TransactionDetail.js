@@ -12,7 +12,8 @@ import { getSettings } from '../../lib/api/operations.js';
 import { cancelTransaction, completeTransaction, getTransaction, holdTransaction, resumeTransaction } from '../../lib/api/transactions.js';
 import { formatDateTime } from '../../lib/ui/date-format.js';
 import { COMPLETE_MESSAGES, COMPLIANCE_LABELS, DISAPPROVAL_REASON_MAX, EMPTY_OUTCOME, NOTICE_LABEL, OUTCOME_FIELDS, OUTCOME_LABELS, OUTCOMES, canComplete, chooseOutcome, completeErrorResult, completeRequestBody, complianceState, describeElapsed, describeVariance, mustResumeFirst, outcomeErrors, outcomeLabel, reconcileBanner, transactionStatusBadge } from '../../lib/ui/complete-transaction.js';
-import { EMPTY_MANUAL_END, completionBody, manualEndErrors } from '../../lib/ui/backdate.js';
+import { BACKDATE_REASON_MAX, EMPTY_MANUAL_END, completionBody, manualEndErrors } from '../../lib/ui/backdate.js';
+import CharCounter from '../forms/CharCounter.js';
 import { CANCEL_MESSAGES, CANCEL_REASON_MAX, cancelErrorResult, cancelReconcileBanner, canCancel, validateCancelReason } from '../../lib/ui/cancel-transaction.js';
 import { HOLD_REASON_MAX, canHold, canResume, formatHeldMinutes, holdActionError, loadErrorResult, validateHoldReason } from '../../lib/ui/hold-transaction.js';
 import { REGISTRY_STATUS_LABELS, clientTypeLabel, formatStandardDuration, registryReasonLabel, statusLabel } from '../../lib/ui/start-transaction.js';
@@ -502,7 +503,7 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
               <div>
                 <label className="label" htmlFor="complete-disapproval-reason">Reason for disapproval</label>
                 <textarea id="complete-disapproval-reason" className="input min-h-20" value={outcomeChoice.reason} maxLength={DISAPPROVAL_REASON_MAX} required disabled={busy === 'complete'} onChange={(e) => { const reason = e.target.value; setOutcomeChoice((c) => ({ ...c, reason })); setOutcomeFieldErrors((x) => ({ ...x, disapproval_reason: undefined })); }} aria-invalid={reasonError ? true : undefined} aria-describedby={reasonError ? 'complete-disapproval-reason-error' : 'complete-disapproval-reason-count'} />
-                <p id="complete-disapproval-reason-count" className="mt-1 text-xs text-slate-500">{outcomeChoice.reason.length}/{DISAPPROVAL_REASON_MAX}</p>
+                <CharCounter id="complete-disapproval-reason-count" value={outcomeChoice.reason} max={DISAPPROVAL_REASON_MAX} />
                 {reasonError ? <p id="complete-disapproval-reason-error" className="mt-1 text-xs text-red-700">{reasonError}</p> : null}
               </div>
               <div>
@@ -524,7 +525,8 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
               </div>
               <div>
                 <label className="label" htmlFor="complete-end-reason">Why is the end time entered by hand?</label>
-                <textarea id="complete-end-reason" className="input min-h-20" value={manualEnd.reason} maxLength={500} disabled={busy === 'complete'} onChange={(e) => { setManualEnd((m) => ({ ...m, reason: e.target.value })); setManualErrors((x) => ({ ...x, backdate_reason: undefined })); }} aria-invalid={manualErrors.backdate_reason ? true : undefined} aria-describedby={manualErrors.backdate_reason ? 'complete-end-reason-error' : undefined} />
+                <textarea id="complete-end-reason" className="input min-h-20" value={manualEnd.reason} maxLength={BACKDATE_REASON_MAX} disabled={busy === 'complete'} onChange={(e) => { setManualEnd((m) => ({ ...m, reason: e.target.value })); setManualErrors((x) => ({ ...x, backdate_reason: undefined })); }} aria-invalid={manualErrors.backdate_reason ? true : undefined} aria-describedby={manualErrors.backdate_reason ? 'complete-end-reason-error complete-end-reason-count' : 'complete-end-reason-count'} />
+                <CharCounter id="complete-end-reason-count" value={manualEnd.reason} max={BACKDATE_REASON_MAX} />
                 {manualErrors.backdate_reason ? <p id="complete-end-reason-error" className="mt-1 text-xs text-red-700">{manualErrors.backdate_reason}</p> : null}
               </div>
             </div>
@@ -557,10 +559,11 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
             autoFocus
             required
             aria-invalid={cancelMessage ? true : undefined}
-            aria-describedby={cancelMessage ? 'cancel-reason-error' : undefined}
+            aria-describedby={cancelMessage ? 'cancel-reason-error cancel-reason-count' : 'cancel-reason-count'}
             onChange={(e) => { setCancelReason(e.target.value); setCancelTouched(true); setCancelServerError(null); }}
             onBlur={() => setCancelTouched(true)}
           />
+          <CharCounter id="cancel-reason-count" value={cancelReason} max={CANCEL_REASON_MAX} />
           {cancelMessage ? <p id="cancel-reason-error" className="mt-1 text-xs text-red-700">{cancelMessage}</p> : null}
         </form>
       </Modal>
@@ -590,10 +593,11 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
             autoFocus
             required
             aria-invalid={reasonMessage ? true : undefined}
-            aria-describedby={reasonMessage ? 'hold-reason-error' : undefined}
+            aria-describedby={reasonMessage ? 'hold-reason-error hold-reason-count' : 'hold-reason-count'}
             onChange={(e) => { setReason(e.target.value); setTouched(true); setServerReasonError(null); }}
             onBlur={() => setTouched(true)}
           />
+          <CharCounter id="hold-reason-count" value={reason} max={HOLD_REASON_MAX} />
           {reasonMessage ? <p id="hold-reason-error" className="mt-1 text-xs text-red-700">{reasonMessage}</p> : null}
         </form>
       </Modal>

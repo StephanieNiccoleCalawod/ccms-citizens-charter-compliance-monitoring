@@ -1,5 +1,6 @@
 // Request Access (S8-52 / D-AC-4). Only these four permissions can be asked for. The server decides everything again; the screen
 // only guides. The list below mirrors ccms-shared (a test keeps them the same).
+import { TEXT_LIMITS } from 'ccms-shared/text-limits';
 import { ROLES } from 'ccms-shared/roles';
 
 export const GRANTABLE = Object.freeze([
@@ -10,7 +11,7 @@ export const GRANTABLE = Object.freeze([
 ]);
 export const GRANT_DEFAULT_DAYS = 30;
 export const GRANT_MAX_DAYS = 90;
-export const REASON_MAX = 500;
+export const REASON_MAX = TEXT_LIMITS.accessRequestReason; // DEF-14: the shared server limit (ccms-shared/text-limits)
 export const STATUS_LABEL = Object.freeze({ PENDING: 'Waiting', GRANTED: 'Approved', DENIED: 'Not approved', REVOKED: 'Removed', EXPIRED: 'Ended' });
 export const STATUS_TONE = Object.freeze({ PENDING: 'waiting', GRANTED: 'approved', DENIED: 'rejected', REVOKED: 'neutral', EXPIRED: 'neutral' });
 

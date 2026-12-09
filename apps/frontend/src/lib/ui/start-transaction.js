@@ -2,6 +2,8 @@
 // everything again and owns what matters: the tracking number, the standard copied onto the transaction, the
 // one-open-transaction rules and the audit entry. This only gives early feedback and explains the answers.
 
+import { TEXT_LIMITS } from 'ccms-shared/text-limits';
+
 export const CLIENT_TYPES = [
   { value: 'STUDENT', label: 'Student' },
   { value: 'ALUMNI', label: 'Alumni' },
@@ -28,7 +30,7 @@ export function allowedClientTypeOptions(standard, service) {
 
 export const REGISTRY_TYPES = Object.freeze({ STUDENT: 'STUDENT', ALUMNI: 'ALUMNI' });
 export const usesRegistry = (clientType) => Object.hasOwn(REGISTRY_TYPES, clientType);
-export const REGISTRY_NOTE_MAX = 200;
+export const REGISTRY_NOTE_MAX = TEXT_LIMITS.registryNote; // DEF-14: the shared server limit (ccms-shared/text-limits)
 export const REGISTRY_REASONS = [
   { value: 'OLDER_ALUMNI', label: 'Older alumni (graduated before the registry)' },
   { value: 'NEW_ENROLLEE', label: 'New enrollee' },

@@ -6,6 +6,7 @@ import { formatDate } from '../../lib/ui/date-format.js';
 import { REGISTRY_NOTE_MAX, REGISTRY_REASONS, isSearchable, registryNeedsReason } from '../../lib/ui/start-transaction.js';
 import SearchInput from '../forms/SearchInput.js';
 import { FieldError, RequiredMark } from '../forms/Field.js';
+import CharCounter from '../forms/CharCounter.js';
 import Checkbox from '../ui/Checkbox.js';
 import StatusBadge from '../ui/StatusBadge.js';
 
@@ -151,7 +152,8 @@ export default function RegistryPicker({ clientType, value, onChange, errors = {
             <input id="start-registry-note" className="input" value={value.note} maxLength={REGISTRY_NOTE_MAX} disabled={disabled}
               onChange={(e) => choose({ note: e.target.value })}
               aria-required={value.reason === 'OTHER' ? true : undefined} aria-invalid={errors.registry_miss_note ? true : undefined} aria-describedby={errors.registry_miss_note ? 'start-registry-note-error' : undefined} />
-            <p className="mt-1 text-xs text-slate-500">Visible to staff on the transaction only. {value.note.length} / {REGISTRY_NOTE_MAX}</p>
+            <p className="mt-1 text-xs text-slate-500">Visible to staff on the transaction only.</p>
+            <CharCounter id="start-registry-note-count" value={value.note} max={REGISTRY_NOTE_MAX} />
             <FieldError id="start-registry-note-error">{errors.registry_miss_note}</FieldError>
           </div>
         </div>

@@ -12,6 +12,7 @@ import {
 import ConfirmDialog from '../dialogs/ConfirmDialog.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
 import { FieldError, RequiredMark } from '../forms/Field.js';
+import CharCounter from '../forms/CharCounter.js';
 import DateHint from '../forms/DateHint.js';
 import Modal from '../modals/Modal.js';
 import Button from '../ui/Button.js';
@@ -143,7 +144,8 @@ function AskForAccess({ initialKey }) {
           </div>
           <div>
             <label htmlFor="acc-reason" className="label">Why do you need it?<RequiredMark /></label>
-            <textarea id="acc-reason" className="input" rows={3} maxLength={REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)} aria-invalid={Boolean(errors.reason)} aria-describedby={errors.reason ? 'acc-reason-error' : undefined} />
+            <textarea id="acc-reason" className="input" rows={3} maxLength={REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)} aria-invalid={Boolean(errors.reason)} aria-describedby={errors.reason ? 'acc-reason-error acc-reason-count' : 'acc-reason-count'} />
+            <CharCounter id="acc-reason-count" value={reason} max={REASON_MAX} />
             <FieldError id="acc-reason-error">{errors.reason}</FieldError>
           </div>
         </form>

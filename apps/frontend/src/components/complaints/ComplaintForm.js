@@ -5,8 +5,9 @@ import Link from 'next/link';
 import { useRef, useState } from 'react';
 import ErrorBanner from '../feedback/ErrorBanner.js';
 import { checkTrackingNumber, fileComplaint } from '../../lib/api/complaints.js';
-import { CATEGORIES, EMPTY_FORM, LIMITS, NO_EMAIL_CAUTION, OTHERS_GUIDANCE, TRACKING_NOT_FOUND, TRACKING_REQUIRED, describeFailure, formErrors, foundLine, privacyNoticeUrl, remaining } from '../../lib/ui/complaints.js';
+import { CATEGORIES, EMPTY_FORM, LIMITS, NO_EMAIL_CAUTION, OTHERS_GUIDANCE, TRACKING_NOT_FOUND, TRACKING_REQUIRED, describeFailure, formErrors, foundLine, privacyNoticeUrl } from '../../lib/ui/complaints.js';
 import ReferenceNotice from './ReferenceNotice.js';
+import CharCounter from '../forms/CharCounter.js';
 
 // CC032: a citizen files a complaint without an account. The page keeps nothing after the reference is shown.
 // S8-56: step 1 asks for the transaction tracking number and checks it. The rest of the form opens only when it is found; the office is then
@@ -126,7 +127,7 @@ export default function ComplaintForm({ initialTracking = '' }) {
                   <label htmlFor="c-description" className="label">{form.category === 'OTHER' ? <>Please specify<RequiredMark /></> : 'Please specify (optional)'}</label>
                   <textarea id="c-description" className="input" rows={6} maxLength={LIMITS.description} value={form.description} onChange={set('description')} {...aria('description')} />
                   <p className="mt-1 text-xs text-slate-600" data-testid="complaint-others-guidance">{OTHERS_GUIDANCE}</p>
-                  <p className="mt-1 text-xs text-slate-500" aria-live="polite">{remaining(form)} characters left</p>
+                  <CharCounter id="c-description-count" value={form.description} max={LIMITS.description} />
                   {error('description')}
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">

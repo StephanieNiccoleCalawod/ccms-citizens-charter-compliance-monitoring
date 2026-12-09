@@ -22,6 +22,7 @@ import { BACKDATE_MESSAGES, BACKDATE_REASON_MAX, EMPTY_PAST, backdateErrors, isA
 import { COMPLIANCE_LABELS, complianceState, describeElapsed, describeVariance } from '../../lib/ui/complete-transaction.js';
 import StatusBadge from '../ui/StatusBadge.js';
 import Checkbox from '../ui/Checkbox.js';
+import CharCounter from '../forms/CharCounter.js';
 import RegistryPicker from './RegistryPicker.js';
 import { getQueueBoard } from '../../lib/api/queue.js';
 import { queueWaitText, ticketPickerOptions } from '../../lib/ui/queue.js';
@@ -913,7 +914,8 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
             ) : null}
             <div>
               <label className="label" htmlFor="start-past-reason">Reason for late entry</label>
-              <textarea id="start-past-reason" className="input min-h-20" value={past.reason} maxLength={BACKDATE_REASON_MAX} onChange={(e) => setPastField('reason', e.target.value)} onBlur={() => validatePastField('backdate_reason')} aria-invalid={fieldErrors.backdate_reason ? true : undefined} aria-describedby={fieldErrors.backdate_reason ? 'start-past-reason-error' : undefined} />
+              <textarea id="start-past-reason" className="input min-h-20" value={past.reason} maxLength={BACKDATE_REASON_MAX} onChange={(e) => setPastField('reason', e.target.value)} onBlur={() => validatePastField('backdate_reason')} aria-invalid={fieldErrors.backdate_reason ? true : undefined} aria-describedby={fieldErrors.backdate_reason ? 'start-past-reason-error start-past-reason-count' : 'start-past-reason-count'} />
+              <CharCounter id="start-past-reason-count" value={past.reason} max={BACKDATE_REASON_MAX} />
               <FieldError id="start-past-reason-error">{fieldErrors.backdate_reason}</FieldError>
             </div>
           </div>

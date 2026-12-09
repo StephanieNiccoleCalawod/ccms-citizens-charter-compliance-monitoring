@@ -1,9 +1,10 @@
 // Rules for cancelling a transaction (CC025), as pure functions (no React, no network, no clock).
 // The Operations service owns the transition: it sets CANCELLED, saves the reason, clears the hold, adds no held minutes,
 // leaves the end time empty and writes the TRANSACTION_CANCELLED audit entry. This only decides what to show.
+import { TEXT_LIMITS } from 'ccms-shared/text-limits';
 import { ROLES } from 'ccms-shared/roles';
 
-export const CANCEL_REASON_MAX = 500;
+export const CANCEL_REASON_MAX = TEXT_LIMITS.transactionReason; // DEF-14: the shared server limit (ccms-shared/text-limits)
 
 export const CANCEL_MESSAGES = {
   reasonRequired: 'Enter a reason for cancelling.',
