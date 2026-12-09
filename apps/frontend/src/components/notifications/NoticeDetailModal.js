@@ -54,7 +54,7 @@ export default function NoticeDetailModal({ item, onClose, onDelete }) {
           {noticeDetails(item).map((row) => (
             <div key={row.label} className="flex items-center justify-between gap-4 py-2.5 text-sm">
               <dt className="text-slate-500">{row.label}</dt>
-              <dd className={`text-right font-semibold text-slate-900 ${row.mono ? 'font-mono text-xs' : ''}`}>{row.value}</dd>
+              <dd className={`text-right font-semibold text-slate-900 ${row.mono ? 'font-code text-xs' : ''}`}>{row.value}</dd>
             </div>
           ))}
         </dl>

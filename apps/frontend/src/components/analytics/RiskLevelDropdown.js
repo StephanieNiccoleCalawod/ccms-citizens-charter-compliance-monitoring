@@ -79,7 +79,7 @@ export default function RiskLevelDropdown({ value, onChange, options }) {
       >
         {selected.dot ? <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${selected.dot}`} /> : null}
         <span className="truncate">{selected.label}</span>
-        <span className="font-mono text-xs tabular-nums text-[#64748B]">({selected.count})</span>
+        <span className="tabular-nums text-xs text-[#64748B]">({selected.count})</span>
       </button>
       {open ? (
         <ul
@@ -104,7 +104,7 @@ export default function RiskLevelDropdown({ value, onChange, options }) {
               >
                 {option.dot ? <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${option.dot}`} /> : <span aria-hidden="true" className="h-2 w-2 shrink-0" />}
                 <span className="flex-1 truncate">{option.label}</span>
-                <span className="font-mono text-xs tabular-nums text-[#64748B]">({option.count})</span>
+                <span className="tabular-nums text-xs text-[#64748B]">({option.count})</span>
                 {isSelected ? (
                   <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4 shrink-0 text-maroon-700" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="m4 10 4 4 8-8" />

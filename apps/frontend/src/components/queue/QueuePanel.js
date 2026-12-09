@@ -433,7 +433,7 @@ function renderHistoryRow(item, showReinstate) {
         className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
       >
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
-          <span className="font-sans text-sm font-bold tabular-nums text-[#202938]">
+          <span className="font-code text-sm font-bold tabular-nums text-[#202938]">
             {item.ticket_no}
           </span>
           {item.lane ? (

@@ -1,4 +1,4 @@
-import { DM_Sans, DM_Serif_Display } from 'next/font/google';
+import { DM_Sans, DM_Serif_Display, JetBrains_Mono } from 'next/font/google';
 import { ClerkProvider } from '@clerk/nextjs';
 import './globals.css';
 import ClerkRegistrar from '../components/auth/ClerkRegistrar.js';
@@ -14,6 +14,11 @@ const dmSerifDisplay = DM_Serif_Display({ weight: '400', style: ['normal', 'ital
 // Tailwind's own --font-sans token (see globals.css), so the font-sans utility and the plain default body font both
 // resolve to it. It is a variable font, so no weight list is needed.
 const dmSans = DM_Sans({ subsets: ['latin'], display: 'swap', variable: '--font-dm-sans' });
+
+// DEF-07: JetBrains Mono is for identifiers people read out or copy (tracking number, complaint reference, rating code,
+// OR number, student number, queue ticket number) via the font-code utility. It tells 0/O and 1/l/I apart. Other
+// numbers use the body font with tabular-nums (the browser default monospace is not used).
+const jetBrainsMono = JetBrains_Mono({ subsets: ['latin'], display: 'swap', variable: '--font-jetbrains-mono' });
 
 export const metadata = {
   title: `${BRAND.system} | ${BRAND.campus}`,
@@ -33,7 +38,7 @@ export default function RootLayout({ children }) {
     children
   );
   return (
-    <html lang="en" className={`${dmSerifDisplay.variable} ${dmSans.variable}`}>
+    <html lang="en" className={`${dmSerifDisplay.variable} ${dmSans.variable} ${jetBrainsMono.variable}`}>
       {/* Mounted once, as a direct sibling of the page content rather than inside any report/slip article: Chrome's
           print engine only repeats a `position: fixed` element on every printed page when nothing between it and
           the page root is itself positioned (relative/absolute/fixed/sticky) - nesting it inside each report's own

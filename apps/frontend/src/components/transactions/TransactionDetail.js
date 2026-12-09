@@ -367,7 +367,7 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
       {loadError ? <StatusBanner variant="warning" message={`${loadError.message} The details below may be out of date.`} /> : null}
       <section className={embedded ? '' : 'card p-6'} aria-labelledby="tx-heading">
         <h2 id="tx-heading" className="text-lg">Tracking number</h2>
-        <p className="mt-1 font-mono text-2xl font-semibold text-slate-900" data-testid="tracking-no">{tx.tracking_no}</p>
+        <p className="mt-1 font-code text-2xl font-semibold text-slate-900" data-testid="tracking-no">{tx.tracking_no}</p>
         <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-600">
           <span>Status:</span>
           <StatusBadge
@@ -407,7 +407,7 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
               <StatusBadge variant={tx.registry_status === 'MATCHED' ? 'approved' : 'warning'} data-testid="registry-badge">
                 {REGISTRY_STATUS_LABELS[tx.registry_status] ?? tx.registry_status}
               </StatusBadge>
-              {tx.registry_student_number ? <span className="block font-mono text-xs text-slate-700">{tx.registry_student_number}</span> : null}
+              {tx.registry_student_number ? <span className="block font-code text-xs text-slate-700">{tx.registry_student_number}</span> : null}
               {tx.registry_miss_reason ? <span className="block text-xs text-slate-600">{registryReasonLabel(tx.registry_miss_reason)}</span> : null}
               {tx.registry_miss_note ? <span className="block whitespace-pre-line text-xs text-slate-600" data-testid="registry-note">{tx.registry_miss_note}</span> : null}
             </Item>

@@ -521,7 +521,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
         <StatusBanner variant="success" message={result.is_backdated === true ? (result.ended_at ? 'The past transaction has been recorded.' : 'The past transaction has been recorded. The time count has started.') : 'Transaction added. The time count has started.'} />
         <section className="card p-6" aria-labelledby="started-heading">
           <h2 id="started-heading" className="text-lg">Tracking number</h2>
-          <p className="mt-1 font-mono text-2xl font-semibold text-slate-900" data-testid="tracking-no">{result.tracking_no}</p>
+          <p className="mt-1 font-code text-2xl font-semibold text-slate-900" data-testid="tracking-no">{result.tracking_no}</p>
           <p className="mt-1 text-sm text-slate-600">
             Status: <span className="font-semibold text-slate-900" data-testid="status">{statusLabel(result.status)}</span>
           </p>
@@ -631,7 +631,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
           <span className="block font-semibold" data-testid="start-error">{banner.message}</span>
           {banner.conflict ? (
             <span className="mt-1 block" data-testid="conflict">
-              Open transaction: <span className="font-mono font-semibold">{banner.conflict.tracking_no}</span> ({statusLabel(banner.conflict.status)})
+              Open transaction: <span className="font-code font-semibold">{banner.conflict.tracking_no}</span> ({statusLabel(banner.conflict.status)})
             </span>
           ) : null}
         </StatusBanner>
@@ -947,7 +947,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
                   <ul className="mt-2 space-y-1">
                     {lock.records.map((r) => (
                       <li key={r.transaction_id}>
-                        <span className="font-mono font-semibold">{r.tracking_no}</span> ({statusLabel(r.status)}, started {formatDateTime(r.started_at) || '-'}){r.is_backdated ? ', late entry' : ''}
+                        <span className="font-code font-semibold">{r.tracking_no}</span> ({statusLabel(r.status)}, started {formatDateTime(r.started_at) || '-'}){r.is_backdated ? ', late entry' : ''}
                       </li>
                     ))}
                   </ul>

@@ -417,7 +417,7 @@ export default function NowServingScreen() {
                           </div>
 
                           <p
-                            className={`my-1.5 break-words font-extrabold tabular-nums leading-none tracking-tight text-[#242424] ${servingNumberClass(calledList.length)}`}
+                            className={`my-1.5 break-words font-code font-extrabold tabular-nums leading-none tracking-tight text-[#242424] ${servingNumberClass(calledList.length)}`}
                           >
                             {ticket.ticket_no}
                           </p>
@@ -512,7 +512,7 @@ export default function NowServingScreen() {
                             <span className="inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-lg border border-neutral-300 bg-white px-2 text-xs xl:text-sm font-bold tabular-nums text-neutral-600">
                               {item.position}.
                             </span>
-                            <span className="whitespace-nowrap text-base font-extrabold tabular-nums tracking-tight text-[#242424] sm:text-lg lg:text-xl xl:text-2xl">
+                            <span className="whitespace-nowrap font-code text-base font-extrabold tabular-nums tracking-tight text-[#242424] sm:text-lg lg:text-xl xl:text-2xl">
                               {item.ticket_no}
                             </span>
                           </div>

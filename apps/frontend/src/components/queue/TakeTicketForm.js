@@ -513,7 +513,7 @@ export default function TakeTicketForm() {
                           {t.office_name}
                         </p>
                         <p
-                          className="mt-1 text-4xl font-bold tracking-wide text-maroon-900 tabular-nums"
+                          className="mt-1 font-code text-4xl font-bold tracking-wide text-maroon-900 tabular-nums"
                           data-testid="ticket-number"
                         >
                           {t.ticket_no}
@@ -1040,7 +1040,7 @@ export default function TakeTicketForm() {
                           checked={cancelTargetTicket.ticket_no === wt.ticket_no}
                           onChange={() => setCancelTargetTicket(wt)}
                         />
-                        <span className="tabular-nums">{wt.ticket_no}</span>
+                        <span className="font-code tabular-nums">{wt.ticket_no}</span>
                       </span>
                       <span className="text-[11px] text-[#55637A]">{wt.office_name}</span>
                     </label>

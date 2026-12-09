@@ -75,7 +75,7 @@ export function InstitutionCodeSettings() {
         page.
       </p>
       <p className="mt-4 text-sm text-slate-700" data-testid="institution-code-status">
-        Institution code: <span className="font-mono font-semibold text-slate-900">{state.code}</span>
+        Institution code: <span className="tabular-nums font-semibold text-slate-900">{state.code}</span>
       </p>
     </section>
   );

@@ -12,20 +12,20 @@ function ChangeBadge({ change }) {
   if (!Number.isFinite(num)) return null;
   if (num < 0) {
     return (
-      <span data-testid="trend-delta-badge" className="font-mono text-xs font-bold text-pup-maroon">
+      <span data-testid="trend-delta-badge" className="tabular-nums text-xs font-bold text-pup-maroon">
         &darr; {Math.abs(num)} vs prior
       </span>
     );
   }
   if (num > 0) {
     return (
-      <span data-testid="trend-delta-badge" className="font-mono text-xs font-bold text-emerald-700">
+      <span data-testid="trend-delta-badge" className="tabular-nums text-xs font-bold text-emerald-700">
         &uarr; {num} vs prior
       </span>
     );
   }
   return (
-    <span data-testid="trend-delta-badge" className="font-mono text-xs font-bold text-[#64748B]">
+    <span data-testid="trend-delta-badge" className="tabular-nums text-xs font-bold text-[#64748B]">
       No change vs prior
     </span>
   );
@@ -36,7 +36,7 @@ function Tile({ label, value, valueClassName = 'text-[#202938]', children }) {
   return (
     <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
       <p className="font-sans text-[10px] font-bold uppercase tracking-wider text-[#64748B]">{label}</p>
-      <p className={`mt-1 font-mono text-xl font-bold tabular-nums ${valueClassName}`}>{value}</p>
+      <p className={`mt-1 tabular-nums text-xl font-bold ${valueClassName}`}>{value}</p>
       {children ? <div className="mt-0.5">{children}</div> : null}
     </div>
   );

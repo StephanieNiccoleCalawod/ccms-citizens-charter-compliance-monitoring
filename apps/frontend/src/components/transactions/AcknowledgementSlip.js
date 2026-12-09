@@ -67,7 +67,7 @@ export default function AcknowledgementSlip({ id }) {
           <h1 id="ack-title" className="text-base font-bold uppercase tracking-wider !text-white">Acknowledgement slip</h1>
         </header>
         <dl className="border border-t-0 border-[#e2d3d3]">
-          <Row label="Tracking number" testId="ack-tracking"><span className="font-mono text-lg font-bold">{slip.trackingNo}</span></Row>
+          <Row label="Tracking number" testId="ack-tracking"><span className="font-code text-lg font-bold">{slip.trackingNo}</span></Row>
           <Row label="Office" testId="ack-office">{slip.office}</Row>
           <Row label="Service" testId="ack-service">{slip.service}</Row>
           <Row label="Received by" testId="ack-officer">{slip.officerName}</Row>
@@ -88,7 +88,7 @@ export default function AcknowledgementSlip({ id }) {
                 <div className="min-w-0 text-sm text-slate-700">
                   <p>
                     One-time rating code:{' '}
-                    <span className="font-mono text-sm font-semibold tracking-widest text-slate-900" data-testid="ack-rating-code">
+                    <span className="font-code text-sm font-semibold tracking-widest text-slate-900" data-testid="ack-rating-code">
                       {showCode(rating.code)}
                     </span>
                   </p>

@@ -47,7 +47,7 @@ export default function ReferenceNotice({ reference, emailSent = null, email = '
           </svg>
           <div className="min-w-0 flex-1 space-y-2">
             <p className="text-sm font-bold">{notice.lead} Your reference number is:</p>
-            <p className="break-all font-mono text-xl font-bold tracking-wide text-ink sm:text-2xl" data-testid="complaint-reference">{reference}</p>
+            <p className="break-all font-code text-xl font-bold tracking-wide text-ink sm:text-2xl" data-testid="complaint-reference">{reference}</p>
             <p className={`text-sm ${notice.tone === 'warning' ? 'font-semibold' : ''}`} data-testid="complaint-reference-message">{notice.text}</p>
           </div>
         </div>

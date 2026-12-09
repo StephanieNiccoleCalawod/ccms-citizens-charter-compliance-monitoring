@@ -93,6 +93,8 @@
 @theme inline {
   --font-serif: var(--font-dm-serif), Georgia, "Times New Roman", serif;
   --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  /* DEF-07: identifiers only (font-code); loaded by next/font in layout.js. */
+  --font-code: var(--font-jetbrains-mono), ui-monospace, "Cascadia Mono", Consolas, monospace;
 }
 
 @layer base {

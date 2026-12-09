@@ -65,7 +65,7 @@ export default function ComplaintStatus() {
           <h1 className="text-xl font-bold text-maroon-950">Check the status of a complaint</h1>
           <div>
             <label htmlFor="s-ref" className="label">Reference number</label>
-            <input id="s-ref" className="input font-mono" value={ref} onChange={(event) => setRef(event.target.value)} placeholder={REFERENCE_PLACEHOLDER} autoComplete="off" spellCheck={false} aria-invalid={Boolean(problem)} aria-describedby={problem ? 's-ref-error' : 's-ref-help'} />
+            <input id="s-ref" className="input font-code" value={ref} onChange={(event) => setRef(event.target.value)} placeholder={REFERENCE_PLACEHOLDER} autoComplete="off" spellCheck={false} aria-invalid={Boolean(problem)} aria-describedby={problem ? 's-ref-error' : 's-ref-help'} />
             <p id="s-ref-help" className="mt-1 text-xs text-slate-500">Capital or small letters, with or without hyphens.</p>
             {problem ? <p id="s-ref-error" className="mt-1 text-xs text-red-700">{problem}</p> : null}
           </div>
@@ -73,7 +73,7 @@ export default function ComplaintStatus() {
           {found ? (
             <div className="space-y-3 border-t border-line pt-4" role="status" data-testid="complaint-status-result">
               <p className="flex flex-wrap items-center gap-2 text-sm">
-                <span>Complaint <strong className="break-all font-mono">{found.reference}</strong>:</span>
+                <span>Complaint <strong className="break-all font-code">{found.reference}</strong>:</span>
                 <StatusBadge variant={found.status}>{statusLabel(found.status)}</StatusBadge>
               </p>
               {detailed ? (

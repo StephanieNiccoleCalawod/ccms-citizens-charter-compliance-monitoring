@@ -73,7 +73,7 @@ export default function RegistryPicker({ clientType, value, onChange, errors = {
         <div className="rounded-lg border border-line bg-slate-50 p-3 text-sm" data-testid="registry-selected">
           <p className="font-semibold text-slate-900">{value.record.full_name}</p>
           <p className="text-slate-700">
-            <span className="font-mono">{value.record.student_number}</span> · {value.record.program}
+            <span className="font-code">{value.record.student_number}</span> · {value.record.program}
             {value.record.year_level ? ` · Year ${value.record.year_level}` : ''}
           </p>
           {value.record.is_expired ? (
@@ -113,7 +113,7 @@ export default function RegistryPicker({ clientType, value, onChange, errors = {
                   <button type="button" className="flex w-full items-start justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-slate-50" onClick={() => pick(item)} disabled={disabled}>
                     <span>
                       <span className="block font-medium text-slate-900">{item.full_name}</span>
-                      <span className="block text-xs text-slate-600"><span className="font-mono">{item.student_number}</span> · {item.program}{item.year_level ? ` · Year ${item.year_level}` : ''}</span>
+                      <span className="block text-xs text-slate-600"><span className="font-code">{item.student_number}</span> · {item.program}{item.year_level ? ` · Year ${item.year_level}` : ''}</span>
                     </span>
                     {item.is_expired ? <StatusBadge variant="warning" className="shrink-0">Expired</StatusBadge> : null}
                   </button>

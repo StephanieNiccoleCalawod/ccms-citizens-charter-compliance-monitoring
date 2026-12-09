@@ -219,7 +219,7 @@ export function LateRiskDetailDrawer({
               <h2
                 id="late-risk-drawer-title"
                 data-testid="late-risk-drawer-tracking"
-                className="break-words font-mono text-lg font-bold text-[#202938]"
+                className="break-words tabular-nums text-lg font-bold text-[#202938]"
               >
                 {item.tracking_no}
               </h2>
@@ -273,7 +273,7 @@ export function LateRiskDetailDrawer({
                 </div>
                 <div>
                   <span className="block font-sans text-[11px] text-[#64748B]">Submitted</span>
-                  <span className="mt-0.5 block font-mono font-semibold text-[#202938]">{submittedLabel}</span>
+                  <span className="mt-0.5 block tabular-nums font-semibold text-[#202938]">{submittedLabel}</span>
                 </div>
               </div>
             </section>
@@ -293,7 +293,7 @@ export function LateRiskDetailDrawer({
                 </span>
                 <span
                   data-testid="late-risk-drawer-consumption"
-                  className={`font-mono font-bold ${isOverdue
+                  className={`tabular-nums font-bold ${isOverdue
                     ? 'text-rose-700'
                     : lvl === 'MEDIUM'
                       ? 'text-[#92400E]'
@@ -331,10 +331,10 @@ export function LateRiskDetailDrawer({
                   <span className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
                     Charter Limit
                   </span>
-                  <span className="mt-1 block font-mono text-xs font-bold text-[#202938] sm:text-sm">
+                  <span className="mt-1 block tabular-nums text-xs font-bold text-[#202938] sm:text-sm">
                     {m.limitText}
                   </span>
-                  <span className="mt-0.5 block font-mono text-[10px] text-[#64748B]">
+                  <span className="mt-0.5 block tabular-nums text-[10px] text-[#64748B]">
                     {m.limitMinutes ? `(${m.limitMinutes.toLocaleString('en-PH')} min)` : `(${m.limitSubtext})`}
                   </span>
                 </div>
@@ -343,10 +343,10 @@ export function LateRiskDetailDrawer({
                   <span className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
                     Working time elapsed
                   </span>
-                  <span className="mt-1 block font-mono text-xs font-bold text-[#202938] sm:text-sm">
+                  <span className="mt-1 block tabular-nums text-xs font-bold text-[#202938] sm:text-sm">
                     {m.elapsedText}
                   </span>
-                  <span className="mt-0.5 block font-mono text-[10px] text-[#64748B]">
+                  <span className="mt-0.5 block tabular-nums text-[10px] text-[#64748B]">
                     {m.elapsedMinutes != null ? `(${m.elapsedMinutes.toLocaleString('en-PH')} min)` : m.elapsedSubtext}
                   </span>
                 </div>
@@ -412,7 +412,7 @@ export function LateRiskDetailDrawer({
                           {step.title}
                         </p>
                         <p className="mt-0.5 text-[11px] font-semibold text-[#55637A]">{stateLabel}</p>
-                        <p className={`mt-0.5 font-mono text-[11px] ${subClass}`}>
+                        <p className={`mt-0.5 tabular-nums text-[11px] ${subClass}`}>
                           {step.subtitle}
                         </p>
                       </div>

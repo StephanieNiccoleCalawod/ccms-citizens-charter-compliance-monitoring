@@ -60,7 +60,7 @@ export default function ServiceCellDetail({
               <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-[#202938]">
                 {cellData.late_transactions.map((t) => (
                   <li key={t.tracking_no}>
-                    <span className="font-mono text-xs">{t.tracking_no}</span> · {minutesText(t.variance_minutes)} over the limit
+                    <span className="font-code text-xs">{t.tracking_no}</span> · {minutesText(t.variance_minutes)} over the limit
                   </li>
                 ))}
               </ul>
