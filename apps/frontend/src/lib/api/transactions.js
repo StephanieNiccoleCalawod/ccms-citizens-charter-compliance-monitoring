@@ -16,7 +16,9 @@
 //   Operations:
 //     GET  /api/operations/settings                           counters_enabled (read by every signed-in role)
 //     GET  /api/operations/counters?officeId=                 the office's counters { counter_id, office_id, label, is_active }
-//     POST /api/operations/transactions                       { service_id, client_type, client_reference?, client_email?,
+//     POST /api/operations/transactions                       { service_id, client_type, client_reference?,
+//                                                              client_has_no_email: boolean (DEF-12, required; false is sent too),
+//                                                              client_email? (only when client_has_no_email is false),
 //                                                              requirements_confirmed: true, counter_id? } -> 201 the transaction
 //                                                              (tracking_no, status, ...). The server numbers it, takes the
 //                                                              standard itself and writes the audit entry.

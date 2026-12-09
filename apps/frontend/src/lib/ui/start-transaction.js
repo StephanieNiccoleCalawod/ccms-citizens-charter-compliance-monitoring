@@ -101,7 +101,10 @@ export const MESSAGES = {
   standardMissing: 'The service standard has not loaded, so the transaction cannot be started.',
   clientType: 'Choose the client type.',
   clientTypeNotAllowed: 'This service is not available to this client type.',
-  email: 'Enter a valid email address, or leave it empty.',
+  // DEF-12: the same words as the Operations service, so a server answer and early feedback read alike.
+  emailChoice: 'Choose whether the client has an email address',
+  emailMissing: 'Enter the client’s email address',
+  email: 'Enter a valid email address',
   emailLong: `Email must be ${EMAIL_MAX} characters or fewer.`,
   reference: `Client reference must be ${REFERENCE_MAX} characters or fewer.`,
   requirements: 'Confirm every required document before starting.',
@@ -155,10 +158,22 @@ export function standardLoadResult(err) {
 // ---- The form ----
 
 // CC040: queue_ticket_id is the optional queue ticket (its stable id), cleared whenever the chosen service's office changes.
-export const EMPTY_START_FORM = Object.freeze({ service_id: '', client_type: '', client_reference: '', client_email: '', counter_id: '', queue_ticket_id: '' });
+// DEF-12: client_email_choice is the staff's explicit answer (null until chosen): 'has_email' | 'no_email'. It is kept apart from
+// the address and turned into the wire boolean client_has_no_email only in buildStartBody().
+export const EMAIL_CHOICES = Object.freeze({ HAS: 'has_email', NONE: 'no_email' });
+export const EMPTY_START_FORM = Object.freeze({ service_id: '', client_type: '', client_reference: '', client_email_choice: null, client_email: '', counter_id: '', queue_ticket_id: '' });
 
-/** Early feedback, by field: { service, standard, client_type, client_reference, client_email, requirements, counter }. Empty when ready. */
-export function startErrors({ form, standard, items, checks, countersEnabled }) {
+/**
+ * DEF-12: may "has an email" go with an empty address? Only when a current (not expired) registry record was picked: the
+ * Operations service then takes the address from the registry, and answers with a client_email error if it has none.
+ */
+export const registryMayGiveEmail = (registry) => registry?.choice === 'match' && Boolean(registry.record) && registry.record.is_expired !== true;
+
+/**
+ * Early feedback, by field: { service, standard, client_type, client_reference, client_email_choice, client_email, requirements,
+ * counter }. Empty when ready. `registry` (optional) is the registry part of the form, for the empty-address case above.
+ */
+export function startErrors({ form, standard, items, checks, countersEnabled, registry = null }) {
   const errors = {};
   if (!form.service_id) errors.service = MESSAGES.service;
   else if (!standard) errors.standard = MESSAGES.standardMissing;
@@ -166,9 +181,15 @@ export function startErrors({ form, standard, items, checks, countersEnabled }) 
   else if (standard && !allowedClientTypeOptions(standard).some((t) => t.value === form.client_type)) errors.client_type = MESSAGES.clientTypeNotAllowed;
   const reference = form.client_reference.trim();
   if (reference.length > REFERENCE_MAX) errors.client_reference = MESSAGES.reference;
-  const email = form.client_email.trim();
-  if (email && email.length > EMAIL_MAX) errors.client_email = MESSAGES.emailLong;
-  else if (email && !EMAIL_PATTERN.test(email)) errors.client_email = MESSAGES.email;
+  const choice = form.client_email_choice;
+  if (choice !== EMAIL_CHOICES.HAS && choice !== EMAIL_CHOICES.NONE) errors.client_email_choice = MESSAGES.emailChoice;
+  else if (choice === EMAIL_CHOICES.HAS) {
+    const email = String(form.client_email ?? '').trim();
+    if (!email) {
+      if (!registryMayGiveEmail(registry)) errors.client_email = MESSAGES.emailMissing;
+    } else if (email.length > EMAIL_MAX) errors.client_email = MESSAGES.emailLong;
+    else if (!EMAIL_PATTERN.test(email)) errors.client_email = MESSAGES.email;
+  }
   if (!allConfirmed(items, checks)) errors.requirements = MESSAGES.requirements;
   if (countersEnabled && !form.counter_id) errors.counter = MESSAGES.counter;
   return errors;
@@ -177,20 +198,26 @@ export function startErrors({ form, standard, items, checks, countersEnabled }) 
 /**
  * The body of POST /transactions, exactly the fields the service accepts. Optional values are left out when empty.
  * There is no tracking number, standard, status or audit field here: the service sets those.
+ * DEF-12: client_has_no_email is always a real boolean once a choice is made (false is sent, never dropped). The address goes
+ * only with "has an email", so a hidden or stale address can never travel with "no email".
  */
 export function buildStartBody({ form, countersEnabled }) {
   const body = { service_id: form.service_id, client_type: form.client_type, requirements_confirmed: true };
   const reference = form.client_reference.trim();
-  const email = form.client_email.trim();
   if (reference) body.client_reference = reference;
-  if (email) body.client_email = email;
+  const choice = form.client_email_choice;
+  if (choice === EMAIL_CHOICES.HAS || choice === EMAIL_CHOICES.NONE) {
+    body.client_has_no_email = choice === EMAIL_CHOICES.NONE;
+    const email = String(form.client_email ?? '').trim();
+    if (choice === EMAIL_CHOICES.HAS && email) body.client_email = email;
+  }
   if (countersEnabled && form.counter_id) body.counter_id = form.counter_id;
   // CC040: only when a ticket was chosen; without one the request is exactly the pre-CC040 body.
   if (form.queue_ticket_id) body.queue_ticket_id = form.queue_ticket_id;
   return body;
 }
 
-const FIELD_OF = { service_id: 'service', client_type: 'client_type', client_reference: 'client_reference', client_email: 'client_email', requirements_confirmed: 'requirements', counter_id: 'counter', started_at: 'started_at', ended_at: 'ended_at', backdate_reason: 'backdate_reason', registry: 'registry', registry_miss_reason: 'registry_miss_reason', registry_miss_note: 'registry_miss_note', queue_ticket_id: 'queue_ticket' };
+const FIELD_OF = { service_id: 'service', client_type: 'client_type', client_reference: 'client_reference', client_email: 'client_email', client_has_no_email: 'client_email_choice', requirements_confirmed: 'requirements', counter_id: 'counter', started_at: 'started_at', ended_at: 'ended_at', backdate_reason: 'backdate_reason', registry: 'registry', registry_miss_reason: 'registry_miss_reason', registry_miss_note: 'registry_miss_note', queue_ticket_id: 'queue_ticket' };
 
 /** A failed start as { kind, fieldErrors, message }. kind: validation, open, counter_busy, inactive, standard, unavailable, forbidden, auth, notfound, network, server. */
 export function startErrorResult(err) {

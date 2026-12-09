@@ -29,6 +29,7 @@ import { formatDate, formatDateTime } from '../../lib/ui/date-format.js';
 import { officeName } from '../../lib/ui/names.js';
 import { outsideHoursMessage } from '../../lib/ui/working-time.js';
 import {
+  EMAIL_CHOICES,
   EMAIL_MAX,
   EMPTY_REGISTRY,
   REGISTRY_STATUS_LABELS,
@@ -52,8 +53,8 @@ import {
 } from '../../lib/ui/start-transaction.js';
 
 // The element to focus for each field error, so a keyboard or screen-reader user lands on the first problem.
-const FIELD_ID = { queue_ticket: 'start-queue-ticket', started_at: 'start-past-start', ended_at: 'start-past-end', backdate_reason: 'start-past-reason', service: 'start-service', client_type: 'start-client-type', registry: 'start-registry', registry_miss_reason: 'start-registry-reason', registry_miss_note: 'start-registry-note', client_reference: 'start-reference', client_email: 'start-email', counter: 'start-counter', requirements: 'start-requirements' };
-const FIELD_ORDER = ['service', 'queue_ticket', 'standard', 'requirements', 'client_type', 'registry', 'registry_miss_reason', 'registry_miss_note', 'client_reference', 'client_email', 'started_at', 'ended_at', 'backdate_reason', 'counter'];
+const FIELD_ID = { queue_ticket: 'start-queue-ticket', started_at: 'start-past-start', ended_at: 'start-past-end', backdate_reason: 'start-past-reason', service: 'start-service', client_type: 'start-client-type', registry: 'start-registry', registry_miss_reason: 'start-registry-reason', registry_miss_note: 'start-registry-note', client_reference: 'start-reference', client_email_choice: 'start-email-has', client_email: 'start-email', counter: 'start-counter', requirements: 'start-requirements' };
+const FIELD_ORDER = ['service', 'queue_ticket', 'standard', 'requirements', 'client_type', 'registry', 'registry_miss_reason', 'registry_miss_note', 'client_email_choice', 'client_email', 'client_reference', 'started_at', 'ended_at', 'backdate_reason', 'counter'];
 
 // A titled block of the form: a card on the page, and in the modal a plain block with a thin divider (no card borders), like the
 // other CCMS modal forms.
@@ -301,6 +302,12 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
     setFieldErrors((errors) => ({ ...errors, client_type: undefined, registry: undefined, registry_miss_reason: undefined, registry_miss_note: undefined }));
   }
 
+  // DEF-12: "no email" drops any typed address, so a hidden address can never be sent with it or carried to another client.
+  function chooseEmail(choice) {
+    setForm((f) => ({ ...f, client_email_choice: choice, client_email: choice === EMAIL_CHOICES.NONE ? '' : f.client_email }));
+    setFieldErrors((errors) => ({ ...errors, client_email_choice: undefined, client_email: undefined }));
+  }
+
   function changeRegistry(next) {
     setRegistry(next);
     setFieldErrors((errors) => ({ ...errors, registry: undefined, registry_miss_reason: undefined, registry_miss_note: undefined }));
@@ -376,7 +383,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
   }
 
   // What the modal needs to know: is there anything to lose, and is a request running.
-  const dirty = Boolean(form.service_id || form.queue_ticket_id || form.client_type || form.client_reference || form.client_email || form.counter_id || past.enabled || Object.keys(checks).length || registry.choice !== 'none');
+  const dirty = Boolean(form.service_id || form.queue_ticket_id || form.client_type || form.client_reference || form.client_email_choice || form.client_email || form.counter_id || past.enabled || Object.keys(checks).length || registry.choice !== 'none');
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
@@ -409,7 +416,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
     event.preventDefault();
     if (submittingRef.current || locked || outsideDraft) return;
     setBanner(null);
-    const errors = { ...startErrors({ form, standard: past.enabled ? pastStandard.data : standard.data, items, checks, countersEnabled }), ...registryErrors(form.client_type, registry), ...backdateErrors(past, Date.now()) };
+    const errors = { ...startErrors({ form, standard: past.enabled ? pastStandard.data : standard.data, items, checks, countersEnabled, registry }), ...registryErrors(form.client_type, registry), ...backdateErrors(past, Date.now()) };
     if (past.enabled && errors.started_at) delete errors.standard; // the missing start is the real reason; say that one
     setFieldErrors(errors);
     if (Object.keys(errors).length) {
@@ -806,12 +813,50 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
           {usesRegistry(form.client_type) ? (
             <RegistryPicker key={`${form.service_id}|${form.client_type}`} clientType={form.client_type} value={registry} onChange={changeRegistry} errors={fieldErrors} disabled={submitting} />
           ) : null}
-          <div>
-            <label className="label" htmlFor="start-email">Client email (optional)</label>
-            {registry.choice === 'match' && !registry.record?.is_expired ? <p className="mb-1 text-xs text-slate-500">Leave it empty to use the email in the registry, if it has one.</p> : null}
-            <input id="start-email" type="email" className="input" value={form.client_email} onChange={set('client_email')} maxLength={EMAIL_MAX} autoComplete="off" aria-invalid={fieldErrors.client_email ? true : undefined} aria-describedby={fieldErrors.client_email ? 'start-email-error' : undefined} />
-            <FieldError id="start-email-error">{fieldErrors.client_email}</FieldError>
-          </div>
+          {/* DEF-12: an explicit choice, never assumed. "No email" is a normal path: the client gets the printed slip. */}
+          <fieldset id="start-email-choice" aria-describedby={fieldErrors.client_email_choice ? 'start-email-choice-error' : undefined}>
+            <legend className="label">Client email<RequiredMark /></legend>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              {[
+                { value: EMAIL_CHOICES.HAS, id: 'start-email-has', label: 'Client has an email address' },
+                { value: EMAIL_CHOICES.NONE, id: 'start-email-none', label: 'Client has no email address' },
+              ].map((option) => {
+                const checked = form.client_email_choice === option.value;
+                return (
+                  <label
+                    key={option.value}
+                    htmlFor={option.id}
+                    className={`flex flex-1 cursor-pointer items-center gap-2 rounded-md border px-3 py-2 text-sm ${checked ? 'border-maroon-800 bg-maroon-50 font-semibold text-maroon-900' : fieldErrors.client_email_choice ? 'border-red-600 text-slate-700' : 'border-slate-300 text-slate-700'}`}
+                  >
+                    <input
+                      id={option.id}
+                      type="radio"
+                      name="start-email-choice"
+                      className="accent-pup-maroon"
+                      value={option.value}
+                      checked={checked}
+                      onChange={() => chooseEmail(option.value)}
+                      disabled={submitting}
+                      data-testid={option.id}
+                    />
+                    {option.label}
+                  </label>
+                );
+              })}
+            </div>
+            <FieldError id="start-email-choice-error">{fieldErrors.client_email_choice}</FieldError>
+          </fieldset>
+          {form.client_email_choice === EMAIL_CHOICES.HAS ? (
+            <div>
+              <label className="label" htmlFor="start-email">Client email address<RequiredMark /></label>
+              {registry.choice === 'match' && !registry.record?.is_expired ? <p id="start-email-hint" className="mb-1 text-xs text-slate-500">Leave it empty to use the email in the registry, if it has one.</p> : null}
+              <input id="start-email" type="email" className="input" value={form.client_email} onChange={set('client_email')} maxLength={EMAIL_MAX} autoComplete="off" aria-invalid={fieldErrors.client_email ? true : undefined} aria-describedby={fieldErrors.client_email ? 'start-email-error' : undefined} />
+              <FieldError id="start-email-error">{fieldErrors.client_email}</FieldError>
+            </div>
+          ) : null}
+          {form.client_email_choice === EMAIL_CHOICES.NONE ? (
+            <p className="text-sm text-slate-700" data-testid="no-email-note">Give the client a printed acknowledgement slip.</p>
+          ) : null}
           <div>
             <label className="label" htmlFor="start-reference">Client reference (optional)</label>
             <p className="mb-1 text-xs text-ink-muted">Student number or ID</p>
