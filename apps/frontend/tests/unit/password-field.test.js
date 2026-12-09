@@ -54,7 +54,8 @@ describe('the password field (source checks, not a browser)', () => {
   });
   it('the Accounts form uses it for a new account and keeps the same payload', () => {
     assert.ok(page.includes('<PasswordField'));
-    assert.ok(page.includes('body: { ...body, password: form.password }'), 'the create payload is unchanged');
+    // Same payload shape; DEF-16 A3: the value is '' when the field is hidden for the chosen role.
+    assert.ok(page.includes('body: { ...body, password: sentPassword(form) }'), 'the create payload is unchanged');
     assert.ok(!page.includes('type="password"'));
     assert.ok(page.includes('passwordStatus(form.password)') && page.includes('password.blocking'));
     assert.ok(page.includes('error={fieldErrors.password ?? null}'), 'a server message for the field is still shown');

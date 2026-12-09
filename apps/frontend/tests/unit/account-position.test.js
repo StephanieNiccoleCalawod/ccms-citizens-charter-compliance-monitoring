@@ -76,7 +76,7 @@ describe('Add Account and Edit Account', () => {
     assert.equal(accountBody({ ...form, position: '   ' }, { officeBound: true }).position, null);
     assert.match(accounts, /accountBody\(form, \{ officeBound: isOfficeBound\(form\.role\) \}\)/);
     assert.match(accounts, /method: 'PUT', body/);
-    assert.match(accounts, /method: 'POST', body: \{ \.\.\.body, password: form\.password \}/);
+    assert.match(accounts, /method: 'POST', body: \{ \.\.\.body, password: sentPassword\(form\) \}/);
   });
 
   it('role and office handling are untouched, and the password is still asked only when adding', () => {
@@ -85,7 +85,7 @@ describe('Add Account and Edit Account', () => {
     assert.equal(body.role, ROLES.EXECUTIVE);
     assert.deepEqual(Object.keys(accountBody(accountToForm(ACCOUNT), { officeBound: true })).sort(), ['email', 'employee_no', 'full_name', 'office_id', 'position', 'role']);
     assert.match(accounts, /function changeRole\(role\)/);
-    assert.match(accounts, /\{!form\.id && !clerkMode\.passwordOptional \? \(\s*<PasswordField/);
+    assert.match(accounts, /\{!form\.id && accountPasswordRule\(clerkMode, form\.role\)\.show \? \(\s*<PasswordField/);
   });
 
   it('a position over the limit is refused before sending, and the service\'s own message is shown under the field', () => {

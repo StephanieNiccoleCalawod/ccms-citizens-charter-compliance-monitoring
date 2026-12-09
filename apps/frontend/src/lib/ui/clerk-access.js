@@ -178,6 +178,21 @@ export function accountPasswordMode({ provider = 'legacy', clerkOn = false } = {
   return { passwordOptional: clerkOn && provider !== 'legacy' };
 }
 
+// DEF-16 A3: a Super Admin or Office Head needs a CCMS password even while Clerk sign-in is on, so they can still sign in if Clerk is down.
+// The Identity service refuses the account without one, with this same sentence.
+export const KEY_ROLE_PASSWORD_REQUIRED = 'A password is required for a Super Admin or Office Head, so they can still sign in if Clerk is down.';
+const KEY_ROLES = Object.freeze(['super_admin', 'office_head']);
+
+/** Is the initial password asked for, and required, for this role on a new account? Executive and Office Staff keep it optional (hidden) under Clerk. */
+export function accountPasswordRule(mode, role) {
+  const keyRole = KEY_ROLES.includes(role);
+  const required = !mode?.passwordOptional || keyRole;
+  return { show: required, required, keyRole: keyRole && Boolean(mode?.passwordOptional) };
+}
+
+/** The local check for an empty password on a key role while Clerk is on (other cases: the server decides, as before). */
+export const keyRolePasswordError = (mode, role, password) => (accountPasswordRule(mode, role).keyRole && !String(password ?? '') ? KEY_ROLE_PASSWORD_REQUIRED : '');
+
 /** "Juan Dela Cruz (EMP-1001)" for the account choice; never the email, which is shown separately as the hint. */
 export function accountLabel(account) {
   if (!account) return '';

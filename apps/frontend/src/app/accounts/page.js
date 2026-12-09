@@ -34,7 +34,7 @@ import { ACCOUNTS_API } from '../../lib/api/identity.js';
 import { OFFICES_API } from '../../lib/api/catalogue.js';
 import { apiFetch } from '../../lib/auth/session.js';
 import { authProvider, clerkEnabled } from '../../lib/auth/provider.js';
-import { ADD_ACCOUNT_CLERK_CODES, accountPasswordMode, addAccountClerkStatus, clerkToolsNote, invitationOutcome, prefillFullName } from '../../lib/ui/clerk-access.js';
+import { ADD_ACCOUNT_CLERK_CODES, accountPasswordMode, accountPasswordRule, keyRolePasswordError, addAccountClerkStatus, clerkToolsNote, invitationOutcome, prefillFullName } from '../../lib/ui/clerk-access.js';
 import { createAccountWithClerkInvitation, findClerkLoginByEmail, listClerkLinks, sendClerkInvitationForAccount } from '../../lib/api/clerk-access.js';
 import { showActionFailure, showActionSuccess, showInvalidForm } from '../../lib/ui/action-result.js';
 import { formatDateTime } from '../../lib/ui/date-format.js';
@@ -187,6 +187,9 @@ function AccountsManager() {
     if (first) document.getElementById(first)?.focus();
   }
 
+  // A password typed while the role needed one is not sent after switching to a role whose field is hidden (what is not shown is not sent).
+  const sentPassword = (f) => (accountPasswordRule(clerkMode, f.role).show ? f.password : '');
+
   /** The field checks Save makes before any request (also used by Send invitation). Returns the problems, or null. */
   function formProblems(title) {
     emailInteractedRef.current = true;
@@ -194,9 +197,12 @@ function AccountsManager() {
     const tooLong = positionError(form.position);
     // Only what Identity itself would refuse stops the request here (see lib/ui/password-guidance.js).
     // While Clerk sign-in is on, an empty password is allowed: the person signs in with their PUP account (Identity agrees).
-    const password = !form.id && !(clerkMode.passwordOptional && !form.password)
-      ? passwordStatus(form.password)
-      : { blocking: false, message: '' };
+    // DEF-16 A3: a Super Admin or Office Head needs one even then. Executive and Office Staff keep the optional (hidden) password.
+    const keyRoleMissing = !form.id ? keyRolePasswordError(clerkMode, form.role, form.password) : '';
+    const password = keyRoleMissing ? { blocking: true, message: keyRoleMissing }
+      : !form.id && !(clerkMode.passwordOptional && !form.password)
+        ? passwordStatus(form.password)
+        : { blocking: false, message: '' };
     const clientErrors = {
       ...(emailProblem ? { email: emailProblem } : {}),
       ...(tooLong ? { position: tooLong } : {}),
@@ -233,7 +239,7 @@ function AccountsManager() {
     try {
       const body = accountBody(form, { officeBound: isOfficeBound(form.role) });
       if (form.id) await apiFetch(`${ACCOUNTS_API}/${form.id}`, { method: 'PUT', body });
-      else await apiFetch(ACCOUNTS_API, { method: 'POST', body: { ...body, password: form.password } });
+      else await apiFetch(ACCOUNTS_API, { method: 'POST', body: { ...body, password: sentPassword(form) } });
       setForm(null);
       // Only after the server confirmed it; one result dialog, no toast.
       showActionSuccess(form.id
@@ -283,7 +289,7 @@ function AccountsManager() {
     setFieldErrors({});
     try {
       const body = accountBody(form, { officeBound: isOfficeBound(form.role) });
-      const result = await createAccountWithClerkInvitation({ ...body, password: form.password });
+      const result = await createAccountWithClerkInvitation({ ...body, password: sentPassword(form) });
       setForm(null);
       invitationResult(result);
       await load();
@@ -614,14 +620,17 @@ function AccountsManager() {
             {/* The initial password is asked only in the password-only (legacy) sign-in, where Identity needs one. While Clerk
                 sign-in is on, the field and its guidance are not shown: the new account is created without a password and the
                 person signs in with their PUP account (Clerk). The create payload is unchanged (an empty password). */}
-            {!form.id && !clerkMode.passwordOptional ? (
+            {/* DEF-16 A3: under Clerk sign-in, a Super Admin or Office Head still gets the field, required, so they can sign in if Clerk is down. */}
+            {!form.id && accountPasswordRule(clerkMode, form.role).show ? (
               <PasswordField
                 value={form.password}
                 onChange={(password) => setForm({ ...form, password })}
                 error={fieldErrors.password ?? null}
                 required
                 label="Initial password"
-                helper="The person can change it through a reset link."
+                helper={accountPasswordRule(clerkMode, form.role).keyRole
+                  ? 'Required for a Super Admin or Office Head, so they can still sign in if Clerk is down. The person can change it through a reset link.'
+                  : 'The person can change it through a reset link.'}
               />
             ) : null}
           </form>
