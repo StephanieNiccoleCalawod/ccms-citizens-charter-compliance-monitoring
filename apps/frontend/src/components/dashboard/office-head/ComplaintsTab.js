@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { listComplaintsForStaff } from '../../../lib/api/complaint-handling.js';
 import { STATUS_LABEL } from '../../../lib/ui/complaint-handling.js';
 import { formatDateTime } from '../../../lib/ui/date-format.js';
+import { COMPLAINT_SCOPE_NOTE } from '../../../lib/ui/people-report.js';
 import DataTable from '../../ui/DataTable.js';
 import StatCard, { KpiValueSkeleton } from '../../ui/StatCard.js';
 import StatusBadge from '../../ui/StatusBadge.js';
@@ -87,6 +88,7 @@ export default function ComplaintsTab({ complaintsState }) {
           className="h-full justify-between p-5"
         />
       </div>
+      <p className="text-xs text-ink-muted" data-testid="complaint-scope-note">{COMPLAINT_SCOPE_NOTE}</p>
 
       <section className="card space-y-4 p-5 sm:p-6" aria-labelledby="office-head-complaints-log-heading">
         <div className="flex flex-wrap items-start justify-between gap-3">
