@@ -214,7 +214,7 @@ describe('the table leads to the transaction details (source checks, not a brows
   const page = readFileSync(fileURLToPath(new URL('../../src/app/transactions/page.js', import.meta.url)), 'utf8');
   it('has an Action column, matching the column count', () => {
     assert.match(page, /<Th align="right">Action<\/Th>/);
-    assert.match(page, /const COLUMNS = 9;/);
+    assert.match(page, /const COLUMNS = 8;/);
   });
   it('View Details opens the modal (no navigation), and the tracking number is inert text', () => {
     assert.ok(page.includes('onClick={() => setSelectedId(t.transaction_id)}'));
@@ -289,9 +289,12 @@ describe('the Transactions page matches the other CCMS admin pages (source check
     assert.ok(page.includes('function applyNow(next)'));
     assert.ok(page.includes('listTransactionPage(filters, page, size)'));
   });
-  it('the nine columns are unchanged, the short ones stay on one line, and the table scrolls inside its own container', () => {
-    for (const head of ['Tracking number', 'Service', 'Office', 'Counter', 'Status', 'Started', 'Ended', 'Result', 'Action']) assert.ok(page.includes(`>${head}</Th>`), head);
-    for (const head of ['Tracking number', 'Counter', 'Status', 'Started', 'Ended', 'Result']) assert.ok(page.includes(`<Th className="whitespace-nowrap">${head}</Th>`), head);
+  it('the eight columns (DEF-04: no Result column) stay, the short ones stay on one line, and the table scrolls inside its own container', () => {
+    for (const head of ['Tracking number', 'Service', 'Office', 'Counter', 'Status', 'Started', 'Ended', 'Action']) assert.ok(page.includes(`>${head}</Th>`), head);
+    assert.ok(!page.includes('>Result</Th>'), 'DEF-04: no Result column');
+    assert.ok(page.includes('data-testid="tx-outcome"') && page.includes('<StatusBadge'), 'the status badge and outcome line stay');
+    assert.doesNotMatch(page, /COMPLIANCE_LABELS|complianceState/);
+    for (const head of ['Tracking number', 'Counter', 'Status', 'Started', 'Ended']) assert.ok(page.includes(`<Th className="whitespace-nowrap">${head}</Th>`), head);
     assert.ok(page.includes('minWidth="56rem"'));
     assert.ok(page.includes('<Th className="min-w-40">Service</Th>') && page.includes('<Th className="min-w-36">Office</Th>'));
   });
