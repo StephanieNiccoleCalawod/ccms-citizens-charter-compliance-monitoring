@@ -1,3 +1,4 @@
+import { TEXT_LIMITS } from 'ccms-shared/text-limits';
 import { formatDateLong } from './date-format.js';
 
 // Rules for the public complaint form and status page (CC032 / CC033), as pure functions. The wording says "complaint" (C-07).
@@ -13,9 +14,10 @@ export const CATEGORIES = Object.freeze([
   { value: 'FIXING', label: 'Fixing or dealing with fixers' },
   { value: 'OTHER', label: 'Other' },
 ]);
-export const LIMITS = Object.freeze({ description: 2000, name: 200, email: 254, tracking: 60 });
+// DEF-14: the same numbers the Oversight service checks (ccms-shared/text-limits), never a second copy here.
+export const LIMITS = Object.freeze({ description: TEXT_LIMITS.complaintDescription, name: TEXT_LIMITS.complaintName, email: TEXT_LIMITS.complaintEmail, tracking: TEXT_LIMITS.complaintTrackingNo });
 export const EMPTY_FORM = Object.freeze({ office_id: '', category: '', description: '', tracking_no: '', name: '', email: '' });
-export const STATUS_LABELS = Object.freeze({ RECEIVED: 'Received' });
+export const STATUS_LABELS = Object.freeze({ RECEIVED: 'Received', ACKNOWLEDGED: 'Acknowledged', RESOLVED: 'Resolved' });
 export const statusLabel = (status) => STATUS_LABELS[status] ?? 'In progress';
 const EMAIL_RE = /^[^\s@<>()",;:]+@[^\s@<>()",;:]+\.[^\s@<>()",;:]+$/;
 
@@ -37,9 +39,57 @@ export function formErrors(form) {
 
 export const remaining = (form) => LIMITS.description - String(form.description ?? '').length;
 
-/** The reference as typed: spaces removed, upper case. */
-export const normalizeReference = (text) => String(text ?? '').replace(/\s+/g, '').toUpperCase();
+// DEF-10 B: a reference is CMP-YYYYMMDD-XXXX-XXXX-XXXX-XXXX (16 characters, no 0/O, 1/I/L). Old 6-character references
+// (CMP-YYYYMMDD-XXXXXX) still work for a status lookup. The rule mirrors normalizeReference() in the Oversight service.
+export const REFERENCE_PLACEHOLDER = 'CMP-YYYYMMDD-XXXX-XXXX-XXXX-XXXX';
+const REFERENCE_BODY = /^CMP(\d{8})([A-HJKMNP-Z2-9]{16}|[A-HJKMNP-Z2-9]{6})$/;
+
+/** The reference as typed or pasted: upper case, spaces removed, and the hyphens put back when it is a reference. */
+export function normalizeReference(text) {
+  const raw = String(text ?? '');
+  const m = REFERENCE_BODY.exec(raw.toUpperCase().replace(/[\s-]+/g, ''));
+  if (!m) return raw.replace(/\s+/g, '').toUpperCase();
+  return m[2].length === 16 ? `CMP-${m[1]}-${m[2].match(/.{4}/g).join('-')}` : `CMP-${m[1]}-${m[2]}`;
+}
 export const referenceError = (text) => (normalizeReference(text) ? '' : 'Enter your reference number.');
+
+/**
+ * DEF-10 C: the reference from an email link, /complaint/status#ref=<reference>. A fragment is never sent to the server, so the
+ * reference stays out of request logs; the page removes it from the address bar after reading it.
+ */
+export function referenceFromHash(hash) {
+  const text = String(hash ?? '').replace(/^#/, '');
+  if (!text) return '';
+  try {
+    return new URLSearchParams(text).get('ref')?.trim() ?? '';
+  } catch {
+    return '';
+  }
+}
+
+/** The in-app link to a complaint's status: the reference in the fragment, never in a query. */
+export const statusLink = (reference) => `/complaint/status#ref=${encodeURIComponent(reference)}`;
+
+// DEF-10 A and DEF-09: the words around name, email and the reference.
+export const NO_EMAIL_CAUTION = 'If you leave your email blank, we cannot send you updates. Your reference number will be the only way to check your complaint, and it usually cannot be recovered.';
+export const OTHERS_GUIDANCE = 'Do not include personal details of other people.';
+export const NO_EMAIL_WARNING = 'No email was given, so we cannot send you updates. Your reference number is the only way to check this complaint online. Save it now. It usually cannot be recovered.';
+export const EMAIL_FAILED = 'We could not send the email. Write this number down.';
+export const RECOVERY_NO_EMAIL = 'If you did not give an email when you filed, we cannot send the reference number again.';
+export const STATUS_WAIT = 'Please wait and try again.';
+
+/**
+ * DEF-09: what the reference box says, by the server's email_sent: true (sent), null (no email given), false (could not send).
+ * { tone: 'calm' | 'warning', lead, text }.
+ */
+export function referenceNotice(emailSent, email = '') {
+  if (emailSent === true) {
+    const address = String(email ?? '').trim();
+    return { tone: 'calm', lead: 'Keep this number.', text: `${address ? `We also sent this to ${address}.` : 'We also sent this to your email.'} You need it to check the status of your complaint.` };
+  }
+  if (emailSent === false) return { tone: 'warning', lead: 'Keep this number.', text: EMAIL_FAILED };
+  return { tone: 'warning', lead: 'Save this number now.', text: NO_EMAIL_WARNING };
+}
 
 /** What to tell the person about a failed request. Field problems from the service are returned by field. */
 export function describeFailure(error) {

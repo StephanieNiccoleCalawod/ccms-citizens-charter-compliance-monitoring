@@ -121,7 +121,7 @@ describe('CCMS System-Wide Semantic Status & Classification Badge Standardizatio
     assert.match(complaintsTab, /variant="received"/);
 
     const complaintStatus = read('src/components/complaints/ComplaintStatus.js');
-    assert.match(complaintStatus, /<StatusBadge variant=\{state\.status\}>/);
+    assert.match(complaintStatus, /<StatusBadge variant=\{found\.status\}>/);
 
     const lateRisk = read('src/components/analytics/LateRiskSection.js');
     assert.match(lateRisk, /<StatusBadge variant=\{lvl\.toLowerCase\(\)\}/);

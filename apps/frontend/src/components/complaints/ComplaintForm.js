@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { useRef, useState } from 'react';
 import ErrorBanner from '../feedback/ErrorBanner.js';
 import { checkTrackingNumber, fileComplaint } from '../../lib/api/complaints.js';
-import { CATEGORIES, EMPTY_FORM, LIMITS, TRACKING_NOT_FOUND, TRACKING_REQUIRED, describeFailure, formErrors, foundLine, privacyNoticeUrl, remaining } from '../../lib/ui/complaints.js';
+import { CATEGORIES, EMPTY_FORM, LIMITS, NO_EMAIL_CAUTION, OTHERS_GUIDANCE, TRACKING_NOT_FOUND, TRACKING_REQUIRED, describeFailure, formErrors, foundLine, privacyNoticeUrl, remaining } from '../../lib/ui/complaints.js';
+import ReferenceNotice from './ReferenceNotice.js';
 
 // CC032: a citizen files a complaint without an account. The page keeps nothing after the reference is shown.
 // S8-56: step 1 asks for the transaction tracking number and checks it. The rest of the form opens only when it is found; the office is then
@@ -75,14 +76,10 @@ export default function ComplaintForm({ initialTracking = '' }) {
   return (
     <div>
         {done ? (
-          <section className="space-y-3" role="status" data-testid="complaint-done">
+          <section className="space-y-3" data-testid="complaint-done">
             <h2 className="text-xl font-bold text-maroon-950">Your complaint was received</h2>
-            <p className="text-sm text-slate-700">Your reference number is:</p>
-            <p className="text-2xl font-bold tracking-wide text-maroon-900" data-testid="complaint-reference">{done.reference}</p>
-            <p className="text-sm text-slate-700">Keep this number. You need it to check the status of your complaint.</p>
-            {done.email_sent === true ? <p className="text-sm text-slate-700">We also sent the reference number to your email.</p> : null}
-            {done.email_sent === false ? <p className="text-sm text-slate-700">We could not send the reference number by email, so please write it down.</p> : null}
-            <p className="text-sm"><Link href={`/complaint/status?ref=${encodeURIComponent(done.reference)}`} className="btn-link">Check the status of this complaint</Link></p>
+            {/* DEF-09: the reference, how it was (or was not) emailed, and Copy / Print / Save, in one highlighted box. */}
+            <ReferenceNotice reference={done.reference} emailSent={done.email_sent ?? null} email={form.email} />
           </section>
         ) : (
           <div className="space-y-4">
@@ -128,7 +125,8 @@ export default function ComplaintForm({ initialTracking = '' }) {
                 <div>
                   <label htmlFor="c-description" className="label">{form.category === 'OTHER' ? <>Please specify<RequiredMark /></> : 'Please specify (optional)'}</label>
                   <textarea id="c-description" className="input" rows={6} maxLength={LIMITS.description} value={form.description} onChange={set('description')} {...aria('description')} />
-                  <p className="mt-1 text-xs text-slate-500">{remaining(form)} characters left</p>
+                  <p className="mt-1 text-xs text-slate-600" data-testid="complaint-others-guidance">{OTHERS_GUIDANCE}</p>
+                  <p className="mt-1 text-xs text-slate-500" aria-live="polite">{remaining(form)} characters left</p>
                   {error('description')}
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -140,10 +138,12 @@ export default function ComplaintForm({ initialTracking = '' }) {
                   <div>
                     <label htmlFor="c-email" className="label">Your email (optional)</label>
                     <input id="c-email" type="email" className="input" maxLength={LIMITS.email} autoComplete="email" value={form.email} onChange={set('email')} {...aria('email')} />
-                    <p className="mt-1 text-xs text-slate-500">We email your reference number here.</p>
+                    <p className="mt-1 text-xs text-slate-500">We email your reference number and status updates here.</p>
                     {error('email')}
                   </div>
                 </div>
+                {/* DEF-10 A: said before submitting, so leaving the email blank is an informed choice. */}
+                <p className="rounded-control border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" data-testid="complaint-no-email-caution">{NO_EMAIL_CAUTION}</p>
                 <p className="text-xs text-slate-600">
                   We use what you enter only to handle your complaint.{' '}
                   {privacy ? <a href={privacy} className="btn-link" target="_blank" rel="noreferrer">Read the privacy notice</a> : null}
