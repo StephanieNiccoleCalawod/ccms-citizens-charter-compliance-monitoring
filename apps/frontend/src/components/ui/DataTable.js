@@ -13,9 +13,13 @@ import TableState from './TableState.js';
  *   (scrollWidth > clientWidth), re-measured on resize and when the text changes.
  * - Full original text stays in the data, in the `title`, and in the toggle's aria-label.
  */
+/** DEF-01: codes are secondary to names but must stay readable: darker than muted text, semibold, even digits. */
+export const CODE_CLASS = 'text-slate-700 font-semibold tabular-nums';
+
 export function TruncatedCell({
   text,
   subtitle,
+  code, // DEF-01: an identifier shown after the subtitle, secondary to the name but readable (not muted)
   href,
   onClick,
   className = '',
@@ -88,7 +92,13 @@ export function TruncatedCell({
           </button>
         ) : null}
       </div>
-      {subtitle ? <p className="td-secondary truncate" title={subtitle}>{subtitle}</p> : null}
+      {subtitle || code ? (
+        <p className="td-secondary truncate" title={[subtitle, code].filter(Boolean).join(' · ')}>
+          {subtitle}
+          {subtitle && code ? ' · ' : null}
+          {code ? <span className={CODE_CLASS} data-testid="cell-code">{code}</span> : null}
+        </p>
+      ) : null}
     </div>
   );
 }

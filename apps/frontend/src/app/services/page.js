@@ -185,7 +185,8 @@ function ServicesManager({ user }) {
       render: (s) => (
         <DataTable.TruncatedCell
           text={s.service_name}
-          subtitle={`${s.office_name} · ${s.service_code}`}
+          subtitle={s.office_name}
+          code={s.service_code}
           href={`/services/${encodeURIComponent(s.service_id)}`}
         />
       ),

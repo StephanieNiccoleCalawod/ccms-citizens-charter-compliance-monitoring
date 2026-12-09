@@ -314,7 +314,7 @@ function AuditLog() {
                             office ? (
                               <>
                                 <span className="block text-ink">{office.name}</span>
-                                <span className="td-secondary">{office.code}</span>
+                                <span className="td-secondary"><span className="text-slate-700 font-semibold tabular-nums">{office.code}</span></span>
                               </>
                             ) : (
                               <span className="block tabular-nums text-ink" title={event.office_id}>{shortId(event.office_id)}</span>
