@@ -5,8 +5,10 @@ import { describe, it } from 'node:test';
 import { ROLE_LIST, ROLES } from 'ccms-shared/roles';
 import { SERVICE_LIST_PAGE_SIZE, TRANSACTIONS_API, getServiceDetail, getServiceStandard, listOpenTransactions, listStartableServices, postTransaction } from '../../src/lib/api/transactions.js';
 import { appNavForRole } from '../../src/lib/auth/permissions.js';
+import { EMPTY_PAST, withBackdate } from '../../src/lib/ui/backdate.js';
 import {
   CLIENT_TYPES,
+  EMAIL_CHOICES,
   EMPTY_START_FORM,
   MESSAGES,
   NO_DOCUMENTS_KEY,
@@ -34,7 +36,9 @@ const DOCS = [
   { document_id: 'd2', document_name: 'Request letter', is_mandatory: true, notes: 'Signed' },
   { document_id: 'd3', document_name: 'Optional photo', is_mandatory: false, notes: null },
 ];
-const form = (over = {}) => ({ ...EMPTY_START_FORM, service_id: SERVICE, client_type: 'STUDENT', ...over });
+// DEF-12: the helper answers "no email" so that unrelated checks start from a complete form; the email tests set it themselves.
+const form = (over = {}) => ({ ...EMPTY_START_FORM, service_id: SERVICE, client_type: 'STUDENT', client_email_choice: EMAIL_CHOICES.NONE, ...over });
+const hasEmail = (email, over = {}) => form({ client_email_choice: EMAIL_CHOICES.HAS, client_email: email, ...over });
 const itemsOf = requirementItems(DOCS);
 const allChecked = { d1: true, d2: true };
 
@@ -177,9 +181,9 @@ describe('the required-documents checklist', () => {
 describe('the client fields and early validation', () => {
   const ready = { standard: STANDARD, items: itemsOf, checks: allChecked, countersEnabled: false };
 
-  it('a complete form has no errors; reference and email are optional', () => {
+  it('a complete form has no errors; the reference is optional', () => {
     assert.deepEqual(startErrors({ form: form(), ...ready }), {});
-    assert.deepEqual(startErrors({ form: form({ client_reference: 'REF-1', client_email: 'a@b.co' }), ...ready }), {});
+    assert.deepEqual(startErrors({ form: hasEmail('a@b.co', { client_reference: 'REF-1' }), ...ready }), {});
   });
 
   it('the client type is required and must be one the service supports', () => {
@@ -189,10 +193,31 @@ describe('the client fields and early validation', () => {
     assert.equal(startErrors({ form: form({ client_type: 'CITIZEN' }), ...ready }).client_type, MESSAGES.clientType);
   });
 
-  it('an email is checked only when one is given', () => {
-    for (const bad of ['nope', 'a@b', '@b.co', 'a b@c.co', 'a@@b.co']) assert.equal(startErrors({ form: form({ client_email: bad }), ...ready }).client_email, MESSAGES.email, bad);
-    assert.equal(startErrors({ form: form({ client_email: '   ' }), ...ready }).client_email, undefined);
-    assert.equal(startErrors({ form: form({ client_email: `${'a'.repeat(250)}@b.co` }), ...ready }).client_email, MESSAGES.emailLong);
+  it('DEF-12: the email choice is required and starts unanswered; a valid email alone does not answer it', () => {
+    assert.equal(EMPTY_START_FORM.client_email_choice, null);
+    assert.equal(startErrors({ form: form({ client_email_choice: null }), ...ready }).client_email_choice, MESSAGES.emailChoice);
+    assert.equal(startErrors({ form: form({ client_email_choice: null, client_email: 'a@b.co' }), ...ready }).client_email_choice, MESSAGES.emailChoice);
+    assert.equal(startErrors({ form: form({ client_email_choice: 'yes' }), ...ready }).client_email_choice, MESSAGES.emailChoice);
+    assert.equal(MESSAGES.emailChoice, 'Choose whether the client has an email address');
+  });
+
+  it('DEF-12: "has an email" needs a valid address of at most 254 characters', () => {
+    for (const bad of ['nope', 'a@b', '@b.co', 'a b@c.co', 'a@@b.co']) assert.equal(startErrors({ form: hasEmail(bad), ...ready }).client_email, MESSAGES.email, bad);
+    assert.equal(startErrors({ form: hasEmail(''), ...ready }).client_email, MESSAGES.emailMissing);
+    assert.equal(startErrors({ form: hasEmail('   '), ...ready }).client_email, MESSAGES.emailMissing);
+    assert.equal(startErrors({ form: hasEmail(`${'a'.repeat(250)}@b.co`), ...ready }).client_email, MESSAGES.emailLong);
+    assert.equal(startErrors({ form: hasEmail(`${'a'.repeat(249)}@b.co`), ...ready }).client_email, undefined, '254 exactly is allowed');
+  });
+
+  it('DEF-12: "has an email" may be left empty only for a current registry record (the server takes its address)', () => {
+    const match = { choice: 'match', record: { student_number: '2020-00001-QC-0', is_expired: false }, reason: '', note: '' };
+    assert.equal(startErrors({ form: hasEmail(''), ...ready, registry: match }).client_email, undefined);
+    assert.equal(startErrors({ form: hasEmail(''), ...ready, registry: { ...match, record: { ...match.record, is_expired: true } } }).client_email, MESSAGES.emailMissing);
+    assert.equal(startErrors({ form: hasEmail(''), ...ready, registry: { ...match, choice: 'not_found', record: null } }).client_email, MESSAGES.emailMissing);
+  });
+
+  it('DEF-12: "no email" ignores any address and needs nothing else', () => {
+    assert.deepEqual(startErrors({ form: form({ client_email: 'not an email' }), ...ready }), {});
   });
 
   it('a long client reference is refused', () => {
@@ -217,13 +242,41 @@ describe('the client fields and early validation', () => {
 describe('the request that is sent (MOCKED fetcher; the body matches Operations parseStartInput)', () => {
   it('has exactly the accepted fields, trimmed, with requirements_confirmed true', () => {
     assert.deepEqual(
-      buildStartBody({ form: form({ client_reference: '  REF-7 ', client_email: ' a@b.co ' }), countersEnabled: false }),
-      { service_id: SERVICE, client_type: 'STUDENT', requirements_confirmed: true, client_reference: 'REF-7', client_email: 'a@b.co' },
+      buildStartBody({ form: hasEmail(' a@b.co ', { client_reference: '  REF-7 ' }), countersEnabled: false }),
+      { service_id: SERVICE, client_type: 'STUDENT', requirements_confirmed: true, client_reference: 'REF-7', client_has_no_email: false, client_email: 'a@b.co' },
     );
   });
 
-  it('leaves out an empty reference and email, and the counter when counters are off', () => {
-    assert.deepEqual(buildStartBody({ form: form({ client_reference: '  ', client_email: '', counter_id: COUNTER }), countersEnabled: false }), { service_id: SERVICE, client_type: 'STUDENT', requirements_confirmed: true });
+  it('leaves out an empty reference, and the counter when counters are off', () => {
+    assert.deepEqual(buildStartBody({ form: form({ client_reference: '  ', counter_id: COUNTER }), countersEnabled: false }), { service_id: SERVICE, client_type: 'STUDENT', requirements_confirmed: true, client_has_no_email: true });
+  });
+
+  it('DEF-12: client_has_no_email is a real boolean, and false is never dropped', () => {
+    const withEmail = buildStartBody({ form: hasEmail('a@b.co'), countersEnabled: false });
+    assert.equal(withEmail.client_has_no_email, false);
+    assert.ok(Object.hasOwn(withEmail, 'client_has_no_email'));
+    assert.equal(JSON.parse(JSON.stringify(withEmail)).client_has_no_email, false, 'survives JSON serialization as false');
+    assert.equal(buildStartBody({ form: form(), countersEnabled: false }).client_has_no_email, true);
+  });
+
+  it('DEF-12: "no email" never sends an address, even a stale hidden one', () => {
+    const body = buildStartBody({ form: form({ client_email: 'previous@client.co' }), countersEnabled: false });
+    assert.equal(Object.hasOwn(body, 'client_email'), false);
+    assert.equal(body.client_has_no_email, true);
+  });
+
+  it('DEF-12: "has an email" with an empty address (registry case) sends false and no address', () => {
+    assert.deepEqual(buildStartBody({ form: hasEmail(''), countersEnabled: false }), { service_id: SERVICE, client_type: 'STUDENT', requirements_confirmed: true, client_has_no_email: false });
+  });
+
+  it('DEF-12: the choice survives the past-transaction body and the outside-hours retry body', () => {
+    const body = buildStartBody({ form: hasEmail('a@b.co'), countersEnabled: false });
+    const pastBody = withBackdate(body, { ...EMPTY_PAST, enabled: true, started_at: '2026-10-20T09:00', reason: 'Paper log' });
+    assert.equal(pastBody.client_has_no_email, false);
+    assert.equal(pastBody.client_email, 'a@b.co');
+    const ended = withBackdate(buildStartBody({ form: form(), countersEnabled: false }), { ...EMPTY_PAST, enabled: true, manual_end: true, started_at: '2026-10-20T09:00', ended_at: '2026-10-20T09:30', reason: 'Paper log' });
+    assert.equal(ended.client_has_no_email, true);
+    assert.equal({ ...pastBody, confirmOutsideHours: true }.client_has_no_email, false);
   });
 
   it('adds the chosen counter when counters are enabled', () => {
@@ -231,8 +284,8 @@ describe('the request that is sent (MOCKED fetcher; the body matches Operations 
   });
 
   it('never carries a tracking number, status, standard or audit data: the server sets those', () => {
-    const body = buildStartBody({ form: form({ client_reference: 'R', client_email: 'a@b.co', counter_id: COUNTER }), countersEnabled: true });
-    assert.deepEqual(Object.keys(body).sort(), ['client_email', 'client_reference', 'client_type', 'counter_id', 'requirements_confirmed', 'service_id']);
+    const body = buildStartBody({ form: hasEmail('a@b.co', { client_reference: 'R', counter_id: COUNTER }), countersEnabled: true });
+    assert.deepEqual(Object.keys(body).sort(), ['client_email', 'client_has_no_email', 'client_reference', 'client_type', 'counter_id', 'requirements_confirmed', 'service_id']);
     const page = (read('src/app/transactions/new/page.js') + read('src/components/transactions/StartTransactionForm.js')) + read('src/lib/ui/start-transaction.js') + read('src/lib/api/transactions.js');
     assert.doesNotMatch(page.split('\n').filter((l) => !l.trim().startsWith('//') && !l.trim().startsWith('*')).join('\n'), /tracking_no\s*[:=]|audit|recordAudit|padStart/i);
   });
@@ -261,6 +314,25 @@ describe('what a refused start says', () => {
     assert.equal(r.kind, 'validation');
     assert.deepEqual(r.fieldErrors, { client_type: 'Client type is required', client_email: 'Enter a valid email address', requirements: 'Confirm that all required documents are present before starting', counter: 'Choose your counter', service: 'Choose a service' });
     assert.equal(r.message, null);
+  });
+
+  it('DEF-12: the server\'s email-choice errors land on the choice and on the address', () => {
+    const missing = startErrorResult(apiError(400, 'VALIDATION_ERROR', 'x', { client_has_no_email: 'Choose whether the client has an email address' }));
+    assert.deepEqual(missing.fieldErrors, { client_email_choice: 'Choose whether the client has an email address' });
+    const contradict = startErrorResult(apiError(400, 'VALIDATION_ERROR', 'x', { client_has_no_email: 'Remove the email address, or choose “Client has an email address”' }));
+    assert.equal(contradict.fieldErrors.client_email_choice, 'Remove the email address, or choose “Client has an email address”');
+    assert.deepEqual(startErrorResult(apiError(400, 'VALIDATION_ERROR', 'x', { client_email: 'Enter the client’s email address' })).fieldErrors, { client_email: 'Enter the client’s email address' });
+  });
+
+  it('DEF-12: the form has the required radio group, focuses it on error, and keeps the choice in the dirty check', () => {
+    const src = read('src/components/transactions/StartTransactionForm.js');
+    assert.match(src, /Client has an email address/);
+    assert.match(src, /Client has no email address/);
+    assert.match(src, /Give the client a printed acknowledgement slip\./);
+    assert.match(src, /client_email_choice: 'start-email-has'/);
+    assert.match(src, /'client_email_choice', 'client_email'/);
+    assert.match(src, /form\.client_email_choice \|\|/);
+    assert.doesNotMatch(src, /Client email \(optional\)/);
   });
 
   it('names a duplicate open transaction and a busy counter', () => {
