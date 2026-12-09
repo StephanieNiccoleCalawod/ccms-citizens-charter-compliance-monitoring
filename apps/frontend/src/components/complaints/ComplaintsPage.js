@@ -9,7 +9,8 @@ import { OFFICES_API } from '../../lib/api/catalogue.js';
 import { acknowledgeComplaint, getComplaintForStaff, listComplaintsForStaff, resolveComplaint } from '../../lib/api/complaint-handling.js';
 import { formatDateTime } from '../../lib/ui/date-format.js';
 import { notify } from '../../lib/ui/notify.js';
-import { REPLY_MAX, STATUS_FILTERS, STATUS_LABEL, canHandleComplaints, complaintActions, dueText, failureMessage, replyError, seesContact } from '../../lib/ui/complaint-handling.js';
+import { COULD_NOT_EMAIL, NO_ADDRESS, REPLY_MAX, STATUS_FILTERS, STATUS_LABEL, canHandleComplaints, complaintActions, contactValue, deliveryView, dueText, failureMessage, replyError } from '../../lib/ui/complaint-handling.js';
+import CharCounter from '../forms/CharCounter.js';
 import ConfirmDialog from '../dialogs/ConfirmDialog.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
 import { FieldError, RequiredMark } from '../forms/Field.js';
@@ -34,6 +35,7 @@ function Detail({ complaint, role, onChanged }) {
   const [problem, setProblem] = useState('');
   const busyRef = useRef(false); // set synchronously, so a double click cannot send two requests
   const actions = complaintActions(complaint, role);
+  const delivery = deliveryView(complaint.email_delivery);
 
   async function acknowledge() {
     if (busyRef.current) return;
@@ -76,13 +78,26 @@ function Detail({ complaint, role, onChanged }) {
           {complaint.tracking_no ? <div><dt className="inline font-semibold">Transaction number: </dt><dd className="inline">{complaint.tracking_no}</dd></div> : null}
           {complaint.acknowledged_at ? <div><dt className="inline font-semibold">Acknowledged: </dt><dd className="inline">{formatDateTime(complaint.acknowledged_at)}</dd></div> : null}
           {complaint.resolved_at ? <div><dt className="inline font-semibold">Resolved: </dt><dd className="inline">{formatDateTime(complaint.resolved_at)}</dd></div> : null}
-          {seesContact(role) ? (
-            <>
-              <div><dt className="inline font-semibold">Name: </dt><dd className="inline">{complaint.complainant_name || 'Not given'}</dd></div>
-              <div><dt className="inline font-semibold">Email: </dt><dd className="inline">{complaint.complainant_email || 'Not given'}</dd></div>
-            </>
-          ) : null}
+          {/* DEF-11: full (Super Admin), masked by the server (Office Head), or Hidden (the field is not sent to other roles). */}
+          <div><dt className="inline font-semibold">Name: </dt><dd className="inline" data-testid="complaint-contact-name">{contactValue(complaint, 'complainant_name')}</dd></div>
+          <div><dt className="inline font-semibold">Email: </dt><dd className="inline break-all" data-testid="complaint-contact-email">{contactValue(complaint, 'complainant_email')}</dd></div>
         </dl>
+        {delivery ? (
+          <section aria-labelledby="complaint-delivery-heading" data-testid="complaint-delivery">
+            <h3 id="complaint-delivery-heading" className="text-sm font-semibold">Emails to the citizen</h3>
+            {delivery.couldNotEmail ? <p className="mt-1 text-sm font-semibold text-red-800" role="status" data-testid="complaint-could-not-email">{COULD_NOT_EMAIL}</p> : null}
+            {delivery.noAddress ? <p className="mt-1 text-sm text-slate-700" data-testid="complaint-no-address">{NO_ADDRESS}</p> : (
+              <ul className="mt-1 grid gap-1 text-sm sm:grid-cols-3">
+                {delivery.rows.map((row) => (
+                  <li key={row.key} data-testid={`complaint-delivery-${row.key}`}>
+                    <span className="text-slate-600">{row.label}: </span>
+                    <span className={row.state === 'FAILED' ? 'font-semibold text-red-800' : 'text-ink'}>{row.text}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ) : null}
         <section><h3 className="text-sm font-semibold">What the citizen wrote</h3><p className="mt-1 whitespace-pre-wrap text-sm" data-testid="complaint-description">{complaint.description}</p></section>
         {complaint.reply ? <section><h3 className="text-sm font-semibold">Reply</h3><p className="mt-1 whitespace-pre-wrap text-sm" data-testid="complaint-reply">{complaint.reply}</p></section> : null}
       </article>
@@ -94,7 +109,8 @@ function Detail({ complaint, role, onChanged }) {
       <ConfirmDialog open={confirm} title="Resolve this complaint" confirmLabel="Resolve" busy={busy === 'resolve'} busyLabel="Resolving…" onConfirm={resolve} onCancel={() => setConfirm(false)}
         message="Write the reply to the complaint. A resolved complaint cannot be reopened.">
         <label htmlFor="complaint-reply" className="label mt-3">Reply<RequiredMark /></label>
-        <textarea id="complaint-reply" className="input" rows={5} maxLength={REPLY_MAX} value={reply} onChange={(e) => setReply(e.target.value)} aria-required="true" aria-invalid={Boolean(problem)} aria-describedby={problem ? 'complaint-reply-error' : undefined} />
+        <textarea id="complaint-reply" className="input" rows={5} maxLength={REPLY_MAX} value={reply} onChange={(e) => setReply(e.target.value)} aria-required="true" aria-invalid={Boolean(problem)} aria-describedby={problem ? 'complaint-reply-error complaint-reply-count' : 'complaint-reply-count'} />
+        <CharCounter id="complaint-reply-count" value={reply} max={REPLY_MAX} />
         <FieldError id="complaint-reply-error">{problem}</FieldError>
       </ConfirmDialog>
     </div>
