@@ -144,7 +144,7 @@ Public, no account, no CAPTCHA. Tables `complaints` and `rate_limit_hits` (migra
 | Route | What |
 | --- | --- |
 | `POST /api/complaints` | `{office_id, category, description (≤2000), tracking_no?, name?, email?}`. 201 `{reference, status: "RECEIVED", email_sent}`. 400 for a missing/invalid field or an inactive office (Core is asked with `SERVICE_KEY`); 429 above 5 per client address per hour (`COMPLAINT_RATE_LIMIT`, `COMPLAINT_RATE_WINDOW_SECONDS`); 503 when Core cannot confirm the office. The reference is emailed when an email was given and SMTP is configured; a mail failure never loses the complaint. |
-| `GET /api/complaints/status?ref=` | `{reference, status}` only. Unknown or malformed reference: the same 404 `COMPLAINT_NOT_FOUND`. Rate limited (public limits). |
+| `POST /api/complaints/status` | `{reference}` in the body, never in a URL. New format: `{reference, status, filed_at, due_at, reply}` (reply only once resolved); old 6-character format: `{reference, status}`. Unknown or malformed reference: the same 404 `COMPLAINT_NOT_FOUND`. Rate limited (public limits) with a back-off after repeated misses. The old `GET ?ref=` was removed once the front end moved to POST. |
 
 The gateway lets exactly these two paths through without a token (`/api/logs/complaints`, `/api/logs/complaints/status`). Name and email are stored in `complaints` only, never in the audit log. Categories (`COMPLAINT_CATEGORIES`) are PROPOSED from RA 11032 Sec. 21 plus Other and must be checked against the law and PUP's Feedback and Complaints Mechanism (CC032 AC5). Staff handling is Sprint 7.
 
