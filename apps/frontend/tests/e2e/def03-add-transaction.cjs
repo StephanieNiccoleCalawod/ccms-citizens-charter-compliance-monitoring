@@ -21,7 +21,7 @@ const SERVICE = { service_id: SVC, service_code: 'CLR-001', service_name: 'Issua
 const STANDARD = { standard_id: 's1', duration_days: 0, duration_hours: 1, duration_minutes: 0, service_code: 'CLR-001', service_name: 'Issuance of Clearance', office_id: OFFICE, office_code: 'CAMP-ADMIN', office_name: 'Admin', classification: 'SIMPLE', allowed_client_types: ['STUDENT', 'ALUMNI', 'EMPLOYEE', 'EXTERNAL'] };
 const created = (body) => ({ transaction_id: TID, tracking_no: 'CAMP-ADMIN-20261210-0001', status: 'IN_PROGRESS', service_name: 'Issuance of Clearance', office_name: 'Admin', client_type: body.client_type, started_at: '2026-12-10T01:00:00.000Z', standard_duration_days: 0, standard_duration_hours: 1, standard_duration_minutes: 0, client_has_email: !body.client_has_no_email, client_email: body.client_email ?? null });
 
-async function open(browser, { answer } = {}) {
+async function open(browser, { answer, path: start = '/transactions/new' } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 1500 } });
   const page = await ctx.newPage();
   const log = { posts: [], unmocked: [] };
@@ -32,6 +32,7 @@ async function open(browser, { answer } = {}) {
     if (p === '/api/catalogue/services') return json(r, 200, { items: [SERVICE], total: 1, page: 1, page_size: 100 });
     if (p === `/api/catalogue/services/${SVC}/standard`) return json(r, 200, STANDARD);
     if (p === `/api/catalogue/services/${SVC}`) return json(r, 200, { service: SERVICE, standards: [STANDARD], documents: [] });
+    if (p === '/api/operations/transactions' && req.method() === 'GET') return json(r, 200, { items: [], page: 1, page_size: 20, total: 0 });
     if (p === '/api/operations/settings') return json(r, 200, { hold_enabled: true, counters_enabled: false, version: 1 });
     if (p === '/api/operations/transactions' && req.method() === 'POST') {
       const body = JSON.parse(req.postData() || '{}');
@@ -42,8 +43,8 @@ async function open(browser, { answer } = {}) {
     return json(r, 404, { error: { code: 'NOT_MOCKED', message: p } });
   });
   await ctx.addCookies([{ name: 'ccms_signed_in', value: '1', url: BASE }]);
-  await page.goto(`${BASE}/transactions/new`, { waitUntil: 'load', timeout: 90000 });
-  await page.locator('#start-service').waitFor({ timeout: 60000 });
+  await page.goto(`${BASE}${start}`, { waitUntil: 'load', timeout: 90000 });
+  if (start === '/transactions/new') await page.locator('#start-service').waitFor({ timeout: 60000 });
   return { ctx, page, log };
 }
 
@@ -95,6 +96,24 @@ async function submitAdd(page) {
     ok("the action opens the acknowledgement slip", page.url().endsWith("/transactions/" + TID + "/acknowledgement"));
     ok("DEF-08: a double click on confirm sends one POST", log.posts.length === 1);
     await ctx.close();
+    // DEF-08: the confirm opens over the Add transaction modal; Esc closes only the confirm and focus stays in the form.
+    {
+      const { ctx, page, log } = await open(browser, { path: '/transactions' });
+      await page.getByTestId('add-transaction').first().click();
+      await page.locator('#start-service').waitFor({ timeout: 60000 });
+      await fillBasics(page);
+      await page.locator('#start-email-none').check();
+      await page.getByRole('dialog', { name: 'Add transaction' }).getByRole('button', { name: 'Add transaction', exact: true }).click();
+      await page.getByTestId('result-confirm').waitFor({ timeout: 10000 });
+      ok('DEF-08 modal over modal: the confirm has focus', await page.evaluate(() => Boolean(document.activeElement?.closest('[data-testid="result-modal"]'))));
+      await shot(page, 'def08-confirm-over-modal');
+      await page.keyboard.press('Escape');
+      await page.getByTestId('result-modal').waitFor({ state: 'detached', timeout: 5000 });
+      ok('DEF-08 modal over modal: Esc closes only the confirm; the form stays open with what was typed', (await page.locator('#start-service').count()) === 1 && (await page.locator('#start-email-none').isChecked()) && log.posts.length === 0);
+      await page.waitForTimeout(200);
+      ok('DEF-08 modal over modal: focus is back inside the Add transaction modal', await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))));
+      await ctx.close();
+    }
   } finally {
     await browser.close();
   }
