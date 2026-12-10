@@ -64,7 +64,7 @@ export default function ChangePasswordModal({ open, onClose, returnFocusRef, sav
     <ConfirmDialog
       open={open}
       title="Change password"
-      confirmLabel="Update password"
+      confirmLabel="Save changes"
       busyLabel="Updating…"
       busy={busy}
       onConfirm={handleConfirm}

@@ -750,7 +750,7 @@ function AccountsTabs() {
 
 export default function AccountsPage() {
   return (
-    <AppShell title="Accounts" subtitle="Create CCCMS accounts and control who can sign in." allowedRoles={[ROLES.SUPER_ADMIN]}>
+    <AppShell title="Accounts" subtitle="Add CCCMS accounts and control who can sign in." allowedRoles={[ROLES.SUPER_ADMIN]}>
       <AccountsTabs />
     </AppShell>
   );

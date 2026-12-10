@@ -49,7 +49,7 @@ export function transactionExport(report, { officeName, status } = {}) {
 export function serviceDetailExport(report) {
   const h = report.header ?? {};
   return { title: 'Service Detail Report', facts: [`${h.office_name ?? ''} · ${h.service_name ?? ''}`, `Period: ${formatDateRange(h.from, h.to)}`, `Date created: ${formatDateTime(h.generated_at)}`],
-    headings: ['Transaction number', 'Time in', 'Time out', 'Working time', 'Result'],
+    headings: ['Tracking number', 'Time in', 'Time out', 'Working time', 'Result'],
     rows: serviceDetailRows(report).map((r) => [r.tracking_no, formatDateTime(r.started_at), formatDateTime(r.ended_at), r.duration, r.result_label]),
     extraTables: [{ title: 'Monthly average', headings: ['Month', 'Transactions', 'On time', 'Early', 'Late', 'Average'], rows: serviceDetailMonthlyRows(report).map((r) => [r.label, r.transactions, r.onTime, r.early, r.late, r.average]) }], notes: [h.time_basis].filter(Boolean) };
 }

@@ -490,7 +490,7 @@ export default function RolesMatrix({
                                       role="switch"
                                       aria-checked={isEnabled}
                                       aria-label={`Toggle ${row.label} for ${r.label} (${isEnabled ? 'On' : 'Off'})`}
-                                      title={isEnabled ? `On (Yes) — click to turn off for ${r.label}` : `Off — click to turn on for ${r.label}`}
+                                      title={isEnabled ? `On — click to turn off for ${r.label}` : `Off — click to turn on for ${r.label}`}
                                       data-testid={`roles-switch-${switchKey}`}
                                       disabled={isBusy}
                                       onClick={() => onToggleSwitch({ row, role: r, switchKey, nextEnabled: !isEnabled })}
@@ -505,7 +505,7 @@ export default function RolesMatrix({
                                         }`}
                                       />
                                       <span className="sr-only">
-                                        {isEnabled ? 'Yes (switch on)' : 'Off (switch off)'}
+                                        {isEnabled ? 'On' : 'Off'}
                                       </span>
                                     </button>
                                     {scopeBadge ? (

@@ -257,16 +257,16 @@ export function accessBadgeMeta(cell, switchOn = {}) {
     return enabled
       ? {
           kind: 'switch_on',
-          label: 'Yes (switch on)',
-          shortLabel: 'Yes',
-          tooltip: 'Enabled via configurable staff permission switch',
+          label: 'On',
+          shortLabel: 'On',
+          tooltip: 'Turned on by a staff permission switch',
           className: 'border-[#BBF7D0] bg-[#DCFCE7] text-[#166534]',
         }
       : {
           kind: 'switch_off',
-          label: 'Off (switch off)',
-          shortLabel: 'Off (switch off)',
-          tooltip: 'Configurable staff permission switch is currently off',
+          label: 'Off',
+          shortLabel: 'Off',
+          tooltip: 'The staff permission switch is turned off',
           className: 'border-[#CBD5E1] bg-[#F1F5F9] text-[#475569]',
         };
   }

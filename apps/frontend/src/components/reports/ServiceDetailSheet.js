@@ -82,7 +82,7 @@ export default function ServiceDetailSheet({ report, period }) {
           <Table
             label="Transactions"
             minWidth="40rem"
-            head={<tr><Th>Transaction number</Th><Th>Time in</Th><Th>Time out</Th><Th align="right">Working time</Th><Th>Result</Th></tr>}
+            head={<tr><Th>Tracking number</Th><Th>Time in</Th><Th>Time out</Th><Th align="right">Working time</Th><Th>Result</Th></tr>}
           >
             {rows.length === 0 ? (
               <tr className="tr-row"><td className="td" colSpan={5}>No completed transactions in this period.</td></tr>

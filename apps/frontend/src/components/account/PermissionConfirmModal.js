@@ -20,8 +20,8 @@ export default function PermissionConfirmModal({ open, pending, switchInfo, affe
 
   const isEditingScope = Boolean(pending.nextEnabled && switchInfo?.enabled === true);
   const affectedLabel = affectedRoles.map((r) => r.label).join(', ') || pending.role?.label || '';
-  const action = pending.nextEnabled ? (isEditingScope ? 'Update scope' : 'Enable') : 'Disable';
-  const title = isEditingScope ? 'Update office scope?' : `${action} permission?`;
+  const action = pending.nextEnabled ? (isEditingScope ? 'Save changes' : 'Turn on') : 'Turn off';
+  const title = isEditingScope ? 'Change office scope?' : `${action} permission?`;
 
   const selectedSet = new Set(officeIds.map((id) => String(id).toLowerCase()));
   const selectedNames = offices
@@ -38,7 +38,7 @@ export default function PermissionConfirmModal({ open, pending, switchInfo, affe
     <ConfirmDialog
       open={open}
       title={title}
-      confirmLabel="Confirm Change"
+      confirmLabel={action}
       busy={busy}
       busyLabel="Saving…"
       disabled={confirmDisabled}

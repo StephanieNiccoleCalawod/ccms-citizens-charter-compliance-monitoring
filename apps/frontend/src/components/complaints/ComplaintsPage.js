@@ -75,7 +75,7 @@ function Detail({ complaint, role, onChanged }) {
           <div><dt className="inline font-semibold">Category: </dt><dd className="inline">{complaint.category_label}</dd></div>
           <div><dt className="inline font-semibold">Filed: </dt><dd className="inline">{formatDateTime(complaint.created_at)}</dd></div>
           <div><dt className="inline font-semibold">Due: </dt><dd className={`inline ${complaint.overdue ? 'font-bold text-red-800' : ''}`}>{dueText(complaint)}</dd></div>
-          {complaint.tracking_no ? <div><dt className="inline font-semibold">Transaction number: </dt><dd className="inline">{complaint.tracking_no}</dd></div> : null}
+          {complaint.tracking_no ? <div><dt className="inline font-semibold">Tracking number: </dt><dd className="inline">{complaint.tracking_no}</dd></div> : null}
           {complaint.acknowledged_at ? <div><dt className="inline font-semibold">Acknowledged: </dt><dd className="inline">{formatDateTime(complaint.acknowledged_at)}</dd></div> : null}
           {complaint.resolved_at ? <div><dt className="inline font-semibold">Resolved: </dt><dd className="inline">{formatDateTime(complaint.resolved_at)}</dd></div> : null}
           {/* DEF-11: full (Super Admin), masked by the server (Office Head), or Hidden (the field is not sent to other roles). */}

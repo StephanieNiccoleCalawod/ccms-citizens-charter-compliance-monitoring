@@ -508,7 +508,7 @@ function ServiceDetail({ user, id }) {
             )}
             {isAdmin ? (
               <form id="standard-form" onSubmit={addStandard} noValidate className="mt-5 border-t border-slate-200 pt-5">
-                <h3 className="font-sans text-base font-bold text-slate-900">Add New Version</h3>
+                <h3 className="font-sans text-base font-bold text-slate-900">Add standard version</h3>
                 <RequiredLegend className="mt-1" />
                 <div className="mt-3 grid gap-4">
                   <div role="group" aria-labelledby="std-duration-label">

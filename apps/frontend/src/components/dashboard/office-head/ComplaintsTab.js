@@ -93,7 +93,7 @@ export default function ComplaintsTab({ complaintsState }) {
       <section className="card space-y-4 p-5 sm:p-6" aria-labelledby="office-head-complaints-log-heading">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 id="office-head-complaints-log-heading" className="title-card">Office Citizen Complaints &amp; Feedback Log</h2>
+            <h2 id="office-head-complaints-log-heading" className="title-card">Office Client Complaints &amp; Feedback Log</h2>
             <p className="mt-1 text-xs text-ink-muted sm:text-sm">ARTA-mandated 72-hour initial resolution tracking for your office.</p>
           </div>
           <Link href="/complaints" className="text-xs font-semibold text-pup-maroon hover:underline">
