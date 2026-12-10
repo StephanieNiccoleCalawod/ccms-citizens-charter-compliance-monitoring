@@ -8,7 +8,8 @@ import { saveFailureMessage, savedMessage } from '../../lib/ui/save-feedback.js'
 import SearchInput from '../../components/forms/SearchInput.js';
 import FilterBar from '../../components/forms/FilterBar.js';
 import Button from '../../components/ui/Button.js';
-import { RequiredLegend, RequiredMark } from '../../components/forms/Field.js';
+import RowActionMenu from '../../components/ui/RowActionMenu.js';
+import { RequiredMark } from '../../components/forms/Field.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AppliesToSetting from '../../components/calendar/AppliesToSetting.js';
 import ConfirmDialog from '../../components/dialogs/ConfirmDialog.js';
@@ -539,14 +540,10 @@ export default function Holidays({ canWrite = false, onChanged }) {
                         ) : null}
                       </button>
                       {canWrite && !entry.nager ? (
-                        <div className="flex shrink-0 gap-3">
-                          <button type="button" className="btn-link" onClick={() => openEdit(entry)}>
-                            Edit
-                          </button>
-                          <button type="button" className="btn-link" onClick={() => setConfirm(entry)}>
-                            Delete
-                          </button>
-                        </div>
+                        <RowActionMenu vertical label={`Actions for ${entry.description || typeLabel(entry.exception_type)}`} items={[
+                          { label: 'Edit', onSelect: () => openEdit(entry) },
+                          { label: 'Delete', danger: true, onSelect: () => setConfirm(entry) },
+                        ]} />
                       ) : null}
                     </li>
                   );
@@ -657,7 +654,6 @@ export default function Holidays({ canWrite = false, onChanged }) {
           >
             {form ? (
               <form id="exception-form" onSubmit={save} className="space-y-4">
-                <RequiredLegend />
                 <ErrorBanner message={offices.error ? `Offices could not be loaded: ${offices.error}` : null} />
                 <ErrorBanner message={formLevelErrors.join(' ') || null} />
                 <div className="grid gap-4 sm:grid-cols-2">

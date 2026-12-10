@@ -54,7 +54,7 @@ describe('the list, read-only', () => {
   });
 
   it('hides the counter column and filter and never asks for counters; offers the office filter across offices', () => {
-    assert.ok(list.includes('{readOnly ? null : <Th className="whitespace-nowrap">Counter</Th>}'));
+    assert.ok(list.includes('{readOnly ? null : <Th>Counter</Th>}'));
     assert.ok(list.includes("{readOnly ? null : <td className=\"td\">{t.counter_label || '-'}</td>}"));
     assert.ok(list.includes('const showCounter = !readOnly && options.counters.length > 0;'));
     assert.ok(list.includes('readOnly ? Promise.resolve(null) : listCounters(undefined)'));

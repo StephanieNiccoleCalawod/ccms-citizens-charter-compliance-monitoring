@@ -68,7 +68,7 @@ export default function ComplaintStatus() {
             {/* The error (and red border) appear only after a check was tried; typing a valid reference clears it. */}
             <input id="s-ref" className="input font-code" value={ref} onChange={(event) => { setRef(event.target.value); if (problem && !referenceError(event.target.value)) setProblem(''); }} placeholder={REFERENCE_PLACEHOLDER} autoComplete="off" spellCheck={false} aria-invalid={Boolean(problem)} aria-describedby={problem ? 's-ref-error s-ref-help' : 's-ref-help'} />
             <p id="s-ref-help" className="mt-1.5 text-[13px] text-ink-muted">Capital or small letters, with or without hyphens.</p>
-            {problem ? <p id="s-ref-error" role="alert" className="mt-1 text-[13px] font-medium text-red-700">{problem}</p> : null}
+            {problem ? <p id="s-ref-error" role="alert" className="mt-1.5 text-[13px] font-medium text-red-700">{problem}</p> : null}
             <p className="mt-2 text-right">
               <Link href={RECOVER_PATH} className="rounded-sm text-[13px] font-medium text-pup-maroon underline-offset-2 hover:underline focus:outline-none focus-visible:underline focus-visible:ring-2 focus-visible:ring-pup-maroon focus-visible:ring-offset-2" data-testid="complaint-forgot-reference-link">
                 Forgot your reference number?
@@ -79,7 +79,7 @@ export default function ComplaintStatus() {
           {found ? (
             <div className="space-y-3 border-t border-line pt-4" role="status" data-testid="complaint-status-result">
               <p className="flex flex-wrap items-center gap-2 text-sm">
-                <span>Complaint <strong className="break-all font-code">{found.reference}</strong>:</span>
+                <span className="min-w-0">Complaint <strong className="break-all font-code font-semibold">{found.reference}</strong>:</span>
                 <StatusBadge variant={found.status}>{statusLabel(found.status)}</StatusBadge>
               </p>
               {detailed ? (

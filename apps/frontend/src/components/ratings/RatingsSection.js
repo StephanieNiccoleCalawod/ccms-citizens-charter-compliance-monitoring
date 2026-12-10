@@ -9,15 +9,17 @@ import TableShell, { Table, Th } from '../ui/TableShell.js';
 
 // CC057 / CC029 AC4: citizen ratings for the report's own office, service and period, apart from the compliance figures
 // (never part of them). On screen: a table per service. `compact` (the printed report): one text line under the figures.
-export default function RatingsSection({ officeId, serviceId = null, from, to, compact = false }) {
-  const [state, setState] = useState({ loading: true, data: null, failed: false });
+export default function RatingsSection({ officeId, serviceId = null, from, to, compact = false, snapshot }) {
+  const [liveState, setState] = useState({ loading: true, data: null, failed: false });
+  const state = snapshot === undefined ? liveState : { loading: false, data: snapshot, failed: snapshot === null };
   useEffect(() => {
+    if (snapshot !== undefined) return;
     let live = true;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- show "loading" while the ratings for the new office or period are read
     setState({ loading: true, data: null, failed: false });
     getRatingSummary({ officeId, from, to }).then((data) => live && setState({ loading: false, data, failed: false })).catch(() => live && setState({ loading: false, data: null, failed: true }));
     return () => { live = false; };
-  }, [officeId, from, to]);
+  }, [officeId, from, to, snapshot]);
   // A report narrowed to one service shows that service's ratings only, with the total recomputed from it.
   const data = ratingsForService(state.data, serviceId);
 

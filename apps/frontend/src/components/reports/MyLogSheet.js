@@ -8,6 +8,9 @@ import DownloadReportMenu from './DownloadReportMenu.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
 import { downloadReportFile, transactionExport } from '../../lib/ui/report-download.js';
 import ReportTable from './ReportTable.js';
+import ReportPrintLayout from './ReportPrintLayout.js';
+import TransactionFormatPreview from './TransactionFormatPreview.js';
+import { includesTransactionDetails } from 'ccms-shared/report-formats';
 import SignatureLines from './SignatureLines.js';
 
 /**
@@ -17,9 +20,9 @@ import SignatureLines from './SignatureLines.js';
  * is no Correct or CSV button (CSV was not asked for this report; only the office report's and the service detail
  * report's CSV/export buttons exist). Rows are identified by transaction number only.
  */
-export default function MyLogSheet({ report, officeName = '', showActions = true, status = null }) {
+export default function MyLogSheet({ report, officeName = '', showActions = true, status = null, publishedAt }) {
   const [error, setError] = useState('');
-  const download = (kind) => downloadReportFile(transactionExport(report, { officeName, status }), kind).catch(() => setError('The report could not be downloaded. Please try again.'));
+  const download = (kind) => downloadReportFile(transactionExport(report, { officeName, status, publishedAt }), kind).catch(() => setError('The report could not be downloaded. Please try again.'));
   const h = report.header;
   const totals = report.totals ?? {};
   const resultCounts = myLogResultCounts(report);
@@ -36,7 +39,10 @@ export default function MyLogSheet({ report, officeName = '', showActions = true
         </div>
       ) : null}
 
-      <article className="report-print-area card space-y-4 p-6" data-testid="my-log-sheet">
+      {includesTransactionDetails(report.report_format)
+        ? <TransactionFormatPreview entry={{ source: 'staff', report, officeName, persisted: { status, publishedAt } }} />
+        : <article className="report-print-area card space-y-4 p-6" data-testid="my-log-sheet">
+        <ReportPrintLayout />
         <header className="border-b border-slate-200 pb-3">
           <h2 className="title-section">{h.title ?? 'Transaction Report'}</h2>
           {officeName ? <p className="text-sm font-semibold">{officeName}</p> : null}
@@ -62,7 +68,7 @@ export default function MyLogSheet({ report, officeName = '', showActions = true
         <p className="text-xs text-ink-muted">{report.basis}</p>
 
         <SignatureLines preparedByText={preparedByText} notedByTitle={notedByTitle} showNotedBy={myLogShowNotedBy(report)} />
-      </article>
+      </article>}
     </div>
   );
 }

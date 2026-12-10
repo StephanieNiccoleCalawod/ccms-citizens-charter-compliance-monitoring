@@ -2,7 +2,7 @@ import { strict as assert } from 'node:assert';
 import { describe, it } from 'node:test';
 import {
   MISSING, OFFICE_REPORT_COLUMNS, TRANSACTION_REPORT_COLUMNS, finishedEarlyText, manilaDate, manilaDateTime, manilaStamp, minutesText,
-  officeReportScope, officeReportTable, peopleReportTable, transactionReportTable, transactionResultText,
+  officeDetailTable, officeReportScope, officeReportTable, peopleReportTable, staffDetailTable, staffServiceSummaryTable, transactionReportTable, transactionResultText,
 } from '../src/report-tables.js';
 
 const total = (cols) => cols.reduce((n, c) => n + c.width, 0);
@@ -51,10 +51,60 @@ describe('Office Report table', () => {
 
   it('Whole Office: each service row names its office; the scope line says Whole Office', () => {
     const whole = { office_id: null, figures: { services: [{ service_id: 's', service_name: 'Transcript', office_name: 'Registrar' }], total: {} } };
-    assert.equal(officeReportTable(whole).rows[0].cells[0], 'Registrar — Transcript');
-    assert.equal(officeReportScope(whole), 'Whole Office');
+    assert.deepEqual(officeReportTable(whole).rows.slice(0, 2).map((r) => [r.group || false, r.cells[0]]), [[true, 'Registrar'], [false, 'Transcript']]);
+    assert.equal(officeReportScope(whole), 'All Offices');
     assert.equal(officeReportScope(report), 'Registrar · Whole Service');
     assert.equal(officeReportScope({ ...report, service_id: 's1', service_name: 'Transcript' }), 'Registrar · Transcript');
+  });
+
+  it('groups interleaved services by office and keeps the grand total', () => {
+    const rows = officeReportTable({ office_id: null, figures: { services: [
+      { office_id: 'b', office_name: 'B Office', service_id: '1', service_name: 'One' },
+      { office_id: 'a', office_name: 'A Office', service_id: '2', service_name: 'Two' },
+      { office_id: 'b', office_name: 'B Office', service_id: '3', service_name: 'Three' },
+    ], total: { received: 3 } } }).rows;
+    assert.deepEqual(rows.map((r) => r.cells[0]), ['A Office', 'Two', 'B Office', 'One', 'Three', 'Total (all services)']);
+    assert.equal(rows.at(-1).cells[1], '3');
+  });
+});
+
+it('office detail displays snapshot values without inventing missing deadlines', () => {
+  const report = { figures: { services: [{ office_id: 'o', service_id: 's', service_name: 'Certificate' }], detail_records: [
+    { office_id: 'o', service_id: 's', tracking_no: 'REF-1', started_at: '2026-11-01T00:00:00Z', ended_at: '2026-11-01T01:00:00Z', status: 'COMPLETED', outcome: 'GRANTED', is_compliant: true, variance_minutes: -5, elapsed_working_minutes: 60 },
+  ] } };
+  const table = officeDetailTable(report);
+  assert.equal(total(table.columns), 100);
+  assert.deepEqual(table.rows[0].cells, ['1', 'REF-1', 'Certificate', '11/01/2026 8:00 AM', MISSING, '11/01/2026 9:00 AM', '1 h 0 min', 'Granted', 'Early']);
+});
+
+describe('format preview tables', () => {
+  it('keeps every record across pages, repeats group headings and numbers records continuously', () => {
+    const services = ['A', 'B'].map((office) => ({ office_id: office, office_name: office, service_id: office, service_name: 'Clearance' }));
+    const detail_records = Array.from({ length: 132 }, (_, i) => ({ ...services[i % 2], tracking_no: String(i), status: 'CANCELLED', ended_at: '2026-11-01T01:00:00Z' }));
+    const report = { office_id: null, figures: { services, detail_records } };
+    const all = officeDetailTable(report, { groupByService: true });
+    const pages = Array.from({ length: 6 }, (_, i) => officeDetailTable(report, { groupByService: true, page: i + 1, pageSize: 25 }));
+    const data = pages.flatMap((p) => p.rows.filter((r) => !r.group));
+    assert.deepEqual(data, all.rows.filter((r) => !r.group));
+    assert.equal(new Set(data.map((r) => r.cells[1])).size, 132);
+    assert.equal(data.at(-1).cells[0], '132');
+    assert.ok(pages.every((p) => p.rows[0].group && p.totalRecords === 132));
+    assert.deepEqual(all.rows.filter((r) => r.group).map((r) => r.cells[0]), ['A — Clearance', 'B — Clearance']);
+    assert.ok(data.every((r) => r.cells[5] === MISSING), 'a cancellation timestamp is not a completion');
+  });
+
+  it('uses staff wall-clock dates and exclusive timing categories from the own-log snapshot', () => {
+    const report = { transactions: [
+      { tracking_no: '1', service_name: 'A', started_manila: '2026-11-01 08:00', ended_manila: '2026-11-01 08:05', status: 'COMPLETED', working_minutes: 5, outcome: 'GRANTED', result: 'EARLY' },
+      { tracking_no: '2', service_name: 'A', status: 'COMPLETED', result: 'ON_TIME' },
+      { tracking_no: '3', service_name: 'B', status: 'COMPLETED', result: 'PENDING' },
+    ], totals: { transactions: 3, completed: 3, on_time: 1, early: 1, late: 0 } };
+    assert.deepEqual(staffDetailTable(report).rows[0].cells, ['1', '1', 'A', '11/01/2026 8:00 AM', MISSING, '11/01/2026 8:05 AM', '5 min', 'Granted', 'Early']);
+    assert.equal(staffDetailTable(report).rows[2].cells[8], 'Pending result');
+    assert.deepEqual(staffServiceSummaryTable(report).rows.map((r) => r.cells), [
+      ['A', '2', '2', '1', '1', '0'], ['B', '1', '1', '0', '0', '0'], ['Total (all services)', '3', '3', '1', '1', '0'],
+    ]);
+    assert.equal(staffDetailTable({ transactions: [] }).rows.length, 0);
   });
 });
 

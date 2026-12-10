@@ -18,7 +18,7 @@ import { entities } from '../src/lib/entities/index.js';
 import { loadKpis } from '../src/modules/analytics/kpi.js';
 import { BOM, cell, reportToCsv, usDate } from '../src/modules/reports/csv.js';
 import { coreBaseUrl, fetchNames, setNamesProvider } from '../src/modules/reports/names.js';
-import { canRead, generateReport as generateReportModel, listReports, saveReportPreview } from '../src/modules/reports/reports.js';
+import { canRead, generateReport as generateReportModel, listReports, saveReportPreview, startNewVersion } from '../src/modules/reports/reports.js';
 import { fetchPersonalReport } from '../src/modules/reports/personal-reports.js';
 import { OFFICE_A, OFFICE_B, USERS, call, req, roleUrl, setupTestEnv, tokens } from './helpers.js';
 
@@ -26,6 +26,13 @@ const SVC_1 = '11111111-1111-4111-8111-111111111111';
 const SVC_2 = '22222222-2222-4222-8222-222222222222';
 const OCT = { periodType: 'custom', from: '2026-10-01', to: '2026-10-31' };
 const names = async ({ officeId }) => ({ officeName: officeId === OFFICE_A ? 'Office of Student Affairs' : 'Registrar', services: new Map([[SVC_1, 'Certificate of Good Moral Character'], [SVC_2, 'Número de matrícula (ñ é)']]), serviceOffices: new Map([[SVC_1, { office_id: OFFICE_A, office_name: 'Office of Student Affairs' }], [SVC_2, { office_id: OFFICE_A, office_name: 'Office of Student Affairs' }]]) });
+
+async function exportContent(response, kind) {
+  assert.equal(response.status, 200);
+  if (kind === 'csv') return response.text();
+  const files = unzipSync(new Uint8Array(await response.arrayBuffer()));
+  return strFromU8(files[kind === 'docx' ? 'word/document.xml' : 'xl/sharedStrings.xml']);
+}
 
 describe('CSV rules', () => {
   it('formats dates as MM/DD/YYYY and neutralises formulas and quotes', () => {
@@ -114,6 +121,48 @@ describe('Reports through the routes (real database, runtime role)', () => {
   const publish = (token, id, body = { confirm: true }) => call(publishRoute, req('POST', `/reports/${id}/publish`, { token, body }), { params: { id } });
   const newVersion = (token, id, body) => call(versionRoute, req('POST', `/reports/${id}/new-version`, { token, body }), { params: { id } });
 
+  it('previews all office formats with the existing scope, only while enabled', async (t) => {
+    const previous = process.env.REPORT_FORMAT_PREVIEWS;
+    t.after(() => { if (previous === undefined) delete process.env.REPORT_FORMAT_PREVIEWS; else process.env.REPORT_FORMAT_PREVIEWS = previous; });
+    delete process.env.REPORT_FORMAT_PREVIEWS;
+    await seed();
+    const base = { officeId: OFFICE_A, ...OCT, preview: true };
+    assert.equal((await list(tokens.officeHeadA)).body.format_previews, false);
+    assert.equal((await generate(tokens.officeHeadA, { ...base, reportFormat: 'detailed' })).status, 400);
+    const summary = (await generate(tokens.officeHeadA, base)).body;
+    assert.ok(summary.preview_token);
+    process.env.REPORT_FORMAT_PREVIEWS = 'true';
+    assert.equal((await list(tokens.officeHeadA)).body.format_previews, true);
+    assert.equal((await list(tokens.executive)).body.format_previews, false);
+    for (const format of ['detailed', 'combined']) {
+      for (const token of [tokens.officeHeadA, tokens.superAdmin]) {
+        const { status, body } = await generate(token, { ...base, reportFormat: format });
+        assert.equal(status, 200);
+        assert.equal(body.figures.report_format, format);
+        for (const key of ['received', 'results', 'finished_early', 'outcomes']) {
+          assert.deepEqual(body.figures.total[key], summary.figures.total[key]);
+        }
+        assert.ok(body.figures.detail_records.length > 0);
+        assert.ok(body.figures.detail_records.every((r) => r.office_id === OFFICE_A));
+        assert.equal(body.figures.detail_records.filter((r) => r.counts.received).length, summary.figures.total.received);
+        assert.match(body.preview_token, /^[A-Za-z0-9_-]{43}$/);
+        for (const kind of ['csv', 'xlsx', 'docx']) {
+          const contents = await exportContent(await previewExportRoute(req('POST', '/reports/preview-export', { token, body: { previewToken: body.preview_token, format: kind } })), kind);
+          assert.equal(contents.includes('Service Performance Summary'), format === 'combined');
+          assert.ok(contents.includes('Detailed Transaction Records') && contents.includes('Performance summary'));
+          for (const record of body.figures.detail_records) assert.ok(contents.includes(record.tracking_no));
+        }
+      }
+    }
+    const campus = await generate(tokens.superAdmin, { wholeOffice: true, ...OCT, reportFormat: 'combined', preview: true });
+    assert.equal(campus.status, 200);
+    assert.equal(new Set(campus.body.figures.detail_records.map((r) => r.office_id)).size, 2);
+    assert.equal((await generate(tokens.officeHeadA, { ...base, officeId: OFFICE_B, reportFormat: 'combined' })).status, 403);
+    assert.equal((await generate(tokens.officeStaffA, { ...base, reportFormat: 'detailed' })).status, 403);
+    assert.equal((await generate(tokens.superAdmin, { ...base, preview: false, reportFormat: 'detailed' })).status, 400);
+    assert.equal((await env.ds.query('SELECT count(*)::int AS n FROM reports'))[0].n, 0);
+  });
+
   it('publishes a preview atomically for Executive access and refuses duplicate and draft downloads', async () => {
     await seed();
     const preview = await generate(tokens.officeHeadA, { officeId: OFFICE_A, serviceId: SVC_1, ...OCT, preview: true });
@@ -201,6 +250,103 @@ describe('Reports through the routes (real database, runtime role)', () => {
     const saved = await saveReportPreview(writer, actor, preview.preview_token);
     assert.equal(saved.to, '2026-12-04');
     assert.equal((await one(tokens.officeHeadA, saved.report_id)).body.to, '2026-12-04');
+  });
+
+  it('freezes a reconciled detailed snapshot when explicitly enabled internally', async () => {
+    await tx({ started_at: '2026-10-05T01:00:00Z', ended_at: '2026-10-05T02:00:00Z' });
+    const actor = { id: USERS.headA, role: ROLES.OFFICE_HEAD, officeId: OFFICE_A };
+    const preview = await generateReportModel(writer, actor, { officeId: OFFICE_A, ...OCT, reportFormat: 'combined' }, { authorization: 'Bearer test', preview: true, enableDetailed: true });
+    assert.equal(preview.figures.report_format, 'combined');
+    assert.equal(preview.figures.detail_records.filter((row) => row.counts.received).length, preview.figures.total.received);
+    assert.equal(preview.figures.detail_records.filter((row) => row.counts.on_time).length, preview.figures.total.results.on_time);
+    await tx({ started_at: '2026-10-06T01:00:00Z', ended_at: '2026-10-06T02:00:00Z' });
+    const saved = await saveReportPreview(writer, actor, preview.preview_token);
+    assert.deepEqual(saved.figures.detail_records, preview.figures.detail_records);
+    assert.equal(saved.figures.report_format, 'combined');
+    const reopened = await one(tokens.officeHeadA, saved.report_id);
+    assert.deepEqual(reopened.body.figures.detail_records, preview.figures.detail_records);
+    assert.equal((await publish(tokens.officeHeadA, saved.report_id)).status, 200);
+    // The HTTP correction route remains disabled; the legacy version builder still preserves the format if used.
+    const corrected = await startNewVersion(writer, actor, saved.report_id, { reason: 'Updated records' }, { authorization: 'Bearer test' });
+    assert.equal(corrected.figures.report_format, 'combined');
+    assert.equal(corrected.figures.total.received, 2);
+    assert.equal((await one(tokens.officeHeadA, saved.report_id)).body.figures.total.received, 1);
+  });
+
+  it('reopens the exact saved format and figures across concurrent saves, publication and historical versions', async (t) => {
+    const previous = process.env.REPORT_FORMAT_PREVIEWS;
+    t.after(() => { if (previous === undefined) delete process.env.REPORT_FORMAT_PREVIEWS; else process.env.REPORT_FORMAT_PREVIEWS = previous; });
+    process.env.REPORT_FORMAT_PREVIEWS = 'true';
+    await seed();
+    for (const reportFormat of ['summary', 'detailed', 'combined']) {
+      const body = { officeId: OFFICE_A, ...OCT, preview: true, reportFormat };
+      const preview = (await generate(tokens.superAdmin, body)).body;
+      await tx();
+      const copies = await Promise.all(Array.from({ length: 2 }, () => generate(tokens.superAdmin, { previewToken: preview.preview_token })));
+      assert.ok(copies.every((copy) => copy.status === 200));
+      assert.equal(copies[0].body.report_id, copies[1].body.report_id);
+      const copy = (await one(tokens.superAdmin, copies[0].body.report_id)).body;
+      assert.equal(copy.figures.report_format, reportFormat);
+      assert.deepEqual(copy.figures.total, preview.figures.total);
+      assert.deepEqual(copy.figures.detail_records, preview.figures.detail_records);
+      assert.equal((await one(tokens.officeHeadA, copy.report_id)).status, 404);
+    }
+    const head = { id: USERS.headA, officeId: OFFICE_A, role: ROLES.OFFICE_HEAD };
+    let stars = 4;
+    const preview = await generateReportModel(writer, head, { ...OCT, officeId: OFFICE_A, serviceId: SVC_1, reportFormat: 'combined' }, {
+      preview: true, enableDetailed: true, authorization: 'Bearer test',
+      env: { OPERATIONS_SERVICE_URL: 'http://operations' }, fetchImpl: async () => ({ ok: true, json: async () => ({
+        items: [{ service_id: SVC_1, service_name: 'Clearance', count: 2, average: stars }, { service_id: SVC_2, count: 20, average: 1 }], total_count: 22, average: 1.27,
+      }) }),
+    });
+    assert.equal(preview.figures.ratings.items.length, 1);
+    assert.equal(preview.figures.ratings.average, 4);
+    stars = 2;
+    const published = await generate(tokens.officeHeadA, { publishPreviewToken: preview.preview_token });
+    assert.equal(published.status, 200);
+    const original = published.body;
+    await tx();
+    const next = await startNewVersion(writer, head, original.report_id, { reason: 'Historical version fixture' });
+    assert.equal((await publish(tokens.officeHeadA, next.report_id, { confirm: true, expectedSnapshotId: original.figures.snapshot_id })).status, 409);
+    assert.equal((await publish(tokens.officeHeadA, next.report_id, { confirm: true, expectedSnapshotId: next.figures.snapshot_id })).status, 200);
+    const old = (await one(tokens.officeHeadA, original.report_id)).body;
+    const current = (await one(tokens.officeHeadA, next.report_id)).body;
+    assert.deepEqual(old.figures, original.figures);
+    assert.equal(old.figures.ratings.average, 4);
+    assert.equal(old.status, 'SUPERSEDED');
+    assert.equal(old.replaced_by_report_id, current.report_id);
+    assert.equal(current.supersedes_report_id, old.report_id);
+    assert.equal(current.figures.report_format, 'combined');
+    assert.equal(current.figures.total.received, old.figures.total.received + 1);
+    assert.equal((await one(tokens.executive, current.report_id)).body.figures.detail_records, undefined);
+    const extra = current.figures.detail_records.find((r) => !old.figures.detail_records.some((prior) => prior.tracking_no === r.tracking_no));
+    assert.ok(extra);
+    for (const [kind, route] of [['csv', csvRoute], ['xlsx', xlsxRoute], ['docx', docxRoute]]) {
+      const download = (id, token) => route(req('GET', '/reports/' + id + '/export.' + kind, { token }), { params: { id } });
+      const originalFile = await exportContent(await download(old.report_id, tokens.officeHeadA), kind);
+      const newFile = await exportContent(await download(current.report_id, tokens.officeHeadA), kind);
+      assert.ok(!originalFile.includes(extra.tracking_no) && newFile.includes(extra.tracking_no));
+      assert.ok(originalFile.includes('Service ratings') && newFile.includes('Service Performance Summary'));
+      const aggregate = await exportContent(await download(current.report_id, tokens.executive), kind);
+      assert.ok(aggregate.includes('Total (all services)') && !aggregate.includes('Transaction reference'));
+      for (const row of current.figures.detail_records) assert.ok(!aggregate.includes(row.tracking_no));
+      assert.equal((await download(old.report_id, tokens.officeHeadB)).status, 404);
+    }
+    await env.ds.query("UPDATE reports SET figures = figures - 'report_format' - 'detail_records' - 'ratings' WHERE owner_id IS NOT NULL");
+    assert.equal((await list(tokens.superAdmin)).body.items.find((r) => r.private_copy).report_format, 'summary');
+  });
+
+  it('enforces office and role scope for internally enabled detailed snapshots', async () => {
+    await tx();
+    const options = { authorization: 'Bearer test', preview: true, enableDetailed: true };
+    const request = { officeId: OFFICE_A, ...OCT, reportFormat: 'detailed' };
+    const ownHead = { id: USERS.headA, role: ROLES.OFFICE_HEAD, officeId: OFFICE_A };
+    const admin = { id: USERS.adminId, role: ROLES.SUPER_ADMIN };
+    assert.equal((await generateReportModel(writer, ownHead, request, options)).figures.report_format, 'detailed');
+    assert.equal((await generateReportModel(writer, admin, { wholeOffice: true, ...OCT, reportFormat: 'detailed' }, options)).figures.report_format, 'detailed');
+    await assert.rejects(() => generateReportModel(writer, { ...ownHead, officeId: OFFICE_B }, request, options));
+    await assert.rejects(() => generateReportModel(writer, { id: USERS.staffA, role: ROLES.OFFICE_STAFF, officeId: OFFICE_A }, request, options));
+    await assert.rejects(() => generateReportModel(writer, { id: USERS.execId, role: ROLES.EXECUTIVE }, request, options));
   });
 
   it('generating again refreshes the same draft (any number of times)', async () => {

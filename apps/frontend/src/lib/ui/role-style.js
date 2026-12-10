@@ -1,7 +1,7 @@
 // One place that decides the style and icon of each role badge. Role values and labels come from ccms-shared; this only styles them.
 // Roles use the PUP maroon fill-weight hierarchy and neutrals so they never collide with green/amber/red status or result badges.
 export const ROLE_BADGE_CLASSES = Object.freeze({
-  super_admin: 'border border-maroon-900 bg-maroon-900 font-bold text-white',
+  super_admin: 'border border-[#800000] bg-[#800000] font-bold text-white',
   executive: 'border border-pup-maroon bg-maroon-100 text-maroon-900',
   office_head: 'border border-pup-maroon bg-surface text-pup-maroon',
   office_staff: 'border border-line bg-surface-muted text-ink',

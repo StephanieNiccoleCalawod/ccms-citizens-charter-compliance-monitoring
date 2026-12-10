@@ -9,8 +9,9 @@ import { PUT as windowRoute } from '../src/app/api/reports/submission-window/rou
 import { GET as officeReportsRoute } from '../src/app/api/reports/route.js';
 import { GET as notificationRoute } from '../src/app/api/analytics/notifications/route.js';
 import { setNamesProvider } from '../src/modules/reports/names.js';
-import { setMyLogProvider, setPeopleReportProvider } from '../src/modules/reports/personal-reports.js';
-import { OFFICE_A, call, req, setupTestEnv, tokens } from './helpers.js';
+import { previewPersonalReport, savePersonalDraft, setMyLogProvider, setPeopleReportProvider } from '../src/modules/reports/personal-reports.js';
+import { ROLES } from 'ccms-shared';
+import { OFFICE_A, OFFICE_B, USERS, call, req, setupTestEnv, tokens } from './helpers.js';
 
 let env;
 before(async () => { env = await setupTestEnv(); });
@@ -32,6 +33,40 @@ const publish = (token, id, body = { confirm: true }) => call(publishRoute, req(
 const setWindow = (token, body) => call(windowRoute, req('PUT', '/reports/submission-window', { token, body }));
 
 describe('personal reports: who may save and read', () => {
+  it('limits alternate personal previews to the authorized staff transaction log', async (t) => {
+    const previous = process.env.REPORT_FORMAT_PREVIEWS;
+    t.after(() => { if (previous === undefined) delete process.env.REPORT_FORMAT_PREVIEWS; else process.env.REPORT_FORMAT_PREVIEWS = previous; });
+    const body = { kind: 'transaction', from: '2026-04-01', to: '2026-04-30', preview: true };
+    delete process.env.REPORT_FORMAT_PREVIEWS;
+    assert.equal((await save(tokens.officeStaffA, { ...body, reportFormat: 'combined' })).status, 400);
+    process.env.REPORT_FORMAT_PREVIEWS = 'true';
+    assert.equal((await list(tokens.officeStaffA)).body.format_previews, true);
+    for (const reportFormat of ['detailed', 'combined']) {
+      const result = await save(tokens.officeStaffA, { ...body, reportFormat });
+      assert.equal(result.status, 200);
+      assert.equal(result.body.report_format, reportFormat);
+      assert.deepEqual(result.body.transactions, MY_LOG.transactions);
+      assert.match(result.body.preview_token, /^[A-Za-z0-9_-]{43}$/);
+    }
+    assert.equal((await save(tokens.officeHeadA, { ...body, reportFormat: 'detailed' })).status, 403);
+    assert.equal((await save(tokens.officeStaffA, { ...body, reportFormat: 'invalid' })).status, 400);
+    assert.equal((await save(tokens.officeStaffA, { ...body, kind: 'person', reportFormat: 'combined' })).status, 400);
+    assert.equal((await save(tokens.officeStaffA, { ...body, preview: false, reportFormat: 'combined' })).status, 400);
+    setMyLogProvider(async () => ({ ...MY_LOG, header: { ...MY_LOG.header, office_id: OFFICE_B } }));
+    assert.equal((await save(tokens.officeStaffA, { ...body, reportFormat: 'combined' })).status, 403);
+  });
+
+  it('saves the server-owned staff preview without refetching and refuses a different owner or office', async () => {
+    const actor = { id: USERS.staffA, role: ROLES.OFFICE_STAFF, officeId: OFFICE_A };
+    const body = { from: '2026-04-01', to: '2026-04-30', kind: 'transaction', reportFormat: 'combined' };
+    const preview = await previewPersonalReport(env.ds, actor, body, { enableDetailed: true });
+    setMyLogProvider(async () => { throw new Error('must not refetch'); });
+    await assert.rejects(() => savePersonalDraft(env.ds, { ...actor, id: USERS.headB }, { previewToken: preview.preview_token }, { enableDetailed: true }));
+    await assert.rejects(() => savePersonalDraft(env.ds, { ...actor, officeId: OFFICE_B }, { previewToken: preview.preview_token }, { enableDetailed: true }));
+    const saved = await savePersonalDraft(env.ds, actor, { previewToken: preview.preview_token }, { enableDetailed: true });
+    assert.deepEqual(saved.figures, preview.figures);
+    assert.equal(saved.figures.report_format, 'combined');
+  });
   it('Office Staff saves a draft; Office Head and Super Admin are refused', async () => {
     const mine = await save(tokens.officeStaffA, { from: '2026-10-01', to: '2026-10-31', kind: 'transaction' });
     assert.equal(mine.status, 200);
@@ -260,4 +295,42 @@ describe('published staff reports and recipient notices', () => {
       setNamesProvider(null);
     }
   });
+});
+
+it('saves and publishes each staff format from its own frozen preview', async (t) => {
+  const previous = process.env.REPORT_FORMAT_PREVIEWS;
+  t.after(() => { if (previous === undefined) delete process.env.REPORT_FORMAT_PREVIEWS; else process.env.REPORT_FORMAT_PREVIEWS = previous; });
+  process.env.REPORT_FORMAT_PREVIEWS = 'true';
+  const [schedule] = await env.ds.query('SELECT version FROM submission_windows WHERE office_id = $1', [OFFICE_A]);
+  const window = await setWindow(tokens.superAdmin, { officeId: OFFICE_A, version: schedule?.version,
+    opensAt: new Date(Date.now() - 60000).toISOString(), closesAt: new Date(Date.now() + 3600000).toISOString() });
+  assert.equal(window.status, 200);
+  for (const [i, reportFormat] of ['summary', 'detailed', 'combined'].entries()) {
+    const date = '2026-02-0' + (i + 1);
+    const log = { ...MY_LOG, header: { ...MY_LOG.header, from: date, to: date },
+      totals: { transactions: 1 }, transactions: [{ tracking_no: 'REF-1', service_name: 'Clearance' }] };
+    setMyLogProvider(async () => log);
+    const result = await save(tokens.officeStaffA, { kind: 'transaction', from: date, to: date, reportFormat, preview: true });
+    assert.equal(result.status, 200);
+    const { preview_token, ...snapshot } = result.body;
+    setMyLogProvider(async () => { throw new Error('saving must use the frozen snapshot'); });
+    const draft = await save(tokens.officeStaffA, { previewToken: preview_token, figures: { transactions: [] } });
+    assert.equal(draft.status, 200);
+    assert.deepEqual(draft.body.figures, snapshot);
+    assert.equal((await publish(tokens.officeStaffA, draft.body.report_id, { confirm: true, expectedSnapshotId: 'a different preview' })).status, 409);
+    assert.equal((await one(tokens.officeHeadA, draft.body.report_id)).status, 404);
+    assert.equal((await publish(tokens.officeStaffA, draft.body.report_id, { confirm: true, expectedSnapshotId: snapshot.snapshot_id })).status, 200);
+    const retry = await save(tokens.officeStaffA, { previewToken: preview_token });
+    assert.equal(retry.body.report_id, draft.body.report_id);
+    assert.equal(retry.body.status, 'PUBLISHED');
+    for (const token of [tokens.officeStaffA, tokens.officeHeadA, tokens.superAdmin]) {
+      const reopened = await one(token, draft.body.report_id);
+      assert.equal(reopened.status, 200);
+      assert.deepEqual(reopened.body.figures, snapshot);
+    }
+    assert.equal((await one(tokens.officeHeadB, draft.body.report_id)).status, 404);
+    const metadata = (await list(tokens.officeStaffA, '?metadata_only=true&from=' + date + '&to=' + date)).body.items[0];
+    assert.equal(metadata.report_format, reportFormat);
+    assert.equal(metadata.figures, undefined);
+  }
 });

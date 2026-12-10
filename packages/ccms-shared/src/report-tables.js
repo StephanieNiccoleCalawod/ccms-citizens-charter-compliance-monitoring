@@ -1,3 +1,5 @@
+import { includesTransactionDetails } from './report-formats.js';
+
 // The one column definition of each report table (December 4, 2026 report-table handoff). The on-screen preview, Print /
 // Save as PDF and the Word file all render exactly these headings, cells, row order, missing-value markers and totals, so
 // the three can never drift apart. CSV and Excel keep their own, more detailed column lists (the Report by Person detail is
@@ -84,7 +86,7 @@ export const isWholeOffice = (report) => report?.office_id === null;
 
 /** The scope line under the title: "Whole Office", "<Office> · Whole Service" or "<Office> · <Service>". */
 export function officeReportScope(report) {
-  if (isWholeOffice(report)) return 'Whole Office';
+  if (isWholeOffice(report)) return 'All Offices';
   const office = typeof report?.office_name === 'string' && report.office_name.trim() ? report.office_name : 'Office name unavailable (historical record)';
   const service = report?.service_id ? (typeof report.service_name === 'string' && report.service_name.trim() ? report.service_name : 'Service name unavailable') : 'Whole Service';
   return `${office} · ${service}`;
@@ -128,11 +130,123 @@ export function officeReportTable(report) {
     finishedEarlyText(b),
     created,
   ];
+  const services = figures.services ?? [];
+  const serviceRow = (s, i) => ({ key: `service-${s.office_id ?? ''}-${s.service_id ?? i}`, total: false, cells: cells(isWholeOffice(report) ? officeReportServiceLabel({ office_id: 'single' }, s) : officeReportServiceLabel(report, s), s) });
+  const groups = new Map();
+  if (isWholeOffice(report)) services.forEach((s, i) => {
+    const name = typeof s.office_name === 'string' && s.office_name.trim() ? s.office_name.trim() : 'Office name not available';
+    const key = s.office_id || name;
+    if (!groups.has(key)) groups.set(key, { name, rows: [] });
+    groups.get(key).rows.push(serviceRow(s, i));
+  });
   const rows = [
-    ...(figures.services ?? []).map((s) => ({ key: String(s.service_id ?? s.service_name ?? ''), total: false, cells: cells(officeReportServiceLabel(report, s), s) })),
+    ...(isWholeOffice(report)
+      ? [...groups.entries()].sort((a, b) => a[1].name.localeCompare(b[1].name)).flatMap(([key, group]) => [{ key: `office-${key}`, group: true, cells: [group.name] }, ...group.rows])
+      : services.map(serviceRow)),
     { key: 'total', total: true, cells: cells('Total (all services)', figures.total ?? {}) },
   ];
   return { columns: OFFICE_REPORT_COLUMNS, headings: OFFICE_REPORT_COLUMNS.map((c) => c.heading), rows };
+}
+
+const DETAIL_COLUMNS = [
+  { key: 'number', heading: 'No.', align: 'right', width: 4 },
+  { key: 'reference', heading: 'Transaction reference', align: 'left', width: 14 },
+  { key: 'service', heading: 'Service', align: 'left', width: 20 },
+  { key: 'received', heading: 'Received', align: 'left', width: 12 },
+  { key: 'deadline', heading: 'Charter deadline', align: 'left', width: 11 },
+  { key: 'completed', heading: 'Completed', align: 'left', width: 12 },
+  { key: 'duration', heading: 'Working duration', align: 'left', width: 9 },
+  { key: 'outcome', heading: 'Outcome', align: 'left', width: 9 },
+  { key: 'compliance', heading: 'Compliance', align: 'left', width: 9 },
+];
+
+const serviceKey = (s) => `${lower(s.office_id)}:${lower(s.service_id)}`;
+const outcomeLabel = (r) => ({ GRANTED: 'Granted', DISAPPROVED: 'Disapproved' })[r.outcome] ?? (r.outcome || r.status || MISSING).replaceAll('_', ' ');
+
+/** Paginate transactions, never group headings. Repeat a service heading when its records continue on another page. */
+function detailTable(records, describe, cells, { groupByService = false, page = 1, pageSize } = {}) {
+  const groups = new Map();
+  if (groupByService) {
+    for (const record of records) {
+      const { key, label } = describe(record);
+      if (!groups.has(key)) groups.set(key, { key, label, records: [] });
+      groups.get(key).records.push(record);
+    }
+  }
+  const grouped = groups.size > 1;
+  const sections = grouped ? [...groups.values()].sort((a, b) => a.label.localeCompare(b.label)) : [{ records }];
+  const size = pageSize ?? records.length;
+  const first = (page - 1) * size;
+  let offset = 0;
+  const rows = [];
+  for (const section of sections) {
+    const start = Math.max(0, first - offset);
+    const end = Math.min(section.records.length, first + size - offset);
+    if (start < end && grouped) rows.push({ key: `group-${section.key}`, group: true, cells: [section.label] });
+    for (let i = start; i < end; i++) {
+      const number = offset + i + 1;
+      rows.push({ key: `detail-${number}`, cells: [String(number), ...cells(section.records[i])] });
+    }
+    offset += section.records.length;
+  }
+  return { columns: DETAIL_COLUMNS, headings: DETAIL_COLUMNS.map((c) => c.heading), rows, totalRecords: records.length };
+}
+
+export function officeDetailTable(report, options) {
+  const services = new Map((report?.figures?.services ?? []).map((s) => [serviceKey(s), s]));
+  function describe(s) {
+    const service = services.get(serviceKey(s));
+    return { key: serviceKey(s), label: officeReportServiceLabel(report, service ?? { service_name: report.service_name }) };
+  }
+  function compliance(s) {
+    if (s.status === 'AUTO_CLOSED') return s.is_compliant === true ? 'On time' : 'Late (auto-closed)';
+    if (s.status !== 'COMPLETED') return MISSING;
+    if (s.is_compliant === true) return Number.isFinite(s.variance_minutes) && s.variance_minutes < 0 ? 'Early' : 'On time';
+    return s.is_compliant === false ? 'Late' : 'Pending result';
+  }
+  return detailTable(report?.figures?.detail_records ?? [], describe, (s) => [
+    s.tracking_no || MISSING, describe(s).label, manilaDateTime(s.started_at) || MISSING,
+    manilaDateTime(s.charter_deadline) || MISSING, s.status === 'COMPLETED' ? manilaDateTime(s.ended_at) || MISSING : MISSING,
+    isNumber(s.elapsed_working_minutes) ? minutesText(s.elapsed_working_minutes) : MISSING,
+    outcomeLabel(s), compliance(s),
+  ], options);
+}
+
+export function staffDetailTable(report, options) {
+  const service = (r) => r.service_name || MISSING;
+  return detailTable(report?.transactions ?? [], (r) => ({ key: service(r), label: service(r) }), (r) => [
+    r.tracking_no || MISSING, service(r), manilaStamp(r.started_manila) || MISSING,
+    manilaDateTime(r.charter_deadline) || MISSING, r.status === 'COMPLETED' ? manilaStamp(r.ended_manila) || MISSING : MISSING,
+    isNumber(r.working_minutes) ? minutesText(r.working_minutes) : MISSING,
+    outcomeLabel(r), r.result === 'PENDING' ? 'Pending result' : transactionResultText(r),
+  ], options);
+}
+
+const STAFF_SUMMARY_COLUMNS = [
+  { key: 'service', heading: 'Service' }, { key: 'transactions', heading: 'Transactions' },
+  { key: 'completed', heading: 'Completed' }, { key: 'on_time', heading: 'On time' },
+  { key: 'early', heading: 'Early' }, { key: 'late', heading: 'Late' },
+];
+
+/** Staff results are mutually exclusive timing categories supplied by Operations. */
+export function staffServiceSummaryTable(report) {
+  const services = new Map();
+  for (const r of report.transactions) {
+    const service = r.service_name || MISSING;
+    if (!services.has(service)) services.set(service, { transactions: 0, completed: 0, on_time: 0, early: 0, late: 0 });
+    const block = services.get(service);
+    block.transactions++;
+    if (r.status === 'COMPLETED') {
+      block.completed++;
+      if (Object.hasOwn(RESULT_TEXT, r.result)) block[r.result.toLowerCase()]++;
+    }
+  }
+  const columns = STAFF_SUMMARY_COLUMNS.map((c, i) => ({ ...c, align: i ? 'right' : 'left' }));
+  const cells = (label, block) => [label, ...columns.slice(1).map((c) => countText(block?.[c.key]))];
+  return { columns, rows: [
+    ...[...services].sort(([a], [b]) => a.localeCompare(b)).map(([name, block]) => ({ key: `service-${name}`, cells: cells(name, block) })),
+    { key: 'total', total: true, cells: cells('Total (all services)', report.totals) },
+  ] };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -253,4 +367,79 @@ export function transactionReportTable(report) {
     ],
   }));
   return { columns: TRANSACTION_REPORT_COLUMNS, headings: TRANSACTION_REPORT_COLUMNS.map((c) => c.heading), rows };
+}
+
+/** Frozen KPI values, shared by the itemized preview, print and downloadable files. */
+export function performanceSummary(report, office) {
+  if (office) {
+    const total = report.figures.total ?? {};
+    const results = total.results ?? {};
+    return [
+      ['Received', countText(total.received)], ['On time', countText(results.on_time)],
+      ['Late', countText(results.late_total)],
+      ['On-time rate', results.on_time_rate == null ? 'No rate yet' : percentText(results.on_time_rate)],
+      ['Finished early', finishedEarlyText(total)],
+    ];
+  }
+  const t = report.totals ?? {};
+  return [
+    ['Transactions', countText(t.transactions)], ['Completed', countText(t.completed)],
+    ['On time', countText(t.on_time)], ['Early', countText(t.early)], ['Late', countText(t.late)],
+    ['Cancelled', countText(t.cancelled)], ['Still open', countText(t.open)],
+  ];
+}
+
+export function officeRatingSection(report) {
+  const ratings = report.figures?.ratings;
+  const columns = [{ heading: 'Service', width: 64 }, { heading: 'Responses', width: 18 }, { heading: 'Average (/5)', width: 18 }];
+  const rows = (ratings?.items ?? []).map((r) => ({ cells: [r.service_name, r.count, r.average ?? MISSING] }));
+  if (rows.length) rows.push({ total: true, cells: ['All services', ratings.total_count, ratings.average ?? MISSING] });
+  return { title: 'Service ratings', table: { columns, rows }, emptyText: ratings ? 'No ratings for this period.' : 'Service rating unavailable.' };
+}
+
+/** Only itemize records actually present in the authorized DTO. An empty snapshot is distinct from redacted detail. */
+export function transactionExportSections(report, office) {
+  const format = office ? report.figures?.report_format : report.report_format;
+  const records = office ? report.figures?.detail_records : report.transactions;
+  if (!includesTransactionDetails(format) || !Array.isArray(records)) return null;
+  const combined = format === 'combined';
+  const metrics = performanceSummary(report, office);
+  return [
+    ...(combined ? [{ title: 'Service Performance Summary', table: office ? officeReportTable(report) : staffServiceSummaryTable(report) }] : []),
+    ...(office && combined ? [officeRatingSection(report)] : []),
+    { title: 'Detailed Transaction Records', table: (office ? officeDetailTable : staffDetailTable)(report, { groupByService: combined }), emptyText: 'No transactions in this period.' },
+    { title: 'Performance summary', table: { columns: metrics.map(([heading]) => ({ heading, align: 'right' })), rows: [{ cells: metrics.map(([, value]) => value) }] } },
+  ];
+}
+
+export function sectionLines(sections) {
+  return sections.flatMap(({ title, table, emptyText }) => [
+    { values: [] }, { values: [title], kind: 'title' },
+    { values: table.columns.map((c) => c.heading), kind: 'header' },
+    ...(table.rows.length ? table.rows.map((r) => ({ values: r.cells, columns: r.group ? undefined : table.columns, kind: r.total || r.group ? 'total' : 'row' })) : [{ values: [emptyText] }]),
+  ]);
+}
+
+function workbookCell(value, column) {
+  if (typeof value === 'number') return { value, type: Number };
+  if (column?.align === 'right') {
+    const numeric = String(value).replaceAll(',', '');
+    if (/^\d+$/.test(numeric)) return { value: Number(numeric), type: Number };
+    if (/^\d+(\.\d+)?%$/.test(numeric)) return { value: Number.parseFloat(numeric) / 100, type: Number, format: '0.##%' };
+  }
+  return { value: String(value ?? ''), type: String };
+}
+
+/** Cell types are explicit so transaction references remain literal text in Excel. */
+export function sectionWorkbook(sections, prefix, notes = []) {
+  const lines = [...prefix.map((values) => ({ values })), ...sectionLines(sections), ...notes.map((note) => ({ values: [note] }))];
+  const widths = [24, 29, 44, 24, 24, 24, 18, 20, 20];
+  return {
+    rows: lines.map(({ values, kind, columns }) => values.map((value, i) => ({
+      ...workbookCell(value, columns?.[i]), fontFamily: 'Inter', wrap: true,
+      ...(kind === 'header' ? { backgroundColor: '#800000', textColor: '#FFFFFF', fontWeight: 'bold' } : {}),
+      ...(kind === 'total' || kind === 'title' ? { fontWeight: 'bold' } : {}),
+    }))),
+    options: { sheet: 'Report', orientation: 'landscape', columns: widths.map((width) => ({ width })) },
+  };
 }

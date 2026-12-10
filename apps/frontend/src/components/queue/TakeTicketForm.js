@@ -1,6 +1,6 @@
 'use client';
 
-import { RequiredLegend, RequiredMark } from '../forms/Field.js';
+import { RequiredMark } from '../forms/Field.js';
 import { useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ConfirmDialog from '../dialogs/ConfirmDialog.js';
@@ -644,7 +644,6 @@ export default function TakeTicketForm() {
             noValidate
             data-testid="take-ticket-form"
           >
-            <RequiredLegend />
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h1 className="text-xl font-bold text-maroon-950">

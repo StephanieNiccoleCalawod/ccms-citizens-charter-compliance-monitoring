@@ -91,6 +91,7 @@ export async function afterSync(dataSource) {
     await complaintGrants(runner);
     await reportGrants(runner);
     await personalReportGrants(runner);
+    await runner.query(`GRANT SELECT, INSERT, DELETE ON report_previews TO ${LOGS_WRITER_ROLE}`);
     await submissionWindowGrants(runner);
     await notificationGrants(runner);
   } finally {

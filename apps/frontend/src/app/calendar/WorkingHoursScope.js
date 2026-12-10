@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import ConfirmDialog from '../../components/dialogs/ConfirmDialog.js';
 import EmptyState from '../../components/ui/EmptyState.js';
 import ErrorBanner from '../../components/feedback/ErrorBanner.js';
+import FilterBar from '../../components/forms/FilterBar.js';
 import StatusBanner from '../../components/feedback/StatusBanner.js';
 import StatusBadge from '../../components/ui/StatusBadge.js';
 import { DAY_NAMES } from '../../lib/api/calendar.js';
@@ -235,11 +236,15 @@ export default function WorkingHoursScope({ user, canWrite, onChanged }) {
   return (
     <div className="space-y-4">
       <ErrorBanner message={offices.error} />
-      <div className="flex flex-wrap items-end justify-between gap-4">
+      <FilterBar label="Working hours scope" actions={mayEdit ? (
+        <button type="button" className="btn-primary btn-lg" onClick={() => setAdding(true)}>
+          + Add working hours
+        </button>
+      ) : null}>
         {options.length > 1 ? (
           <div className="w-full sm:w-96">
             <label className="label" htmlFor="schedule-scope">Schedule of</label>
-            <select id="schedule-scope" className="input select-chevron bg-transparent" value={selected.value} onChange={(e) => setScope(e.target.value)}>
+            <select id="schedule-scope" className="input select-chevron" value={selected.value} onChange={(e) => setScope(e.target.value)}>
               {options.map((o) => (
                 <option key={o.value} value={o.value}>
                   {o.label}
@@ -250,12 +255,7 @@ export default function WorkingHoursScope({ user, canWrite, onChanged }) {
         ) : (
           <p className="text-sm font-semibold text-slate-700">Schedule of: Campus</p>
         )}
-        {mayEdit ? (
-          <button type="button" className="btn-primary btn-lg" onClick={() => setAdding(true)}>
-            + Add working hours
-          </button>
-        ) : null}
-      </div>
+      </FilterBar>
 
       <ScopeView key={`${selected.value}-${refresh}`} scope={selected.value} scopeName={selected.name ?? 'Campus'} canWrite={mayEdit} onReload={() => setRefresh((n) => n + 1)} />
 

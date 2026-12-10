@@ -39,7 +39,8 @@ describe('the shared design tokens', () => {
   it('the header is the burgundy token with 13px semibold sentence-case white labels and no lines between the columns', () => {
     assert.match(css, /@utility table-head \{\s*@apply bg-table-head;/);
     const th = /@utility th \{\s*@apply ([^;]+);/.exec(css)[1];
-    for (const token of ['text-table-head', 'font-semibold', 'normal-case', 'text-white']) assert.ok(th.split(/\s+/).includes(token), token);
+    for (const token of ['px-3', 'py-2', 'align-middle', 'font-sans', 'font-semibold', 'normal-case', 'text-white']) assert.ok(th.split(/\s+/).includes(token), token);
+    assert.match(css, /@utility th \{[^}]*font-size:\s*13px;[^}]*line-height:\s*18px;[^}]*overflow-wrap:\s*anywhere;/);
     assert.match(css, /--text-table-head:\s*0\.8125rem;/);
     assert.doesNotMatch(th, /border/, 'header cells have no borders, so no white lines show between the columns');
   });
@@ -65,11 +66,13 @@ describe('the shared design tokens', () => {
 });
 
 describe('every table is built from the shared components', () => {
-  it('only TableShell.js writes a <table>, <thead> or <th>', () => {
+  it('only TableShell.js writes table and column headers', () => {
     for (const file of sources) {
       const name = rel(file);
       if (name === 'src/components/ui/TableShell.js') continue;
-      assert.doesNotMatch(readFileSync(file, 'utf8'), /<table[\s>]|<thead[\s>]|<th[\s>]/, name);
+      const text = readFileSync(file, 'utf8');
+      assert.doesNotMatch(text, /<table[\s>]|<thead[\s>]/, name);
+      assert.doesNotMatch(text, /<th\b(?!\s+scope="rowgroup")/, name);
     }
     const shell = read('src/components/ui/TableShell.js');
     assert.match(shell, /<table[\s>]/);

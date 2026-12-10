@@ -156,7 +156,7 @@ describe('the Holidays tab and the setting panel (source checks, not a browser)'
   it('Edit is offered to the Super Admin only, loads the saved entry, and the existing Add, Delete and search still work', () => {
     assert.ok(holidays.includes('function openEdit(entry)'));
     assert.ok(holidays.includes('...formAppliesTo(entry)'));
-    assert.equal([...holidays.matchAll(/onClick=\{\(\) => openEdit\(entry\)\}/g)].length, 2);
+    assert.equal([...holidays.matchAll(/onSelect: \(\) => openEdit\(entry\)/g)].length, 1);
     assert.ok(holidays.includes('canWrite ? ('));
     assert.ok(holidays.includes("{ method: 'DELETE' }") && holidays.includes('id="holiday-search"'));
   });

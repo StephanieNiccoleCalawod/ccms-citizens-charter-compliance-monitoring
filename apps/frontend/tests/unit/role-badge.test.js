@@ -14,7 +14,7 @@ describe('role badge colours', () => {
     assert.equal(new Set(colours).size, ROLE_LIST.length);
   });
   it('uses the PUP maroon fill-weight hierarchy and neutral fallback without green/amber/red status hues', () => {
-    assert.equal(roleBadgeClasses(ROLES.SUPER_ADMIN), 'border border-maroon-900 bg-maroon-900 font-bold text-white');
+    assert.equal(roleBadgeClasses(ROLES.SUPER_ADMIN), 'border border-[#800000] bg-[#800000] font-bold text-white');
     assert.equal(roleBadgeClasses(ROLES.EXECUTIVE), 'border border-pup-maroon bg-maroon-100 text-maroon-900');
     assert.equal(roleBadgeClasses(ROLES.OFFICE_HEAD), 'border border-pup-maroon bg-surface text-pup-maroon');
     assert.equal(roleBadgeClasses(ROLES.OFFICE_STAFF), 'border border-line bg-surface-muted text-ink');

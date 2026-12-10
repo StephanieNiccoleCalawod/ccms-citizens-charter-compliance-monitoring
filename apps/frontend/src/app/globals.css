@@ -42,7 +42,7 @@
   --table-font-family: var(--font-sans);
   --table-head-size: 0.8125rem;
   --table-head-weight: 600;
-  --table-head-leading: 1.5;
+  --table-head-leading: 18px;
   --table-head-tracking: 0;
   --table-body-size: 0.875rem;
   --table-body-weight: 400;
@@ -104,7 +104,7 @@
 @theme inline {
   --font-sans: var(--font-inter), Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-serif: var(--font-sans);
-  /* The one display face: DM Serif Display, for the public landing hero headline only (font-display). */
+  /* DM Serif Display is used for the landing hero and signed-in page headings. */
   --font-display: var(--font-dm-serif), "DM Serif Display", Georgia, "Times New Roman", serif;
   /* DEF-07: identifiers only (font-code); loaded by next/font in layout.js. */
   --font-code: var(--font-jetbrains-mono), ui-monospace, "Cascadia Mono", Consolas, monospace;
@@ -121,7 +121,7 @@
   --text-metric: 1.75rem; /* 28px: dashboard metric values, 28-32px */
   --text-metric--line-height: 1.15;
   --text-table-head: 0.8125rem; /* 13px */
-  --text-table-head--line-height: 1.4;
+  --text-table-head--line-height: 18px;
 }
 
 @layer base {
@@ -253,7 +253,10 @@
   @apply bg-table-head;
 }
 @utility th {
-  @apply px-4 py-3 text-left font-sans text-table-head font-semibold not-italic normal-case tracking-normal text-white;
+  @apply px-3 py-2 align-middle text-left font-sans font-semibold not-italic normal-case tracking-normal text-white;
+  font-size: 13px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
 }
 @utility td {
   @apply px-4 py-2.5 align-middle text-sm font-sans font-normal not-italic leading-snug text-ink;
@@ -307,6 +310,9 @@
 /* Heading scale (all Inter, weight 600): page 26px, section 20px, card 17px, modal 18px. */
 @utility title-page {
   @apply font-sans text-page-title font-semibold tracking-tight text-ink;
+}
+@utility page-header-title {
+  @apply font-display text-page-title font-normal tracking-tight text-ink;
 }
 @utility title-section {
   @apply font-sans text-section-title font-semibold text-ink;

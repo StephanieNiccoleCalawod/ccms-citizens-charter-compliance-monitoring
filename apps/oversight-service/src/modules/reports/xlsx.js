@@ -3,9 +3,10 @@
 // maroon header. Written as a real .xlsx by write-excel-file (exact version in package.json). Numbers stay numbers; text is
 // always written as text, never as a formula, so a value that starts with = + - @ cannot run in Excel.
 import writeExcelFile from 'write-excel-file/node';
+import { sectionWorkbook, transactionExportSections } from 'ccms-shared/report-tables';
 import { HEAD, reportTable } from './csv.js';
 import { officeReportScope } from './docx.js';
-import { MAROON, MAROON_TINT, REPORT_TITLE, UNIVERSITY_LINE, formatDateTime, periodSentence, publishedSentence, versionSentence } from './report-text.js';
+import { MAROON, MAROON_TINT, REPORT_TITLE, UNIVERSITY_LINE, formatDateTime, officeExportTitle, periodSentence, publishedSentence, versionSentence } from './report-text.js';
 
 export const XLSX_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
@@ -16,7 +17,7 @@ const THIN = { borderColor: '#D9C4C4', borderStyle: 'thin' };
 const WIDTHS = [42, 14, 12, 12, 9, 12, 50];
 // The percentage columns, written as numbers with a % format: "% finished on time" and "% finished early".
 const PERCENT_COLUMNS = new Set([HEAD.indexOf('% finished on time'), HEAD.indexOf('% finished early')]);
-const FONT = { fontFamily: 'Calibri' };
+const FONT = { fontFamily: 'Inter' };
 
 function body(value, index, total) {
   const style = { ...FONT, ...THIN, ...(total ? { fontWeight: 'bold', backgroundColor: TINT } : {}) };
@@ -27,6 +28,11 @@ function body(value, index, total) {
 
 /** @returns {Promise<Buffer>} */
 export async function reportToXlsx(report) {
+  const sections = transactionExportSections(report, true);
+  if (sections) {
+    const { rows, options } = sectionWorkbook(sections, officeExportTitle(report), [report.figures.basis].filter(Boolean));
+    return writeExcelFile(rows, options).toBuffer();
+  }
   const { head, rows } = reportTable(report);
   const note = (label, value) => [{ value: label, type: String, fontWeight: 'bold', ...FONT }, { value: String(value), type: String, ...FONT }];
   const data = [

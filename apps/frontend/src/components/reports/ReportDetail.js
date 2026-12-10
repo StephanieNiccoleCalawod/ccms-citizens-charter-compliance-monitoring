@@ -2,15 +2,13 @@
 
 import { useRef, useState } from 'react';
 import { ROLES } from 'ccms-shared/roles';
-import { downloadOfficePreview, downloadReportCsv, downloadReportDocx, downloadReportXlsx, startNewVersion } from '../../lib/api/reports.js';
+import { downloadOfficePreview, downloadReportCsv, downloadReportDocx, downloadReportXlsx } from '../../lib/api/reports.js';
 import { OFFICE_REPORT_NOTES, officeReportScope, officeReportTable } from 'ccms-shared/report-tables';
 import { formatDateTime } from '../../lib/ui/date-format.js';
 import {
-  REASON_MAX, canManageReports, failureMessage, periodSentence, publishedByText, reasonError, reportActions, reportStatusLabel, versionBanner, versionText,
+  canManageReports, failureMessage, periodSentence, publishedByText, reportActions, reportStatusLabel, versionBanner, versionText,
 } from '../../lib/ui/reports.js';
-import ConfirmDialog from '../dialogs/ConfirmDialog.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
-import { FieldError, RequiredLegend, RequiredMark } from '../forms/Field.js';
 import Button from '../ui/Button.js';
 import DownloadReportMenu from './DownloadReportMenu.js';
 import StatusBadge from '../ui/StatusBadge.js';
@@ -19,12 +17,15 @@ import ReportTable from './ReportTable.js';
 import RatingsSection from '../ratings/RatingsSection.js';
 import LockedNotice from '../access/LockedNotice.js';
 import { canRequestAccess } from '../../lib/ui/access.js';
+import TransactionFormatPreview from './TransactionFormatPreview.js';
+import { includesTransactionDetails, reportFormatLabel } from 'ccms-shared/report-formats';
+import ReportPrintLayout from './ReportPrintLayout.js';
 import SignatureLines from './SignatureLines.js';
 
 /** The one figures table (ccms-shared/report-tables): the same seven columns, rows, values and total on the screen, the
  * printed page and the Word file. Cancelled, open, registry and queue-wait figures stay in the CSV and Excel downloads. */
 function FiguresTable({ report }) {
-  return <ReportTable table={officeReportTable(report)} label="Report figures" testId="report-figures" />;
+  return <ReportTable table={officeReportTable(report)} label="Report figures" testId="report-figures" leftAlignHeadings />;
 }
 
 /** The report's notes, on the screen only (inside a <details>). The printed page shows no notes; the Word file still lists them. */
@@ -53,26 +54,21 @@ export default function ReportDetail({ report, role, onOpen, onSave, onPublish, 
   const [error, setError] = useState('');
   const [locked, setLocked] = useState(false); // the CSV download was refused for lack of access (S8-52)
   const [notice, setNotice] = useState('');
-  const [confirm, setConfirm] = useState(null); // 'publish' | 'correct'
-  const [reason, setReason] = useState('');
-  const [reasonProblem, setReasonProblem] = useState('');
   const busyRef = useRef(false); // set synchronously, so a double confirm cannot send two requests
   const actions = reportActions(report, role);
   const banner = versionBanner(report);
   const manage = canManageReports(role);
+  const alternate = includesTransactionDetails(report.figures?.report_format);
+  const itemized = alternate && Array.isArray(report.figures.detail_records);
+  const ratings = alternate ? report.figures?.ratings ?? null : report.figures?.ratings;
+  const editable = manage && ['PREVIEW', 'SAVED', 'DRAFT'].includes(report.status);
 
   async function run(kind, task, done) {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(kind); setError(''); setLocked(false);
-    try { const result = await task(); setConfirm(null); done(result); } catch (failure) { setError(failureMessage(failure)); setLocked(EXPORT_KINDS.has(kind) && failure?.status === 403); setConfirm(null); } finally { busyRef.current = false; setBusy(''); }
+    try { const result = await task(); done(result); } catch (failure) { setError(failureMessage(failure)); setLocked(EXPORT_KINDS.has(kind) && failure?.status === 403); } finally { busyRef.current = false; setBusy(''); }
   }
-  const doCorrect = () => {
-    const problem = reasonError(reason);
-    setReasonProblem(problem);
-    if (problem) return;
-    run('correct', () => startNewVersion(report.report_id, reason.trim()), (r) => { setReason(''); onOpen(r); });
-  };
   const doCsv = () => run('csv', () => report.preview_token ? downloadOfficePreview(report.preview_token, 'csv') : downloadReportCsv(report.report_id), saveBlob);
   const doXlsx = () => run('xlsx', () => report.preview_token ? downloadOfficePreview(report.preview_token, 'xlsx') : downloadReportXlsx(report.report_id), saveBlob);
   const doDocx = () => run('docx', () => report.preview_token ? downloadOfficePreview(report.preview_token, 'docx') : downloadReportDocx(report.report_id), saveBlob);
@@ -81,9 +77,9 @@ export default function ReportDetail({ report, role, onOpen, onSave, onPublish, 
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-end gap-3 print:hidden">
         <div className="flex flex-wrap gap-2">
-          {manage && ['PREVIEW', 'SAVED', 'DRAFT'].includes(report.status) ? <Button variant="secondary" disabled={Boolean(busy) || saving} onClick={onCancel} data-testid="report-cancel">Cancel</Button> : null}
-          {manage && ['PREVIEW', 'SAVED', 'DRAFT'].includes(report.status) ? <Button disabled={Boolean(busy) || saving} loading={saving} onClick={role === ROLES.OFFICE_HEAD ? onPublish : onSave} data-testid={role === ROLES.OFFICE_HEAD ? 'report-publish' : 'report-save'}>{role === ROLES.OFFICE_HEAD ? 'Publish' : 'Save'}</Button> : null}
-          {actions.correct ? <Button variant="secondary" disabled={Boolean(busy)} onClick={() => { setReasonProblem(''); setConfirm('correct'); }} data-testid="report-correct">Correct with a new version</Button> : null}
+          {editable ? <Button variant="secondary" disabled={Boolean(busy) || saving} onClick={onCancel} data-testid="report-cancel">Cancel</Button> : null}
+          {role === ROLES.OFFICE_HEAD && report.status === 'PREVIEW' && <Button variant="save" disabled={Boolean(busy) || saving} onClick={onSave} data-testid="report-save">Save</Button>}
+          {editable ? <Button variant={role === ROLES.OFFICE_HEAD ? 'primary' : 'save'} disabled={Boolean(busy) || saving} loading={saving} onClick={role === ROLES.OFFICE_HEAD ? onPublish : onSave} data-testid={role === ROLES.OFFICE_HEAD ? 'report-publish' : 'report-save'}>{role === ROLES.OFFICE_HEAD ? 'Publish' : 'Save'}</Button> : null}
           <DownloadReportMenu onCsv={actions.csv ? doCsv : null} onXlsx={actions.xlsx ? doXlsx : null} onDocx={actions.docx ? doDocx : null} onPrint={actions.print ? () => window.print() : null} disabled={Boolean(busy) || saving} />
         </div>
       </div>
@@ -98,7 +94,10 @@ export default function ReportDetail({ report, role, onOpen, onSave, onPublish, 
         </div>
       ) : null}
 
-      {/* On-screen view: a clean app page focused on the data, not the formal document. */}
+      {manage && report.supersedes_report_id && banner?.kind !== 'correction' && (
+        <button type="button" className="btn-link print:hidden" onClick={() => onOpen({ report_id: report.supersedes_report_id })}>Open previous version</button>
+      )}
+      {itemized ? <TransactionFormatPreview entry={{ source: 'office', report }} /> : <>
       <header className="card space-y-3 p-4 sm:p-6 print:hidden" data-testid="report-page-header">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
@@ -113,6 +112,7 @@ export default function ReportDetail({ report, role, onOpen, onSave, onPublish, 
           <div><dt className="inline font-semibold">Date created: </dt><dd className="inline" data-testid="report-date-created">{formatDateTime(report.generated_at) || '—'}</dd></div>
           {report.published_at ? <div><dt className="inline font-semibold">Published: </dt><dd className="inline" data-testid="report-published-by">{role !== ROLES.OFFICE_STAFF ? publishedByText(report) : formatDateTime(report.published_at)}</dd></div> : null}
         </dl>
+        <p className="text-sm">{reportFormatLabel(report.figures?.report_format)}{alternate && !itemized && ' · Service performance summary only'}</p>
         {report.private_copy
           ? <p className="font-semibold text-amber-800" data-testid="report-private-copy">Your private copy: only you can see it. It is not an official report and is never published.</p>
           : report.status === 'DRAFT' ? <p className="font-semibold text-amber-800">Draft: the figures are not official until the report is published.</p> : null}
@@ -121,7 +121,7 @@ export default function ReportDetail({ report, role, onOpen, onSave, onPublish, 
 
       <div className="card space-y-4 p-4 sm:p-6 print:hidden" data-testid="report-onscreen-body">
         <FiguresTable report={report} />
-        <RatingsSection officeId={report.office_id} serviceId={report.service_id} from={report.from} to={report.to} />
+        <RatingsSection snapshot={ratings} officeId={report.office_id} serviceId={report.service_id} from={report.from} to={report.to} />
         <details className="rounded-lg border border-line bg-surface-muted p-3 text-sm text-ink-muted" data-testid="report-notes">
           <summary className="cursor-pointer font-semibold text-ink">Report notes</summary>
           <div className="mt-2"><ReportNotesList report={report} /></div>
@@ -130,9 +130,11 @@ export default function ReportDetail({ report, role, onOpen, onSave, onPublish, 
 
       {/* The official printed document: shown only in Print / Save as PDF (see .report-print-area and @page report in globals.css). */}
       <article className="report-print-area hidden card space-y-4 p-6 print:block" data-testid="report-sheet">
+        <ReportPrintLayout />
         <header className="border-b border-slate-200 pb-3">
           <h2 className="title-section">Office Accomplishment Report</h2>
           <p className="text-sm font-semibold">{officeReportScope(report)}</p>
+          {alternate && <p className="text-sm">Service performance summary only</p>}
         </header>
         <dl className="grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
           <div><dt className="inline font-semibold">Period: </dt><dd className="inline">{periodSentence(report)}</dd></div>
@@ -144,17 +146,11 @@ export default function ReportDetail({ report, role, onOpen, onSave, onPublish, 
         </dl>
         <FiguresTable report={report} />
         {/* One Service rating line directly under the table; the printed page carries no notes list (they stay on screen under "Report notes"). */}
-        <RatingsSection officeId={report.office_id} serviceId={report.service_id} from={report.from} to={report.to} compact />
+        <RatingsSection snapshot={ratings} officeId={report.office_id} serviceId={report.service_id} from={report.from} to={report.to} compact />
         <SignatureLines allOffices={report.office_id === null} />
       </article>
+      </>}
 
-      <ConfirmDialog open={confirm === 'correct'} title="Correct with a new version" confirmLabel="Start new version" busy={busy === 'correct'} busyLabel="Starting…" onConfirm={doCorrect} onCancel={() => setConfirm(null)}
-        message="This starts a draft with fresh figures. The published version stays official until you publish the new one.">
-        <RequiredLegend />
-        <label htmlFor="report-reason" className="label mt-3">Reason for the correction<RequiredMark /></label>
-        <textarea id="report-reason" className="input" aria-required="true" rows={3} maxLength={REASON_MAX} value={reason} onChange={(e) => setReason(e.target.value)} aria-invalid={Boolean(reasonProblem)} aria-describedby={reasonProblem ? 'report-reason-error' : undefined} />
-        <FieldError id="report-reason-error">{reasonProblem}</FieldError>
-      </ConfirmDialog>
     </div>
   );
 }

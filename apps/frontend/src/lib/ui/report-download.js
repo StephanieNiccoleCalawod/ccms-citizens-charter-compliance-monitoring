@@ -5,7 +5,8 @@
 //   title, factPairs, notes, signature  the words around the table, the same as the printed sheet.
 // Word uses the shared portrait layout with the PUP letterhead (ccms-shared/report-docx).
 import { buildReportDocument } from 'ccms-shared/report-docx';
-import { peopleReportAllOffices, peopleReportTable, transactionReportTable } from 'ccms-shared/report-tables';
+import { peopleReportAllOffices, peopleReportTable, sectionLines, sectionWorkbook, transactionExportSections, transactionReportTable } from 'ccms-shared/report-tables';
+import { reportFormatLabel } from 'ccms-shared/report-formats';
 import { formatDateRange, formatDateTime } from './date-format.js';
 import { myLogNotedByTitle, myLogPreparedByText, myLogResultCounts, myLogShowNotedBy } from './my-log.js';
 import { peopleScopeText, SEED_NOTE, complaintsNote, COMPLAINT_SCOPE_NOTE } from './people-report.js';
@@ -29,18 +30,30 @@ export function personExport(report, { officeName, personName, generatedBy, stat
   };
 }
 
-export function transactionExport(report, { officeName, status } = {}) {
-  const h = report.header ?? {}, totals = report.totals ?? {}, counts = myLogResultCounts(report);
-  const table = transactionReportTable(report);
+export function transactionExport(report, { officeName, status, publishedAt } = {}) {
+  const h = report.header ?? {};
+  const sections = transactionExportSections(report, false);
+  const table = sections ? null : transactionReportTable(report);
   const draft = status === 'DRAFT';
-  const factPairs = [['Period', formatDateRange(h.from, h.to)], ['Date created', formatDateTime(h.generated_at) || '—'],
-    ['Transactions', totals.transactions ?? 0], ['Completed', totals.completed ?? 0], ['On time', counts.on_time], ['Early', counts.early], ['Late', counts.late],
-    ['Cancelled', totals.cancelled ?? 0], ['Still open', totals.open ?? 0]];
+  const periodFacts = [['Period', formatDateRange(h.from, h.to)], ['Date created', formatDateTime(h.generated_at) || '—']];
+  const factPairs = [...periodFacts];
+  if (sections) {
+    factPairs.unshift(['Report Format', reportFormatLabel(report.report_format)]);
+    factPairs.push(['Status', { DRAFT: 'Draft', PUBLISHED: 'Published' }[status] ?? 'Unsaved preview']);
+    if (publishedAt) factPairs.push(['Published', formatDateTime(publishedAt)]);
+  } else {
+    const totals = report.totals ?? {};
+    const counts = myLogResultCounts(report);
+    factPairs.push(['Transactions', totals.transactions ?? 0], ['Completed', totals.completed ?? 0], ['On time', counts.on_time],
+      ['Early', counts.early], ['Late', counts.late], ['Cancelled', totals.cancelled ?? 0], ['Still open', totals.open ?? 0]);
+  }
   return {
     title: h.title ?? 'Transaction Report', subtitle: officeName || '', draft,
-    factPairs, facts: [...(officeName ? [officeName] : []), ...facts(factPairs.slice(0, 2)), ...(draft ? ['Draft'] : []), ...facts(factPairs.slice(2))],
+    sections,
+    factPairs,
+    facts: [...(officeName ? [officeName] : []), ...(sections ? facts(factPairs) : [...facts(periodFacts), ...(draft ? ['Draft'] : []), ...facts(factPairs.slice(2))])],
     notices: [draft ? 'Draft: this report has not been published.' : null],
-    table, headings: table.headings, rows: table.rows.map((r) => r.cells), emptyText: 'No transactions in this period.',
+    table, headings: table?.headings, rows: table?.rows.map((r) => r.cells), emptyText: 'No transactions in this period.',
     notes: [report.basis].filter(Boolean),
     signature: { preparedBy: myLogPreparedByText(report) ?? '', notedBy: myLogNotedByTitle(report) ?? '', showNotedBy: myLogShowNotedBy(report) },
   };
@@ -56,6 +69,7 @@ export function serviceDetailExport(report) {
 
 /** The CSV/Excel lines: title and facts, a blank line, the table, any extra table, a blank line, the notes. */
 export function exportLines(data) {
+  if (data.sections) return [[data.title], ...data.facts.map((v) => [v]), ...sectionLines(data.sections).map((l) => l.values), [], ...data.notes.map((v) => [v])];
   return [[data.title], ...data.facts.map((fact) => [fact]), [], data.headings, ...data.rows, ...(data.extraTables ?? []).flatMap((table) => [[], [table.title], table.headings, ...table.rows]), [], ...data.notes.map((note) => [note])];
 }
 export function exportCsv(data) {
@@ -71,7 +85,7 @@ export function exportCsv(data) {
 export function exportDocxSpec(data) {
   return {
     title: data.title, subtitle: data.subtitle, documentTitle: [data.title, data.subtitle].filter(Boolean).join(' - '),
-    facts: data.factPairs, notices: data.notices, table: data.table, emptyText: data.emptyText, notes: data.notes, signature: data.signature,
+    sections: data.sections, landscape: Boolean(data.sections), facts: data.factPairs, notices: data.notices, table: data.table, emptyText: data.emptyText, notes: data.notes, signature: data.signature,
   };
 }
 
@@ -79,12 +93,16 @@ export async function exportBlob(data, kind) {
   if (kind === 'csv') return new Blob([exportCsv(data)], { type: 'text/csv;charset=utf-8' });
   if (kind === 'xlsx') {
     const { default: writeExcelFile } = await import('write-excel-file/browser');
+    if (data.sections) {
+      const { rows, options } = sectionWorkbook(data.sections, [[data.title], ...data.facts.map((v) => [v])], data.notes);
+      return writeExcelFile(rows, options).toBlob();
+    }
     const rows = exportLines(data).map((line) => line.map((value) => ({ type: String, value: String(value ?? '') })));
     return writeExcelFile(rows, { sheet: 'Report', columns: data.headings.map(() => ({ width: 24 })) }).toBlob();
   }
   if (kind === 'docx') {
     const docx = await import('docx');
-    if (data.table) return docx.Packer.toBlob(buildReportDocument(docx, exportDocxSpec(data)));
+    if (data.table || data.sections) return docx.Packer.toBlob(buildReportDocument(docx, exportDocxSpec(data)));
     // The Service Detail Report (not offered in the Generate Report menu) keeps its plain layout, in portrait.
     const { Document, Packer, Paragraph, Table, TableRow, TableCell, WidthType, PageOrientation } = docx;
     const para = (text) => new Paragraph(String(text ?? ''));

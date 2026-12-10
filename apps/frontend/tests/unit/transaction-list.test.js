@@ -294,7 +294,7 @@ describe('the Transactions page matches the other CCMS admin pages (source check
     assert.ok(!page.includes('>Result</Th>'), 'DEF-04: no Result column');
     assert.ok(page.includes('data-testid="tx-outcome"') && page.includes('<StatusBadge'), 'the status badge and outcome line stay');
     assert.doesNotMatch(page, /COMPLIANCE_LABELS|complianceState/);
-    for (const head of ['Tracking number', 'Counter', 'Status', 'Started', 'Ended']) assert.ok(page.includes(`<Th className="whitespace-nowrap">${head}</Th>`), head);
+    for (const head of ['Tracking number', 'Counter', 'Status', 'Started', 'Ended']) assert.ok(page.includes(`<Th>${head}</Th>`), head);
     assert.ok(page.includes('minWidth="56rem"'));
     assert.ok(page.includes('<Th className="min-w-40">Service</Th>') && page.includes('<Th className="min-w-36">Office</Th>'));
   });

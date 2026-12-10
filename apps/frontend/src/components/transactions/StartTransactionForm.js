@@ -4,7 +4,7 @@ import { isSelectable, recordOption } from '../../lib/ui/record-status.js';
 import RecordOption from '../forms/RecordOption.js';
 import SubmitButton from '../../components/ui/SubmitButton.js';
 import { showActionFailure, showActionSuccess, showInvalidForm } from '../../lib/ui/action-result.js';
-import { FieldError, RequiredLegend, RequiredMark } from '../forms/Field.js';
+import { FieldError, RequiredMark } from '../forms/Field.js';
 import SearchableSelect from '../forms/SearchableSelect.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { notify } from '../../lib/ui/notify.js';
@@ -650,7 +650,6 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
     <form className={embedded ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4'} noValidate onSubmit={submit} aria-label="Add transaction">
       {/* In the modal this is the only part that scrolls; the actions below stay put in their own footer. */}
       <div className={embedded ? 'min-h-0 flex-1 space-y-5 overflow-y-auto overflow-x-hidden px-6 pb-6 pt-5' : 'space-y-4'}>
-      <RequiredLegend />
       {services.error ? <StatusBanner variant="error" message={services.error} /> : null}
       {settings.error ? <StatusBanner variant="error" message={settings.error} /> : null}
       {banner ? (

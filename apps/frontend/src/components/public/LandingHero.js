@@ -31,7 +31,7 @@ export default function LandingHero() {
               <span className="mt-1 block text-xs font-semibold leading-tight text-white/75">Citizen’s Charter Monitoring and Compliance System</span>
             </span>
           </Link>
-          <Link href="/login" className="shrink-0 rounded-lg border border-gold px-3 py-2 text-sm font-semibold text-gold transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold sm:px-5 sm:py-2.5">
+          <Link href="/login" className="shrink-0 rounded-lg border border-white px-3 py-2 text-sm font-semibold text-white transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white sm:px-5 sm:py-2.5">
             Staff Login
           </Link>
         </div>
@@ -41,7 +41,7 @@ export default function LandingHero() {
         {/* The pylon is at 65% across the photo. From the tablet size up the photo is 129% as wide as the screen (the extra is cropped on the right), which puts the pylon about 84% across, clear of the text. */}
         <div className="absolute inset-0 -z-10" aria-hidden="true">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/Background.jpg" alt="" data-testid="hero-photo" className="h-full w-full object-cover object-[70%_50%] md:w-[129%] md:max-w-none md:object-[65%_25%]" />
+          <img src="/Background.jpg" alt="" data-testid="hero-photo" className="h-full w-full object-cover object-[70%_60%] md:w-[129%] md:max-w-none md:object-[65%_40%]" />
           <div className="absolute inset-0 bg-gradient-to-r from-[#570D12]/85 via-[#570D12]/50 to-transparent" />
           <div className="absolute inset-0 bg-gradient-to-b from-[#570D12]/20 via-transparent to-[#570D12]/30" />
         </div>
@@ -87,7 +87,7 @@ export default function LandingHero() {
             </Link>
             <Link
               href={DIRECTORY_PATH}
-              className="inline-flex items-center gap-2.5 rounded-xl border border-white/25 bg-white/[0.04] px-5 py-3 text-[15px] font-bold text-white transition hover:border-white/40 hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-[#570D12]"
+              className="inline-flex items-center gap-2.5 rounded-xl border border-white bg-transparent px-5 py-3 text-[15px] font-bold text-white transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-[#570D12]"
             >
               Browse all services
               <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -102,7 +102,7 @@ export default function LandingHero() {
             <Link
               href="/complaint/status"
               data-testid="hero-complaint-status"
-              className="inline-flex items-center gap-1 font-semibold text-white/90 transition hover:text-gold hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-[#570D12]"
+              className="inline-flex items-center gap-1 font-semibold text-gold transition hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-[#570D12]"
             >
               Check complaint status <span aria-hidden="true">&rarr;</span>
             </Link>

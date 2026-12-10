@@ -30,6 +30,14 @@ describe('report list filters', () => {
     assert.equal(reportListFilters({ reportType: 'person' }, { role: ROLES.OFFICE_HEAD, officeId: 'mine' }).reportType, '');
   });
 
+  it('treats a previously saved Superseded filter as All', () => {
+    for (const role of [ROLES.SUPER_ADMIN, ROLES.OFFICE_HEAD, ROLES.EXECUTIVE, ROLES.OFFICE_STAFF]) {
+      assert.equal(reportListFilters({ status: 'SUPERSEDED' }, { role }).status, '');
+    }
+    const page = readFileSync(new URL('../../src/components/reports/ReportsPage.js', import.meta.url), 'utf8');
+    assert.match(page, /value !== 'SUPERSEDED'/);
+  });
+
   it('renders both controls only for managers and resets pagination without clearing the other filters', () => {
     const page = readFileSync(new URL('../../src/components/reports/ReportsPage.js', import.meta.url), 'utf8');
     assert.match(page, /\{manage \? \([\s\S]*?id="report-office-filter"[\s\S]*?id="report-type-filter"/);

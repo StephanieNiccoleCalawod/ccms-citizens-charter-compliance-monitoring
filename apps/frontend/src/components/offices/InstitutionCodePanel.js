@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import ConfirmDialog from '../dialogs/ConfirmDialog.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
-import { FieldError, RequiredLegend, RequiredMark } from '../forms/Field.js';
+import { FieldError, RequiredMark } from '../forms/Field.js';
 import { CATALOGUE_SETTINGS_API } from '../../lib/api/catalogue.js';
 import { apiFetch } from '../../lib/auth/session.js';
 import { institutionCodeProblem, institutionSaveError } from '../../lib/ui/office-code.js';
@@ -71,7 +71,6 @@ export default function InstitutionCodePanel({ settings, onRetry, onSaved }) {
         </div>
       ) : (
         <form onSubmit={ask} noValidate className="mt-3">
-          <RequiredLegend />
           <p className="text-sm text-slate-600">
             The institution code has not been set yet. Set it before adding offices: it becomes the first part of every office code, for example <span className="font-semibold">PUP-OSAS</span>.
           </p>

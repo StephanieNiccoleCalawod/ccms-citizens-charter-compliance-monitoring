@@ -9,7 +9,7 @@ import { saveFailureMessage, savedMessage } from '../../lib/ui/save-feedback.js'
 import SearchInput from '../../components/forms/SearchInput.js';
 import FilterBar from '../../components/forms/FilterBar.js';
 import Button from '../../components/ui/Button.js';
-import { RequiredLegend, RequiredMark } from '../../components/forms/Field.js';
+import { RequiredMark } from '../../components/forms/Field.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ROLES } from 'ccms-shared/roles';
 import AppShell from '../../components/layout/AppShell.js';
@@ -291,7 +291,6 @@ export function OfficesManager() {
       >
         {form ? (
           <form id="office-form" onSubmit={save} className="space-y-4">
-            <RequiredLegend />
             <OfficeCodeField
               prefix={prefix}
               currentCode={form.currentCode}

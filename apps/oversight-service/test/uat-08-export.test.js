@@ -83,9 +83,9 @@ test('UAT-08 Word file is a real portrait docx laid out like the printed report:
 test('UAT-08 Whole Office in Word: each service names its office, the scope is Whole Office and the Super Admin prepares it', async () => {
   const whole = { ...REPORT, office_id: null, office_name: null, figures: { ...REPORT.figures, services: [{ ...REPORT.figures.services[0], service_name: 'Transcript', office_name: 'Registrar' }] } };
   const xml = unzip(await reportToDocx(whole))['word/document.xml'];
-  for (const line of ['Whole Office', 'Registrar — Transcript', 'Super Admin']) assert.ok(xml.includes(line), line);
+  for (const line of ['All Offices', 'Registrar', 'Transcript', 'Super Admin']) assert.ok(xml.includes(line), line);
   const { rows } = reportTable(whole);
-  assert.deepEqual([rows[0][0], rows.at(-1)[0]], ['Registrar', 'Whole Office'], 'CSV/Excel name each service office, and the total row the Whole Office scope');
+  assert.deepEqual([rows[0][0], rows.at(-1)[0]], ['Registrar', 'All Offices'], 'CSV/Excel name each service office, and the total row the all-offices scope');
 });
 
 test('UAT-08 dates and times are written as the screen writes them (Manila) and a draft says it is not official', async () => {

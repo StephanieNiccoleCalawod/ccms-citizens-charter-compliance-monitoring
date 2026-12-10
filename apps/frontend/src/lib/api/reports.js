@@ -21,6 +21,8 @@ import { toQuery } from './client.js';
 export const REPORTS_API = '/api/logs/reports';
 const one = (id) => `${REPORTS_API}/${encodeURIComponent(id)}`;
 const PERSONAL_REPORTS_API = `${REPORTS_API}/personal`;
+export const previewStaffTransactions = ({ from, to, reportFormat }, fetcher = apiFetch) =>
+  fetcher(PERSONAL_REPORTS_API, { method: 'POST', body: { kind: 'transaction', preview: true, from, to, reportFormat } });
 // UAT-05: GET /api/logs/reports/service-detail?office_id=&service_id=&months=1|3|6 (or period/term/school_year)[&format=csv].
 export const SERVICE_DETAIL_API = `${REPORTS_API}/service-detail`;
 
@@ -33,7 +35,11 @@ export const listReports = ({ officeId, reportType, periodType, status, page, pa
   fetcher(`${REPORTS_API}${toQuery({ office_id: officeId, report_type: reportType, period_type: periodType, status, page, page_size: pageSize })}`);
 export const getReport = (id, fetcher = apiFetch) => fetcher(one(id));
 export const deleteReport = (id, fetcher = apiFetch) => fetcher(one(id), { method: 'DELETE' });
-export const publishReport = (id, fetcher = apiFetch) => fetcher(`${one(id)}/publish`, { method: 'POST', body: { confirm: true } });
+export function publishSavedSnapshot({ reportId, personal = false, expectedSnapshotId }, fetcher = apiFetch) {
+  const path = personal ? `${PERSONAL_REPORTS_API}/${encodeURIComponent(reportId)}` : one(reportId);
+  return fetcher(`${path}/publish`, { method: 'POST', body: { confirm: true, ...(expectedSnapshotId !== undefined ? { expectedSnapshotId } : {}) } });
+}
+export const publishReport = (id, fetcher = apiFetch) => publishSavedSnapshot({ reportId: id }, fetcher);
 export const startNewVersion = (id, reason, fetcher = apiFetch) => fetcher(`${one(id)}/new-version`, { method: 'POST', body: { reason } });
 
 const EXPORT_FORMAT_LABEL = Object.freeze({ csv: 'CSV', xlsx: 'Excel file', docx: 'Word document' });
@@ -103,16 +109,16 @@ export const getPeopleReport = ({ scope, wholeOffice, officeId, personId, from, 
 // instead. `kind` tells Report by Person ('person', the default) apart from the Transaction Report ('transaction'
 // - window-gated at Publish, see getSubmissionWindow/setSubmissionWindow below); an existing `reportId` resaves
 // that exact draft (retry-safe - see the backend's savePersonalDraft) instead of creating a new one.
-export const createPersonalReport = ({ from, to, kind, reportId } = {}, fetcher = apiFetch) =>
+export const createPersonalReport = ({ from, to, kind, reportId, previewToken } = {}, fetcher = apiFetch) =>
   fetcher(PERSONAL_REPORTS_API, {
     method: 'POST',
-    body: { from, to, ...(kind ? { kind } : {}), ...(reportId ? { reportId } : {}) },
+    body: previewToken ? { previewToken } : { from, to, ...(kind ? { kind } : {}), ...(reportId ? { reportId } : {}) },
   });
-export const listPersonalReports = ({ kind, status, from, to, page, pageSize } = {}, fetcher = apiFetch) =>
-  fetcher(`${PERSONAL_REPORTS_API}${toQuery({ kind, status, from, to, page, page_size: pageSize })}`);
+export const listPersonalReports = ({ kind, status, from, to, page, pageSize, metadataOnly } = {}, fetcher = apiFetch) =>
+  fetcher(`${PERSONAL_REPORTS_API}${toQuery({ kind, status, from, to, page, page_size: pageSize, metadata_only: metadataOnly || undefined })}`);
 export const getPersonalReport = (id, fetcher = apiFetch) => fetcher(`${PERSONAL_REPORTS_API}/${encodeURIComponent(id)}`);
 export const deletePersonalReport = (id, fetcher = apiFetch) => fetcher(`${PERSONAL_REPORTS_API}/${encodeURIComponent(id)}`, { method: 'DELETE' });
-export const publishPersonalReport = (id, fetcher = apiFetch) => fetcher(`${PERSONAL_REPORTS_API}/${encodeURIComponent(id)}/publish`, { method: 'POST', body: { confirm: true } });
+export const publishPersonalReport = (id, fetcher = apiFetch) => publishSavedSnapshot({ reportId: id, personal: true }, fetcher);
 
 // The staff submission window (Opens at / Closes at, per office): Super Admin (any office, or Whole Office) or
 // Office Head (their own office) manage it; Office Staff only reads it, to know when Publish on their own Transaction Report is open.

@@ -277,4 +277,14 @@ export const SeededComplaint = new EntitySchema({
   },
 });
 
-export const entities = [SeedEnrichmentRun, SeededComplaint, AuditLog, AnalyticsTransaction, AnalyticsBackfillState, AnalyticsTombstone, Complaint, ComplaintEmail, RateLimitHit, Report, PersonalReport, SubmissionWindow, NotificationRead];
+export const ReportPreview = new EntitySchema({
+  name: 'ReportPreview', tableName: 'report_previews', columns: {
+    tokenHash: { name: 'token_hash', type: 'varchar', length: 64, primary: true, primaryKeyConstraintName: 'report_previews_pkey' },
+    actorId: { name: 'actor_id', type: 'uuid' },
+    report: { type: 'jsonb' },
+    expiresAt: { name: 'expires_at', type: 'timestamptz' },
+  },
+  indices: [{ name: 'report_previews_expires_idx', columns: ['expiresAt'] }],
+});
+
+export const entities = [SeedEnrichmentRun, SeededComplaint, AuditLog, AnalyticsTransaction, AnalyticsBackfillState, AnalyticsTombstone, Complaint, ComplaintEmail, RateLimitHit, Report, PersonalReport, SubmissionWindow, NotificationRead, ReportPreview];

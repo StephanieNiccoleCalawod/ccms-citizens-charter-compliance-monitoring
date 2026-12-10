@@ -461,7 +461,7 @@ export function LateRiskTable({
     {
       key: 'tracking_no',
       header: 'Tracking # & Service',
-      width: '30%',
+      width: '28%',
       sortable: true,
       render: (row) => (
         <div className="min-w-0 space-y-0.5 whitespace-normal">
@@ -481,14 +481,14 @@ export function LateRiskTable({
     {
       key: 'risk',
       header: 'Chance of being late',
-      width: '15%',
+      width: '19%',
       sortable: true,
       render: (row) => <RiskScorePill row={row} showProbability={showProbability} />,
     },
     {
       key: 'consumed',
       header: 'Share of Charter time used',
-      width: '25%',
+      width: '23%',
       sortable: true,
       render: (row) => {
         const m = deriveLateRiskItemMetrics(row);
@@ -528,7 +528,7 @@ export function LateRiskTable({
     {
       key: 'minutes',
       header: 'Working time left',
-      width: '14%',
+      width: '17%',
       align: 'right',
       sortable: true,
       render: (row) => {
@@ -549,7 +549,7 @@ export function LateRiskTable({
     {
       key: 'action',
       header: 'Action',
-      width: '16%',
+      width: '13%',
       align: 'right',
       render: (row) => {
         if (!row.can_open) {
@@ -592,7 +592,7 @@ export function LateRiskTable({
       }
       emptyActionLabel={emptyFiltered && onClearFilters ? 'Clear Filters' : null}
       onEmptyAction={emptyFiltered ? onClearFilters : null}
-      minWidth="36rem"
+      minWidth="65rem"
       sort={sort}
       onSortChange={changeSort}
     />

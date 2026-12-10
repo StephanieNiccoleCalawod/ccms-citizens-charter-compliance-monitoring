@@ -26,6 +26,14 @@ async function getJson(url, authorization, fetchImpl) {
   }
 }
 
+export async function fetchReportOfficeName(officeId, { authorization, env = process.env, fetchImpl = fetch } = {}) {
+  const base = coreBaseUrl(env);
+  if (!base) throw unavailable('CORE_URL is not configured');
+  const offices = await getJson(`${base}/offices`, authorization, fetchImpl);
+  if (!Array.isArray(offices?.items)) throw unavailable('invalid office catalogue');
+  return offices.items.find((item) => String(item.office_id).toLowerCase() === String(officeId).toLowerCase())?.office_name ?? null;
+}
+
 /**
  * { officeName, services: Map(service_id -> service_name) } for one office, or for every office at once when
  * `officeId` is null (Super Admin's "Whole Office" report) - the frontend already shows a null office_id as
@@ -36,12 +44,7 @@ async function getJson(url, authorization, fetchImpl) {
 export async function fetchNames({ officeId, authorization, includeInactive = false, env = process.env, fetchImpl = fetch }) {
   const base = coreBaseUrl(env);
   if (!base) throw unavailable('CORE_URL is not configured');
-  let officeName = null;
-  if (officeId) {
-    const offices = await getJson(`${base}/offices`, authorization, fetchImpl);
-    if (!Array.isArray(offices?.items)) throw unavailable('invalid office catalogue');
-    officeName = (offices.items ?? []).find((item) => String(item.office_id).toLowerCase() === String(officeId).toLowerCase())?.office_name ?? null;
-  }
+  const officeName = officeId ? await fetchReportOfficeName(officeId, { authorization, env, fetchImpl }) : null;
   const services = new Map();
   const serviceOffices = new Map();
   for (let page = 1; ; page += 1) {

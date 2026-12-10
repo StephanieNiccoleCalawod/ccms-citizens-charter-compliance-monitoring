@@ -71,6 +71,13 @@ describe('reports calls', () => {
 });
 
 describe('reports rules', () => {
+  it('validates the optional format and preserves it for standard, custom and academic periods', () => {
+    assert.throws(() => buildGenerateBody({ officeId: 'o', reportFormat: 'unknown' }), /Invalid report format/);
+    for (const periodType of ['weekly', 'custom', 'term:semester1', 'year:2026-2027']) {
+      assert.equal(buildGenerateBody({ officeId: 'o', periodType, reportFormat: 'combined' }).reportFormat, 'combined');
+    }
+    assert.ok(!('reportFormat' in buildGenerateBody({ officeId: 'o' })));
+  });
   it('defaults to half-year and sends the selected date for a monthly draft', () => {
     assert.deepEqual(buildGenerateBody({ officeId: 'o' }), { officeId: 'o', periodType: 'half_year' });
     assert.deepEqual(buildGenerateBody({ officeId: 'o', periodType: 'monthly', date: '' }), { officeId: 'o', periodType: 'monthly' });
@@ -108,7 +115,7 @@ describe('reports rules', () => {
       assert.equal(a.publish, false); assert.equal(a.correct, false); assert.equal(a.csv, true);
     }
     assert.equal(reportActions({ status: 'DRAFT' }, ROLES.OFFICE_HEAD).publish, true);
-    assert.equal(reportActions({ status: 'PUBLISHED' }, ROLES.OFFICE_HEAD).correct, true);
+    assert.equal(reportActions({ status: 'PUBLISHED' }, ROLES.OFFICE_HEAD).correct, false);
     assert.equal(reportActions({ status: 'PUBLISHED' }, ROLES.OFFICE_HEAD).publish, false);
     // The Super Admin generates, saves its own copy and downloads; it never publishes or corrects.
     const admin = reportActions({ status: 'PUBLISHED' }, ROLES.SUPER_ADMIN);
@@ -135,12 +142,13 @@ describe('reports rules', () => {
     assert.equal(periodText(REPORT), 'July 1 – December 31, 2026');
   });
   it('server codes become plain sentences', () => {
-    assert.match(failureMessage({ code: 'REPORT_ALREADY_PUBLISHED' }), /new version/);
+    assert.match(failureMessage({ code: 'REPORT_ALREADY_PUBLISHED' }), /already has a published report/);
     assert.match(failureMessage({ code: 'CORE_UNAVAILABLE' }), /Nothing was saved/);
     assert.equal(failureMessage({ code: 'NO_TRANSACTIONS' }), 'No transactions found for the selected period.');
     const combined = officeReportTable({ office_id: null, figures: { services: [{ service_id: 's', office_name: 'Office A', service_name: 'Certificate', received: 1 }], total: { received: 1 } } }).rows;
-    assert.equal(combined[0].cells[0], 'Office A — Certificate');
-    assert.equal(combined[0].cells[1], combined[1].cells[1]);
+    assert.equal(combined[0].cells[0], 'Office A');
+    assert.equal(combined[1].cells[0], 'Certificate');
+    assert.equal(combined[1].cells[1], combined[2].cells[1]);
     assert.match(failureMessage({ status: 403 }), /permission/);
   });
 
@@ -220,8 +228,8 @@ describe('reports menu and screens', () => {
     assert.match(view, /data-testid="transaction-report-save-draft"/);
     assert.match(view, /data-testid="transaction-report-publish"/);
     assert.match(view, /data-testid="transaction-report-publish-status"/);
-    assert.match(view, /createPersonalReport\(\{ from, to, kind: 'transaction'/);
-    assert.match(view, /publishPersonalReport\(active\.reportId\)/);
+    assert.match(view, /createPersonalReport\(\{ previewToken: report\.preview_token \}\)/);
+    assert.match(view, /publishSavedSnapshot\(\{ reportId: active\.reportId, personal: true, expectedSnapshotId: report\.snapshot_id/);
     assert.match(view, /submissionWindowStatus/);
     assert.doesNotMatch(view, /transaction-submission-window/);
     assert.doesNotMatch(view, /Staff submission window/);
@@ -249,7 +257,7 @@ describe('reports menu and screens', () => {
     assert.match(css, /@utility btn-outline \{\s*@apply btn border border-pup-maroon bg-transparent text-pup-maroon/s);
     assert.match(form, /getSubmissionWindow\(officeId\)/);
     assert.match(form, /isSuperAdmin \? \(/);
-    assert.match(form, /<option value="">Choose an office<\/option>\s*<option value=\{WHOLE_OFFICE\}>Whole Office<\/option>/);
+    assert.match(form, /<option value="">Choose an office<\/option>\s*<option value=\{WHOLE_OFFICE\}>All Offices<\/option>/);
     assert.match(form, /WHOLE_OFFICE_WINDOW_HINT/);
     assert.match(form, /data-testid="sw-office-readonly"/);
     assert.match(form, /grid grid-cols-1 gap-4 sm:grid-cols-2/);
@@ -301,7 +309,7 @@ describe('the on-screen report and the official printed document are separate la
     assert.match(sheet, /<FiguresTable report=\{report\} \/>/, 'the same table as on screen (one shared column definition)');
     assert.match(sheet, /Date created: /);
     assert.doesNotMatch(detail, /Generated: /);
-    assert.match(sheet, /<RatingsSection officeId=\{report\.office_id\} serviceId=\{report\.service_id\} from=\{report\.from\} to=\{report\.to\} compact \/>/, "service ratings as one compact line in print, for the report's office, service and period");
+    assert.match(sheet, /<RatingsSection snapshot=\{ratings\} officeId=\{report\.office_id\} serviceId=\{report\.service_id\} from=\{report\.from\} to=\{report\.to\} compact \/>/, "service ratings as one compact line in print, for the report's office, service and period");
     assert.match(detail, /serviceId=\{report\.service_id\} from=\{report\.from\} to=\{report\.to\}/, "ratings use the report's own service and dates");
     assert.match(sheet, /<SignatureLines allOffices=\{report\.office_id === null\} \/>/);
     // The letterhead itself is mounted once in layout.js (not inside each report), so it keeps repeating on

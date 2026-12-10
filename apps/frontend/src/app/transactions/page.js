@@ -251,13 +251,13 @@ function TransactionList({ user }) {
           busy={state.loading}
           head={
             <tr>
-              <Th className="whitespace-nowrap">Tracking number</Th>
+              <Th>Tracking number</Th>
               <Th className="min-w-40">Service</Th>
               <Th className="min-w-36">Office</Th>
-              {readOnly ? null : <Th className="whitespace-nowrap">Counter</Th>}
-              <Th className="whitespace-nowrap">Status</Th>
-              <Th className="whitespace-nowrap">Started</Th>
-              <Th className="whitespace-nowrap">Ended</Th>
+              {readOnly ? null : <Th>Counter</Th>}
+              <Th>Status</Th>
+              <Th>Started</Th>
+              <Th>Ended</Th>
               <Th align="right">Action</Th>
             </tr>
           }

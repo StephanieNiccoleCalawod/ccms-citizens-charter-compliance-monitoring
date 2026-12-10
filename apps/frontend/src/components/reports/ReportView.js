@@ -6,7 +6,7 @@ import { showActionFailure, showActionSuccess } from '../../lib/ui/action-result
 import { notify } from '../../lib/ui/notify.js';
 import { CONFIRM } from '../../lib/ui/tier1-confirm.js';
 import { ROLES } from 'ccms-shared/roles';
-import { createPersonalReport, getMyLog, getPersonalReport, getReport, getSubmissionWindow, publishPersonalReport, publishOfficePreview, publishReport, saveExistingOfficeReport, saveOfficeReport } from '../../lib/api/reports.js';
+import { createPersonalReport, getMyLog, getPersonalReport, getReport, getSubmissionWindow, previewStaffTransactions, publishPersonalReport, publishOfficePreview, publishSavedSnapshot, saveExistingOfficeReport, saveOfficeReport } from '../../lib/api/reports.js';
 import { getCachedOffices } from '../../lib/api/catalogue.js';
 import { peopleReportAllOffices } from 'ccms-shared/report-tables';
 import { failureMessage, submissionWindowStatus } from '../../lib/ui/reports.js';
@@ -53,7 +53,7 @@ function OfficeReportView({ user, entry, router }) {
     if (savingRef.current) return;
     savingRef.current = true; setSaving(true);
     try {
-      const published = report.preview_token ? await publishOfficePreview(report.preview_token) : await publishReport(report.report_id);
+      const published = report.preview_token ? await publishOfficePreview(report.preview_token) : await publishSavedSnapshot({ reportId: report.report_id, expectedSnapshotId: report.figures?.snapshot_id ?? null });
       resetReportsListToFirstPage();
       setViewedReport({ kind: 'office', report: published, generatedBy: entry.generatedBy });
       setReport(published);
@@ -169,10 +169,15 @@ function ServiceDetailReportView({ entry }) {
 }
 
 /** UAT-06: the caller's own transaction log is computed fresh each time and never stored, so only Back and the sheet itself are shown. */
+function staffOfficeName(report, fallback) {
+  return report?.header?.office_name === undefined ? fallback : report.header.office_name || 'Office name unavailable';
+}
+
 function MyLogReportView({ entry }) {
+  const officeName = staffOfficeName(entry.report, entry.officeName);
   return (
     <div className="space-y-4">
-      <MyLogSheet report={entry.report} officeName={entry.officeName} status={entry.persisted?.status} />
+      <MyLogSheet report={entry.report} officeName={officeName} status={entry.persisted?.status} publishedAt={entry.persisted?.publishedAt} />
     </div>
   );
 }
@@ -192,6 +197,7 @@ function StaffTransactionReportView({ entry, router, onPersisted }) {
   const actionRef = useRef(false);
   const [now, setNow] = useState(() => new Date());
   const officeId = report?.header?.office_id;
+  const officeName = staffOfficeName(report, entry.officeName);
   const from = report?.header?.from;
   const to = report?.header?.to;
 
@@ -241,9 +247,9 @@ function StaffTransactionReportView({ entry, router, onPersisted }) {
     setConflictDraftId('');
     setConflictMessage('');
     try {
-      const next = await createPersonalReport({ from, to, kind: 'transaction', reportId: saved?.reportId });
+      const next = saved ? await getPersonalReport(saved.reportId) : await createPersonalReport({ previewToken: report.preview_token });
       updateEntry(next);
-      showActionSuccess({ title: 'Report saved', message: 'Transaction Report saved as a draft.' });
+      showActionSuccess(next.status === 'PUBLISHED' ? { title: 'Report published', message: 'This report has already been published.' } : { title: 'Report saved', message: 'Transaction Report saved as a draft.' });
     } catch (failure) {
       const message = failureMessage(failure);
       if (failure?.code === 'PERSONAL_REPORT_DRAFT_EXISTS' && failure?.details?.existing_report_id) {
@@ -267,10 +273,10 @@ function StaffTransactionReportView({ entry, router, onPersisted }) {
     try {
       let active = saved;
       if (!active) {
-        const created = await createPersonalReport({ from, to, kind: 'transaction' });
+        const created = await createPersonalReport({ previewToken: report.preview_token });
         active = updateEntry(created);
       }
-      const updated = await publishPersonalReport(active.reportId);
+      const updated = await publishSavedSnapshot({ reportId: active.reportId, personal: true, expectedSnapshotId: report.snapshot_id ?? null });
       updateEntry(updated);
       showActionSuccess({ title: 'Report published', message: 'Transaction Report published.' });
     } catch (failure) {
@@ -284,6 +290,11 @@ function StaffTransactionReportView({ entry, router, onPersisted }) {
       actionRef.current = false;
       setAction('');
     }
+  }
+
+  function download(kind) {
+    const data = transactionExport(report, { officeName, status: saved?.status, publishedAt: saved?.publishedAt });
+    downloadReportFile(data, kind).catch(() => setDownloadError('The report could not be downloaded. Please try again.'));
   }
 
   return (
@@ -308,13 +319,13 @@ function StaffTransactionReportView({ entry, router, onPersisted }) {
       ) : null}
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <h1 className="title-page">Transaction Report</h1>
-        <DownloadReportMenu testId="transaction-report-download-menu" disabled={busy} {...Object.fromEntries(['csv', 'xlsx', 'docx'].map((kind) => [`on${kind === 'csv' ? 'Csv' : kind === 'xlsx' ? 'Xlsx' : 'Docx'}`, () => downloadReportFile(transactionExport(report, { officeName: entry.officeName, status: saved?.status }), kind).catch(() => setDownloadError('The report could not be downloaded. Please try again.'))]))} />
+        <DownloadReportMenu testId="transaction-report-download-menu" disabled={busy} onCsv={() => download('csv')} onXlsx={() => download('xlsx')} onDocx={() => download('docx')} />
       </div>
-      <MyLogSheet report={report} officeName={entry.officeName} status={saved?.status} showActions={false} />
+      <MyLogSheet report={report} officeName={officeName} status={saved?.status} publishedAt={saved?.publishedAt} showActions={false} />
       <div className="flex flex-wrap items-center justify-end gap-2 print:hidden">
         <Button variant="secondary" onClick={() => router.push('/reports')} disabled={busy} data-testid="transaction-report-cancel">Cancel</Button>
         {!alreadyPublished ? <>
-          <Button variant="secondary" onClick={saveDraft} loading={action === 'saving'} loadingLabel="Saving…" disabled={busy} data-testid="transaction-report-save-draft">Save as draft</Button>
+          <Button variant="save" onClick={saveDraft} loading={action === 'saving'} loadingLabel="Saving…" disabled={busy} data-testid="transaction-report-save-draft">Save as draft</Button>
           <span className="group relative inline-flex rounded-md focus-visible:outline-2"
             tabIndex={publishReason ? 0 : undefined} role={publishReason ? 'group' : undefined}
             aria-label={publishReason ? 'Publish, unavailable' : undefined}
@@ -371,7 +382,8 @@ export default function ReportView({ user }) {
     () => resolveViewTarget({ personalId, reportId, kindParam, fromParam, toParam }),
     [personalId, reportId, kindParam, fromParam, toParam],
   );
-  const matchedMemory = user.role !== ROLES.EXECUTIVE && target && matchesTarget(memoryEntry, target) ? memoryEntry : null;
+  const sameViewer = Boolean(user.id && memoryEntry?.ownerId === user.id && memoryEntry.role === user.role && memoryEntry.officeId === user.officeId);
+  const matchedMemory = sameViewer && target?.type === 'transaction' && matchesTarget(memoryEntry, target) ? memoryEntry : null;
   const entry = target ? (matchedMemory ?? (remote.key === target.key ? remote.entry : null)) : memoryEntry;
   const needsFetch = Boolean(target && target.type !== 'invalid' && !matchedMemory);
   const loading = needsFetch && remote.key !== target.key;
@@ -405,7 +417,8 @@ export default function ReportView({ user }) {
         const full = await getReport(target.id);
         return { kind: 'office', report: full, generatedBy: user.fullName };
       }
-      const [report, offices] = await Promise.all([getMyLog({ from: target.from, to: target.to }), getCachedOffices().catch(() => [])]);
+      const range = { from: target.from, to: target.to };
+      const [report, offices] = await Promise.all([user.role === ROLES.OFFICE_STAFF ? previewStaffTransactions({ ...range, reportFormat: 'summary' }) : getMyLog(range), getCachedOffices().catch(() => [])]);
       return {
         kind: user.role === ROLES.OFFICE_STAFF ? 'staff-transaction' : 'my-log',
         report,
@@ -429,7 +442,8 @@ export default function ReportView({ user }) {
   if (loadError) return <ErrorBanner message={loadError} />;
   if (loading) return <p role="status" data-testid="report-loading">Loading report…</p>;
 
-  if (!entry || (user.role === ROLES.EXECUTIVE && (!target || entry.kind !== 'office' || entry.report?.status !== 'PUBLISHED'))) {
+  const otherPreview = !target && (entry?.kind === 'office' || entry?.kind === 'staff-transaction') && !sameViewer;
+  if (!entry || otherPreview || (user.role === ROLES.EXECUTIVE && (!target || entry.kind !== 'office' || entry.report?.status !== 'PUBLISHED'))) {
     return (
       <div className="card space-y-3 p-6 text-sm text-slate-600">
         <p>There is no report to show. Generate or open one from the Reports page.</p>
@@ -445,5 +459,5 @@ export default function ReportView({ user }) {
   }
   if (entry.kind === 'staff-transaction') return <MyLogReportView entry={entry} router={router} />;
   if (entry.kind === 'my-log') return <MyLogReportView entry={entry} router={router} />;
-  return <OfficeReportView user={user} entry={entry} router={router} />;
+  return <OfficeReportView key={entry.report?.report_id ?? 'preview'} user={user} entry={entry} router={router} />;
 }

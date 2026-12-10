@@ -13,7 +13,7 @@ export default function ReportViewPage() {
     <AppShell title="Reports" eyebrow={<PageBack href="/reports" data-testid="report-back">Back to reports</PageBack>} subtitle="Office accomplishment reports for a period." allowedRoles={[ROLES.SUPER_ADMIN, ROLES.OFFICE_HEAD, ROLES.EXECUTIVE, ROLES.OFFICE_STAFF]}>
       {(user) => (
         <Suspense fallback={<p role="status">Loading report…</p>}>
-          <ReportView user={user} />
+          <ReportView key={`${user.id}:${user.role}:${user.officeId ?? ''}`} user={user} />
         </Suspense>
       )}
     </AppShell>

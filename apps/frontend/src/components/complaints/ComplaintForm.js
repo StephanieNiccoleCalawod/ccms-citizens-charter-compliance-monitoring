@@ -1,6 +1,6 @@
 'use client';
 
-import { RequiredLegend, RequiredMark } from '../forms/Field.js';
+import { RequiredMark } from '../forms/Field.js';
 import Link from 'next/link';
 import { useRef, useState } from 'react';
 import ErrorBanner from '../feedback/ErrorBanner.js';
@@ -26,7 +26,7 @@ export default function ComplaintForm({ initialTracking = '' }) {
   const privacy = privacyNoticeUrl();
 
   const set = (key) => (event) => setForm((f) => ({ ...f, [key]: event.target.value }));
-  const error = (key) => (errors[key] ? <p id={`c-${key}-error`} className="mt-1 text-xs text-red-700">{errors[key]}</p> : null);
+  const error = (key) => (errors[key] ? <p id={`c-${key}-error`} className="mt-1.5 text-[13px] font-medium text-red-700">{errors[key]}</p> : null);
   const aria = (key) => ({ 'aria-invalid': Boolean(errors[key]), 'aria-describedby': errors[key] ? `c-${key}-error` : undefined });
 
   async function runCheck(event) {
@@ -78,7 +78,7 @@ export default function ComplaintForm({ initialTracking = '' }) {
     <div>
         {done ? (
           <section className="space-y-3" data-testid="complaint-done">
-            <h2 className="text-xl font-bold text-maroon-950">Your complaint was received</h2>
+            <h2 className="title-section text-pup-maroon">Your complaint was received</h2>
             {/* DEF-09: the reference, how it was (or was not) emailed, and Copy / Print / Save, in one highlighted box. */}
             <ReferenceNotice reference={done.reference} emailSent={done.email_sent ?? null} email={form.email} />
           </section>
@@ -86,14 +86,13 @@ export default function ComplaintForm({ initialTracking = '' }) {
           <div className="space-y-4">
             <form className="space-y-4" onSubmit={runCheck} noValidate data-testid="complaint-step-1">
               <div>
-                <h2 className="text-xl font-bold text-maroon-950">File a complaint</h2>
-                <p className="mt-1 text-sm text-slate-600">You do not need an account. First, confirm the transaction your complaint is about.</p>
+                <h2 className="title-section text-pup-maroon">File a complaint</h2>
+                <p className="mt-1 text-sm leading-relaxed text-ink-muted">You do not need an account. First, confirm the transaction your complaint is about.</p>
               </div>
-              <RequiredLegend />
               <div>
                 <label htmlFor="c-tracking" className="label">Enter your transaction tracking number<RequiredMark /></label>
                 <div className="flex flex-wrap items-start gap-3">
-                  <input id="c-tracking" className="input min-w-0 flex-1" maxLength={LIMITS.tracking} value={tracking} onChange={(e) => setTracking(e.target.value)} readOnly={check.status === 'found'}
+                  <input id="c-tracking" className="input min-w-0 flex-1 font-code" maxLength={LIMITS.tracking} value={tracking} onChange={(e) => setTracking(e.target.value)} readOnly={check.status === 'found'}
                     aria-invalid={check.status === 'notfound' || undefined} aria-describedby="c-tracking-help" autoComplete="off" />
                   {check.status === 'found' ? (
                     <button type="button" className="btn-secondary" onClick={changeNumber}>Change number</button>
@@ -101,7 +100,7 @@ export default function ComplaintForm({ initialTracking = '' }) {
                     <button type="submit" className="btn-primary" disabled={check.status === 'checking'} aria-busy={check.status === 'checking' || undefined}>{check.status === 'checking' ? 'Checking…' : 'Check'}</button>
                   )}
                 </div>
-                <p id="c-tracking-help" className="mt-1 text-xs text-slate-500">The number on your acknowledgement slip.</p>
+                <p id="c-tracking-help" className="mt-1.5 text-[13px] text-ink-muted">The number on your acknowledgement slip.</p>
                 {check.status === 'notfound' || check.status === 'error' ? <p role="alert" className="mt-2 text-sm text-red-700" data-testid="tracking-not-found">{check.message}</p> : null}
                 {check.status === 'found' ? <p role="status" className="mt-2 rounded-control bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-800" data-testid="tracking-found">{foundLine(check.found)}</p> : null}
               </div>
@@ -127,7 +126,7 @@ export default function ComplaintForm({ initialTracking = '' }) {
                 <div>
                   <label htmlFor="c-description" className="label">{form.category === 'OTHER' ? <>Please specify<RequiredMark /></> : 'Please specify (optional)'}</label>
                   <textarea id="c-description" className="input" rows={6} maxLength={LIMITS.description} value={form.description} onChange={set('description')} {...aria('description')} />
-                  <p className="mt-1 text-xs text-slate-600" data-testid="complaint-others-guidance">{OTHERS_GUIDANCE}</p>
+                  <p className="mt-1.5 text-[13px] text-ink-muted" data-testid="complaint-others-guidance">{OTHERS_GUIDANCE}</p>
                   <CharCounter id="c-description-count" value={form.description} max={LIMITS.description} />
                   {error('description')}
                 </div>
@@ -140,13 +139,13 @@ export default function ComplaintForm({ initialTracking = '' }) {
                   <div>
                     <label htmlFor="c-email" className="label">Your email (optional)</label>
                     <input id="c-email" type="email" className="input" maxLength={LIMITS.email} autoComplete="email" value={form.email} onChange={set('email')} {...aria('email')} />
-                    <p className="mt-1 text-xs text-slate-500">We email your reference number and status updates here.</p>
+                    <p className="mt-1.5 text-[13px] text-ink-muted">We email your reference number and status updates here.</p>
                     {error('email')}
                   </div>
                 </div>
                 {/* DEF-10 A: said before submitting, so leaving the email blank is an informed choice. */}
                 <p className="rounded-control border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900" data-testid="complaint-no-email-caution">{NO_EMAIL_CAUTION}</p>
-                <p className="text-xs text-slate-600">
+                <p className="text-[13px] text-ink-muted">
                   We use what you enter only to handle your complaint.{' '}
                   {privacy ? <a href={privacy} className="btn-link" target="_blank" rel="noreferrer">Read the privacy notice</a> : null}
                 </p>

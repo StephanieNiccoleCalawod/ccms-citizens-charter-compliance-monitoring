@@ -15,7 +15,7 @@ export const CONFIRM = Object.freeze({
     confirmLabel: 'Add anyway',
   }),
   resume: () => ({ title: 'Resume transaction?', message: 'The time count starts again from now.', confirmLabel: 'Resume' }),
-  publish: () => ({ title: 'Publish report?', message: 'A published report cannot be edited. A correction needs a new version.', confirmLabel: 'Publish' }),
+  publish: () => ({ title: 'Publish report?', message: 'Publishing makes this report final.', confirmLabel: 'Publish' }),
   reactivateAccount: (name) => ({ title: 'Reactivate account?', message: `${name || 'This person'} will be able to sign in again.`, confirmLabel: 'Reactivate' }),
   reactivateOffice: (name) => ({ title: 'Reactivate office?', message: `${name || 'This office'} will be offered again for transactions and tickets.`, confirmLabel: 'Reactivate' }),
   reactivateCounter: (label) => ({ title: 'Reactivate counter?', message: `"${label || 'This counter'}" will be offered again when adding transactions.`, confirmLabel: 'Reactivate' }),

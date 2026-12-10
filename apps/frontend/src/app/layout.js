@@ -12,7 +12,7 @@ import PrintLetterhead from '../components/print/PrintLetterhead.js';
 // variable font, so no weight list is needed.
 const inter = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-inter' });
 
-// The one display exception: DM Serif Display for the public landing hero headline only (font-display utility in
+// DM Serif Display is used for signed-in page headings and the public landing hero (font-display utility in
 // LandingHero.js). It has a single weight; italic is loaded for the highlighted words.
 const dmSerifDisplay = DM_Serif_Display({ weight: '400', style: ['normal', 'italic'], subsets: ['latin'], display: 'swap', variable: '--font-dm-serif' });
 

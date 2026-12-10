@@ -175,9 +175,9 @@ export default function DataTable({
       <button
         type="button"
         onClick={() => onSortChange(col.key)}
-        className={`-mx-1.5 -my-1 inline-flex cursor-pointer items-center gap-1.5 rounded px-1.5 py-1 font-sans text-xs font-semibold not-italic leading-normal text-white transition-colors hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold ${alignBtn}`.trim()}
+        className={`-mx-1 inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded px-1 text-inherit transition-colors hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold ${alignBtn}`.trim()}
       >
-        <span>{col.header}</span>
+        <span className="min-w-0">{col.header}</span>
         <SortIcon direction={direction} />
         <span className="sr-only">{direction ? `, sorted ${direction === 'asc' ? 'ascending' : 'descending'}` : ', select to sort'}</span>
       </button>

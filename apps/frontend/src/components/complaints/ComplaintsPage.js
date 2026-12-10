@@ -13,7 +13,7 @@ import { COULD_NOT_EMAIL, NO_ADDRESS, REPLY_MAX, STATUS_FILTERS, STATUS_LABEL, c
 import CharCounter from '../forms/CharCounter.js';
 import ConfirmDialog from '../dialogs/ConfirmDialog.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
-import { FieldError, RequiredLegend, RequiredMark } from '../forms/Field.js';
+import { FieldError, RequiredMark } from '../forms/Field.js';
 import FilterBar from '../forms/FilterBar.js';
 import Button from '../ui/Button.js';
 import Checkbox from '../ui/Checkbox.js';
@@ -63,12 +63,12 @@ function Detail({ complaint, role, onChanged }) {
 
   return (
     <div className="space-y-4">
-      {actions.acknowledge ? <Button disabled={Boolean(busy)} loading={busy === 'ack'} loadingLabel="Acknowledging…" onClick={acknowledge} data-testid="complaint-acknowledge">Acknowledge</Button> : null}
+      {actions.acknowledge ? <div className="flex justify-end"><Button disabled={Boolean(busy)} loading={busy === 'ack'} loadingLabel="Acknowledging…" onClick={acknowledge} data-testid="complaint-acknowledge">Acknowledge</Button></div> : null}
       <ErrorBanner message={error} onDismiss={() => setError('')} />
       <article className={`card space-y-4 p-6 ${complaint.overdue ? 'border-red-400' : ''}`} data-testid="complaint-sheet">
         <header className="border-b border-slate-200 pb-3">
           <p className="text-xs font-semibold text-slate-500">Complaint</p>
-          <h2 className="title-section">{complaint.reference}</h2>
+          <h2 className="title-section break-all">{complaint.reference}</h2>
         </header>
         <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
           <div className="flex flex-wrap items-center gap-1"><dt className="inline font-semibold">Status: </dt><dd className="inline" data-testid="complaint-status"><Status status={complaint.status} /></dd><Overdue show={complaint.overdue} /></div>
@@ -108,7 +108,6 @@ function Detail({ complaint, role, onChanged }) {
       ) : null}
       <ConfirmDialog open={confirm} title="Resolve this complaint" confirmLabel="Resolve" busy={busy === 'resolve'} busyLabel="Resolving…" onConfirm={resolve} onCancel={() => setConfirm(false)}
         message="Write the reply to the complaint. A resolved complaint cannot be reopened.">
-        <RequiredLegend />
         <label htmlFor="complaint-reply" className="label mt-3">Reply<RequiredMark /></label>
         <textarea id="complaint-reply" className="input" rows={5} maxLength={REPLY_MAX} value={reply} onChange={(e) => setReply(e.target.value)} aria-required="true" aria-invalid={Boolean(problem)} aria-describedby={problem ? 'complaint-reply-error complaint-reply-count' : 'complaint-reply-count'} />
         <CharCounter id="complaint-reply-count" value={reply} max={REPLY_MAX} />
@@ -161,13 +160,13 @@ export default function ComplaintsPage({ user, setPageBack }) {
   if (complaint) return <Detail key={complaint.complaint_id} complaint={complaint} role={user.role} onChanged={setComplaint} />;
 
   const columns = [
-    { key: 'reference', header: 'Reference', render: (c) => <span className="td-id">{c.reference}</span> },
-    ...(ownOffice ? [] : [{ key: 'office', header: 'Office', render: (c) => officeName.get(c.office_id) ?? '-' }]),
-    { key: 'category', header: 'Category', render: (c) => c.category_label },
-    { key: 'filed', header: 'Filed', className: 'tabular-nums', render: (c) => formatDateTime(c.created_at) },
-    { key: 'due', header: 'Due', className: 'tabular-nums', render: (c) => <span className={c.overdue ? 'font-semibold text-red-700' : ''}>{dueText(c)}</span> },
-    { key: 'status', header: 'Status', render: (c) => <span className="inline-flex items-center"><Status status={c.status} /><Overdue show={c.overdue} /></span> },
-    { key: 'open', header: <span className="sr-only">Actions</span>, align: 'right', render: (c) => <button type="button" className="row-action" onClick={() => open(c)} disabled={opening} aria-label={`Open complaint ${c.reference}`}>Open</button> },
+    { key: 'reference', header: 'Reference', width: '13rem', render: (c) => <DataTable.TruncatedCell text={c.reference} className="tabular-nums" /> },
+    ...(ownOffice ? [] : [{ key: 'office', header: 'Office', width: '13rem', className: 'break-words', render: (c) => officeName.get(c.office_id) ?? '-' }]),
+    { key: 'category', header: 'Category', width: '13rem', className: 'break-words', render: (c) => c.category_label },
+    { key: 'filed', header: 'Filed', width: '10rem', className: 'tabular-nums', render: (c) => formatDateTime(c.created_at) },
+    { key: 'due', header: 'Due', width: '10rem', className: 'tabular-nums', render: (c) => <span className={c.overdue ? 'font-semibold text-red-700' : ''}>{dueText(c)}</span> },
+    { key: 'status', header: 'Status', width: '12rem', render: (c) => <span className="inline-flex flex-wrap items-center gap-y-1"><Status status={c.status} /><Overdue show={c.overdue} /></span> },
+    { key: 'open', header: <span className="sr-only">Actions</span>, width: '5rem', align: 'right', render: (c) => <button type="button" className="row-action" onClick={() => open(c)} disabled={opening} aria-label={`Open complaint ${c.reference}`}>Open</button> },
   ];
   const filtered = Boolean(filters.officeId || filters.status || filters.overdue);
 
@@ -196,7 +195,7 @@ export default function ComplaintsPage({ user, setPageBack }) {
         emptyMessage={filtered ? 'No complaints match your current filter selections.' : 'There are currently no citizen complaints recorded for this scope.'}
         emptyActionLabel={filtered ? 'Clear Filters' : null}
         onEmptyAction={filtered ? () => { setFilters(NO_FILTERS); setPage(1); } : null}
-        minWidth="52rem"
+        minWidth={ownOffice ? '63rem' : '76rem'}
         pagination={{ page, pageSize, total: list.total, onPage: setPage, onPageSizeChange: (n) => { setPageSize(n); setPage(1); } }} />
       {!canHandleComplaints(user.role) ? <p className="text-xs text-slate-500">You can read complaints here. Super Admin and Office Heads acknowledge and resolve them.</p> : null}
     </div>

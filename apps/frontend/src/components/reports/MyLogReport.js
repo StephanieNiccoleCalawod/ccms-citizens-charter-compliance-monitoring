@@ -4,7 +4,8 @@ import { showActionFailure, showActionSuccess, showInvalidForm } from '../../lib
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { ROLES } from 'ccms-shared/roles';
-import { getMyLog, listPersonalReports } from '../../lib/api/reports.js';
+import { getMyLog, listPersonalReports, previewStaffTransactions } from '../../lib/api/reports.js';
+import { DEFAULT_REPORT_FORMAT } from 'ccms-shared/report-formats';
 import { todayManila } from '../../lib/api/calendar.js';
 import { PERIOD_ANCHOR_HINT, PERIOD_TYPES_WITH_TERM, DEFAULT_PERIOD_TYPE, failureMessage, periodBounds } from '../../lib/ui/reports.js';
 import { isTermChoice, termPeriodText } from '../../lib/ui/term-period.js';
@@ -16,7 +17,7 @@ import { formatDateRange } from '../../lib/ui/date-format.js';
 import AcademicTermSelect from '../forms/AcademicTermSelect.js';
 import { useTermsResult } from '../forms/TermPeriodOptions.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
-import { FieldError, RequiredLegend, RequiredMark } from '../forms/Field.js';
+import { FieldError, RequiredMark } from '../forms/Field.js';
 
 /**
  * UAT-06 + the Reports-module plan: Office Staff's own Transaction Report. No office, person or service is picked
@@ -26,7 +27,7 @@ import { FieldError, RequiredLegend, RequiredMark } from '../forms/Field.js';
  * ephemeral preview (no record saved yet) - Save as draft and Publish live on the preview page itself
  * (ReportView.js's StaffTransactionReportView), not here.
  */
-export default function MyLogReport({ user, offices = [], hideHeading = false, compact = false, persistKey = 'default', formId, onStateChange, onGenerated }) {
+export default function MyLogReport({ user, offices = [], reportFormat = DEFAULT_REPORT_FORMAT, hideHeading = false, compact = false, persistKey = 'default', formId, onStateChange, onGenerated }) {
   const router = useRouter();
   const runningRef = useRef(false); // set at once, so a double click cannot send two requests before a render
   const today = todayManila();
@@ -80,10 +81,10 @@ export default function MyLogReport({ user, offices = [], hideHeading = false, c
     runningRef.current = true;
     setState({ loading: true, error: '' });
     try {
-      if (user.role === ROLES.OFFICE_STAFF) {
+      if (user.role === ROLES.OFFICE_STAFF && reportFormat === DEFAULT_REPORT_FORMAT) {
         const existing = await listPersonalReports({ kind: 'transaction', status: 'DRAFT', from, to, pageSize: 1 });
         const draft = existing?.items?.[0] ?? null;
-        if (draft) {
+        if (draft && (draft.figures?.report_format ?? DEFAULT_REPORT_FORMAT) === reportFormat) {
           const foundOffice = offices.find((o) => String(o.office_id).toLowerCase() === String(draft.office_id ?? user?.officeId ?? '').toLowerCase());
           setState({ loading: false, error: '' });
           setViewedReport({
@@ -101,12 +102,12 @@ export default function MyLogReport({ user, offices = [], hideHeading = false, c
           return;
         }
       }
-      const report = await getMyLog({ from, to });
+      const report = user.role === ROLES.OFFICE_STAFF ? await previewStaffTransactions({ from, to, reportFormat }) : await getMyLog({ from, to });
       const foundOffice = offices.find((o) => String(o.office_id).toLowerCase() === String(report?.header?.office_id ?? user?.officeId ?? '').toLowerCase());
       setState({ loading: false, error: '' });
       setViewedReport({
         kind: user.role === ROLES.OFFICE_STAFF ? 'staff-transaction' : 'my-log',
-        report,
+        report, ownerId: user.id, role: user.role, officeId: user.officeId,
         officeName: foundOffice?.office_name ?? '',
       });
       onGenerated?.();
@@ -114,7 +115,7 @@ export default function MyLogReport({ user, offices = [], hideHeading = false, c
       showActionSuccess({
         title: 'Report generated',
         message: 'The report is ready. It is not saved until you save it as a draft or publish it. Select Done to open it.',
-        onDone: () => router.push(`/reports/view?kind=transaction&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+        onDone: () => router.push(reportFormat === DEFAULT_REPORT_FORMAT ? `/reports/view?kind=transaction&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}` : '/reports/view'),
       });
     } catch (failure) {
       setState({ loading: false, error: '' });
@@ -133,7 +134,6 @@ export default function MyLogReport({ user, offices = [], hideHeading = false, c
         </div>
       )}
       <form id={formId} onSubmit={run} noValidate className={`${compact ? '' : 'card p-4'} space-y-4 print:hidden`} aria-label="Transaction Report">
-        <RequiredLegend />
         <div>
           <span className="label">Office</span>
           <p className="text-sm text-slate-900" data-testid="my-log-office">{officeName || '—'}</p>

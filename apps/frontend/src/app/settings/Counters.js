@@ -1,7 +1,7 @@
 'use client';
 
 import RecordOption from '../../components/forms/RecordOption.js';
-import { RequiredLegend, RequiredMark } from '../../components/forms/Field.js';
+import { RequiredMark } from '../../components/forms/Field.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { notify } from '../../lib/ui/notify.js';
 import { CONFIRM } from '../../lib/ui/tier1-confirm.js';
@@ -285,7 +285,6 @@ export default function Counters({ user, canWrite }) {
       >
         {form ? (
           <form id="counter-form" onSubmit={save} className="space-y-4" noValidate>
-            <RequiredLegend />
             <ErrorBanner message={formError} />
             <div>
               <label className="label" htmlFor="counter_label">

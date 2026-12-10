@@ -17,7 +17,7 @@ import { usePersistentState } from '../../lib/ui/persistent-state.js';
 import { setViewedReport } from '../../lib/ui/report-view-store.js';
 import TermPeriodOptions, { useTerms } from '../forms/TermPeriodOptions.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
-import { FieldError, RequiredLegend, RequiredMark } from '../forms/Field.js';
+import { FieldError, RequiredMark } from '../forms/Field.js';
 import SearchableSelect from '../forms/SearchableSelect.js';
 
 /**
@@ -101,7 +101,6 @@ export default function ServiceDetailReport({ user, offices, hideHeading = false
         </div>
       )}
       <form id={formId} onSubmit={run} noValidate className={`${compact ? '' : 'card p-4'} space-y-4 print:hidden`} aria-label="Service detail report">
-        <RequiredLegend />
         <div className="flex flex-wrap gap-4">
           {isSuperAdmin ? (
             <div className="w-full sm:w-64">

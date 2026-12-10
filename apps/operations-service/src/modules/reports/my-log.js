@@ -35,7 +35,7 @@ export function parseMyLog(params, user, now = new Date()) {
 // time of the row's TRANSACTION_STARTED analytics event, written in the same database transaction as the new row (for a
 // backdated transaction: the moment it was typed in, not its back-dated start). Rows recorded before that event existed
 // have none and show "—".
-export const MY_LOG_SQL = `SELECT t.tracking_no, t.service_name, t.status, t.started_at, t.ended_at, t.is_compliant, t.variance_minutes,
+export const MY_LOG_SQL = `SELECT t.tracking_no, t.service_name, t.status, t.outcome, t.started_at, t.ended_at, t.is_compliant, t.variance_minutes,
     t.elapsed_working_minutes, t.started_by, t.ended_by, t.standard_duration_days, t.standard_duration_hours, t.standard_duration_minutes,
     t.is_backdated,
     (SELECT min(o.created_at) FROM analytics_outbox o WHERE o.transaction_id = t.transaction_id AND o.event_type = 'TRANSACTION_STARTED') AS recorded_at
@@ -64,7 +64,7 @@ export async function readMyLog(db, user, params, { now = new Date(), env = proc
   const transactions = rows.map((r) => ({
     tracking_no: r.tracking_no, service_name: r.service_name,
     my_part: lower(r.started_by) === q.personId && lower(r.ended_by) === q.personId ? 'STARTED_AND_ENDED' : lower(r.started_by) === q.personId ? 'STARTED' : 'ENDED',
-    status: r.status, created_manila: stamp(r.recorded_at), is_backdated: r.is_backdated === true,
+    status: r.status, outcome: r.outcome ?? null, created_manila: stamp(r.recorded_at), is_backdated: r.is_backdated === true,
     started_manila: stamp(r.started_at), ended_manila: stamp(r.ended_at),
     working_minutes: r.is_compliant === null || r.is_compliant === undefined ? null : r.elapsed_working_minutes ?? null,
     working_hours_minutes: r.is_compliant === null || r.is_compliant === undefined ? null : hoursAndMinutes(r.elapsed_working_minutes),

@@ -181,7 +181,7 @@ function ServicesManager({ user }) {
   const tableColumns = [
     {
       key: 'service',
-      header: 'SERVICE',
+      header: 'Service',
       render: (s) => (
         <DataTable.TruncatedCell
           text={s.service_name}
@@ -193,7 +193,7 @@ function ServicesManager({ user }) {
     },
     {
       key: 'classification',
-      header: 'CLASSIFICATION',
+      header: 'Classification',
       width: 170,
       render: (s) => (
         <StatusBadge variant={s.classification}>
@@ -205,7 +205,7 @@ function ServicesManager({ user }) {
       ? [
         {
           key: 'status',
-          header: 'STATUS',
+          header: 'Status',
           width: 120,
           render: (s) => (
             <StatusBadge variant={s.is_active ? 'active' : 'inactive'}>
@@ -217,7 +217,7 @@ function ServicesManager({ user }) {
       : []),
     {
       key: 'actions',
-      header: 'ACTION',
+      header: 'Action',
       width: 104,
       align: 'right',
       render: (s) => (

@@ -20,7 +20,7 @@ import {
   validateServiceForm,
 } from '../../lib/ui/service-form.js';
 import DateHint from './DateHint.js';
-import { FieldError, FieldWarning, RequiredLegend, RequiredMark } from './Field.js';
+import { FieldError, FieldWarning, RequiredMark } from './Field.js';
 import ProcedureStepsEditor from './ProcedureStepsEditor.js';
 import Checkbox from '../ui/Checkbox.js';
 import RequiredDocumentsEditor from './RequiredDocumentsEditor.js';
@@ -133,7 +133,6 @@ export default function ServiceForm({ id, form, setForm, errors, offices, isNew,
 
   return (
     <form id={id} ref={formRef} onSubmit={submit} noValidate className="space-y-5">
-      <RequiredLegend />
       {otherMessages.length > 0 ? (
         <ul role="alert" className="list-disc space-y-1 rounded-md border border-red-200 bg-red-50 py-2 pl-7 pr-3 text-sm text-red-800">
           {otherMessages.map((message) => (

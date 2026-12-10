@@ -47,7 +47,7 @@ describe('the page', () => {
   it('has the "Schedule of" selector and the "+ Add working hours" button side by side', () => {
     assert.match(page, /htmlFor="schedule-scope">Schedule of</);
     assert.match(page, /\+ Add working hours/);
-    assert.match(page, /flex flex-wrap items-end justify-between gap-4/);
+    assert.match(page, /<FilterBar label="Working hours scope" actions=/);
   });
 
   it('shows the Current schedule card with the seven day pills, Monday first, and the schedule as one line per row beside it', () => {

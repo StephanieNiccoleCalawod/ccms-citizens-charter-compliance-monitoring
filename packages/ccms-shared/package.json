@@ -13,6 +13,7 @@
     "./qa": "./src/qa.js",
     "./client-types": "./src/client-types.js",
     "./report-tables": "./src/report-tables.js",
+    "./report-formats": "./src/report-formats.js",
     "./report-docx": "./src/report-docx.js",
     "./realtime": "./src/realtime.js",
     "./text-limits": "./src/text-limits.js"

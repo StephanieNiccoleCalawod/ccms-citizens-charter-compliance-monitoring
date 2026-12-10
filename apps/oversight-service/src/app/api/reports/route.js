@@ -1,6 +1,7 @@
 import { ROLES, json, readJson, requirePermission, route } from 'ccms-shared';
 import { requireReportRead } from '../../../lib/switches.js';
 import { getDb } from '../../../lib/data-source.js';
+import { formatPreviewsEnabled } from '../../../modules/reports/format-validation.js';
 import { generateReport, listReports, publishReportPreview, saveExistingReport, saveReportPreview } from '../../../modules/reports/reports.js';
 
 export const dynamic = 'force-dynamic';
@@ -15,7 +16,8 @@ const canGenerate = requirePermission([ROLES.SUPER_ADMIN, ROLES.OFFICE_HEAD]);
 export const GET = route(async (request) => {
   const user = await canRead(request);
   await requireReportRead(user);
-  return json(await listReports(await getDb(), user, new URL(request.url).searchParams), 200, { 'cache-control': 'no-store' });
+  const list = await listReports(await getDb(), user, new URL(request.url).searchParams);
+  return json({ ...list, format_previews: formatPreviewsEnabled() && [ROLES.SUPER_ADMIN, ROLES.OFFICE_HEAD].includes(user.role) }, 200, { 'cache-control': 'no-store' });
 });
 
 export const POST = route(async (request) => {
@@ -26,6 +28,6 @@ export const POST = route(async (request) => {
     : body.previewToken
     ? await saveReportPreview(await getDb(), user, body.previewToken)
     : body.saveReportId ? await saveExistingReport(await getDb(), user, body.saveReportId)
-      : await generateReport(await getDb(), user, body, { authorization: request.headers.get('authorization'), preview: body.preview === true });
+      : await generateReport(await getDb(), user, body, { authorization: request.headers.get('authorization'), preview: body.preview === true, enableDetailed: body.preview === true && formatPreviewsEnabled() });
   return json(report, 200, { 'cache-control': 'no-store' });
 });

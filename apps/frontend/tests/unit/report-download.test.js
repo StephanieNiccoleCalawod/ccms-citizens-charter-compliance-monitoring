@@ -75,3 +75,27 @@ test('service detail Excel and Word exports contain both transaction and monthly
     for (const value of ['TX-1', 'Monthly average', 'December 2026']) assert.ok(text.includes(value), `${format}: ${value}`);
   }
 });
+
+for (const report_format of ['detailed', 'combined']) {
+  test('staff ' + report_format + ' downloads contain the complete authorized snapshot', async () => {
+    const transactions = Array.from({ length: 81 }, (_, i) => ({
+      tracking_no: 'TRACK-' + String(i).padStart(4, '0'), service_name: i % 2 ? 'Enrollment' : 'Clearance',
+      status: 'COMPLETED', result: 'EARLY', working_minutes: 7, outcome: 'GRANTED', citizen_name: 'Excluded citizen field',
+    }));
+    const report = { report_format, transactions, header: {}, totals: { transactions: 81, completed: 81, early: 81, on_time: 0, late: 0 } };
+    const data = transactionExport(report, { officeName: 'Registrar', status: 'PUBLISHED' });
+    const workbook = await files(data, 'xlsx');
+    const document = await files(data, 'docx');
+    for (const content of [exportCsv(data), workbook['xl/sharedStrings.xml'], document['word/document.xml']]) {
+      assert.equal(content.includes('Service Performance Summary'), report_format === 'combined');
+      for (const value of ['Detailed Transaction Records', 'Performance summary', 'Published', 'Charter deadline', 'Granted']) assert.ok(content.includes(value));
+      for (const { tracking_no } of transactions) assert.ok(content.includes(tracking_no));
+      assert.ok(!content.includes('Excluded citizen field'));
+    }
+    assert.match(document['word/document.xml'], /w:orient="landscape"/);
+    assert.ok(document['word/document.xml'].lastIndexOf('TRACK-') < document['word/document.xml'].indexOf('Prepared by'));
+    assert.match(document['word/footer1.xml'], />NUMPAGES</);
+    assert.match(workbook['xl/styles.xml'], /800000/);
+    assert.ok(exportCsv(transactionExport({ ...report, transactions: [] })).includes('No transactions in this period.'));
+  });
+}

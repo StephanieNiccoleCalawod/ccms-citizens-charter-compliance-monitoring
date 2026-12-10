@@ -1,6 +1,12 @@
 // The words of the report sheet as the Reports screen writes them (apps/frontend/src/lib/ui/reports.js), so the Word and Excel
 // files read the same as the screen. Display only: dates are shifted by the fixed Asia/Manila offset (UTC+08:00, no daylight saving).
-import { usDate } from './csv.js';
+import { includesTransactionDetails, reportFormatLabel } from 'ccms-shared/report-formats';
+import { officeReportScope } from 'ccms-shared/report-tables';
+
+export const usDate = (isoDate) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate ?? ''));
+  return m ? `${m[2]}/${m[3]}/${m[1]}` : '';
+};
 
 export const UNIVERSITY_LINE = 'POLYTECHNIC UNIVERSITY OF THE PHILIPPINES, QUEZON CITY';
 export const REPORT_TITLE = 'Office accomplishment report';
@@ -32,7 +38,7 @@ export function periodSentence(report) {
   return label ? `${String(label).replace(/(\d{4})-(\d{4})/, '$1–$2')} (${periodDates(report)})` : `${PERIOD_TYPE[report.period_type] ?? 'Period not recorded'}, ${periodDates(report)}`;
 }
 
-export const versionSentence = (report) => `${report.version ?? '-'} (${statusLabel(report.status)})`;
+export const versionSentence = (report) => `${report.private_copy ? '-' : report.version ?? '-'} (${statusLabel(report.status)})`;
 
 export function publishedSentence(report) {
   if (!report.published_at) return '';
@@ -41,3 +47,19 @@ export function publishedSentence(report) {
 
 // The notes under the table and the table itself are shared with the screen and the printed page (ccms-shared/report-tables).
 export { OFFICE_REPORT_NOTES as REPORT_NOTES } from 'ccms-shared/report-tables';
+
+export function officeExportFacts(report) {
+  return [
+    ['Report Format', reportFormatLabel(report.figures?.report_format)],
+    ...(includesTransactionDetails(report.figures?.report_format) && !Array.isArray(report.figures.detail_records) ? [['Contents', 'Service performance summary only']] : []),
+    ['Period', periodSentence(report)],
+    ['Date created', formatDateTime(report.generated_at) || '—'],
+    ['Version', versionSentence(report)],
+    ...(report.private_copy ? [['Copy', 'Private copy']] : []),
+    ...(report.published_at ? [['Published', publishedSentence(report)]] : []),
+  ];
+}
+
+export function officeExportTitle(report) {
+  return [[UNIVERSITY_LINE], [REPORT_TITLE], [officeReportScope(report)], ...officeExportFacts(report)];
+}

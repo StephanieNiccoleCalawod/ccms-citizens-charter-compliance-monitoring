@@ -1,5 +1,6 @@
 // Rules for the Reports page (CC029 / CC030 / CC031), as pure functions (no React, no network, no clock).
 import { ROLES } from 'ccms-shared/roles';
+import { requestedReportFormat } from 'ccms-shared/report-formats';
 import { manilaInstant, manilaIso } from './backdate.js';
 import { formatDate, formatDateRange, formatDateTime } from './date-format.js';
 
@@ -64,7 +65,7 @@ export const versionText = (report) => `Version ${report?.version ?? '-'}`;
  * "<office> · <service>" line). A report with a named office always has a service scope (Whole Service or named);
  * a Whole Office report has no service scope at all. */
 export function reportScopeLabel(report) {
-  if (!report?.office_id) return 'Whole Office';
+  if (!report?.office_id) return 'All Offices';
   const office = report.office_name ?? 'Office';
   const service = report.service_id ? (report.service_name ?? 'Service') : 'Whole Service';
   return `${office} · ${service}`;
@@ -84,7 +85,7 @@ export function reportListFilters(filters, user) {
   const manage = canManageReports(user?.role);
   const officeId = filters?.officeId || '';
   return {
-    status: filters?.status || '',
+    status: filters?.status === 'SUPERSEDED' ? '' : (filters?.status || ''),
     officeId: manage && (user.role === ROLES.SUPER_ADMIN || (user.officeId && officeId === user.officeId)) ? officeId : '',
     reportType: manage && REPORT_LIST_TYPES.some((type) => type.value === filters?.reportType && (!type.adminOnly || user.role === ROLES.SUPER_ADMIN)) ? filters.reportType : '',
   };
@@ -166,9 +167,10 @@ export const publishedByText = (report) => (report?.published_by_name ? `${repor
  * WHOLE_OFFICE/WHOLE_SERVICE become `wholeOffice: true` / an omitted serviceId - the explicit flag, never an empty
  * officeId, is what tells the server "every office", so a request can never land on Whole Office by accident.
  */
-export function buildGenerateBody({ officeId, serviceId, periodType, from, to, date }) {
+export function buildGenerateBody({ officeId, serviceId, periodType, from, to, date, reportFormat }) {
+  if (reportFormat !== undefined && !requestedReportFormat(reportFormat)) throw new TypeError('Invalid report format');
   const office = officeId === WHOLE_OFFICE ? { wholeOffice: true } : { officeId };
-  const service = serviceId && serviceId !== WHOLE_SERVICE ? { serviceId } : {};
+  const service = { ...(serviceId && serviceId !== WHOLE_SERVICE ? { serviceId } : {}), ...(reportFormat !== undefined ? { reportFormat } : {}) };
   // S8-64: a term or a school year ("term:<code>", "year:<yyyy-yyyy>") goes as term / schoolYear; the server turns it into dates.
   if (typeof periodType === 'string' && periodType.startsWith('term:')) return { ...office, ...service, term: periodType.slice(5) };
   if (typeof periodType === 'string' && periodType.startsWith('year:')) return { ...office, ...service, schoolYear: periodType.slice(5) };
@@ -238,7 +240,7 @@ export function reportActions(report, role) {
   return {
     // Only the Office Head publishes or corrects the official report; a Super Admin's private copy is never either.
     publish: role === ROLES.OFFICE_HEAD && report?.status === 'DRAFT' && !report?.private_copy,
-    correct: role === ROLES.OFFICE_HEAD && report?.status === 'PUBLISHED',
+      correct: false, // Published versions are final. The correction API is retired.
     csv: canExport,
     xlsx: canExport,
     docx: canExport,
@@ -260,7 +262,7 @@ export function failureMessage(error) {
   if (code === 'PERSONAL_REPORT_ALREADY_PUBLISHED') return 'You already uploaded a personal report for this period.';
   if (code === 'PERSONAL_REPORT_NOT_A_DRAFT') return 'This personal report is already uploaded.';
   if (code === 'PERSONAL_REPORT_DRAFT_EXISTS') return 'You already have a draft for those exact dates.';
-  if (code === 'REPORT_ALREADY_PUBLISHED') return 'This office and period already has a published report. Open it and use "Correct with a new version".';
+    if (code === 'REPORT_ALREADY_PUBLISHED') return 'This office and period already has a published report. Open it from Reports.';
   if (code === 'REPORT_NOT_A_DRAFT') return 'This report is already published.';
   if (code === 'REPORT_DRAFT_EXISTS') return 'A new version is already being prepared for this period.';
   if (code === 'SUBMISSION_WINDOW_CLOSED') return 'Submissions have closed. Your draft has been kept so you can reopen it later.';

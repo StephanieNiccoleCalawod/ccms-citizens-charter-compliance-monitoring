@@ -1,6 +1,6 @@
 'use client';
 
-import { RequiredLegend, RequiredMark } from '../forms/Field.js';
+import { RequiredMark } from '../forms/Field.js';
 import { notify } from '../../lib/ui/notify.js';
 import { CONFIRM } from '../../lib/ui/tier1-confirm.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -489,7 +489,6 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
         onCancel={closeCompleteDialog}
         returnFocusRef={completeButtonRef}
       >
-        <RequiredLegend />
         <fieldset className="mt-4 space-y-2" aria-describedby={outcomeFieldErrors.outcome ? 'complete-outcome-error' : undefined}>
           <legend className="label">Outcome<RequiredMark /></legend>
           <div className="flex flex-wrap gap-4">
@@ -552,7 +551,6 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
         }
       >
         <form id="cancel-form" onSubmit={confirmCancel} noValidate>
-          <RequiredLegend />
           <p className="mb-3 text-sm text-slate-600">{CANCEL_MESSAGES.warning}</p>
           <label htmlFor="cancel-reason-input" className="label mt-3">Reason<RequiredMark /></label>
           <textarea
@@ -587,7 +585,6 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
         }
       >
         <form id="hold-form" onSubmit={confirmHold} noValidate>
-          <RequiredLegend />
           <p className="mb-3 text-sm text-slate-600">Time on hold is not counted against the standard. Tell us why the work is paused.</p>
           <label htmlFor="hold-reason" className="label mt-3">Reason<RequiredMark /></label>
           <textarea

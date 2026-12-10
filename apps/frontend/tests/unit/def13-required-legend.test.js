@@ -1,4 +1,4 @@
-// DEF-13: every form with a required field shows the legend once; the listed forms mark their required fields (source checks).
+// Required fields retain their marks without a repeated explanatory legend.
 import { strict as assert } from 'node:assert';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,20 +15,10 @@ function walk(dir, out = []) {
   }
   return out;
 }
-// Field components that carry a mark but are always used inside a form that shows the legend.
-const PARTS = ['Field.js', 'AcademicTermSelect.js', 'OfficeCodeField.js', 'PasswordField.js', 'RegistryPicker.js'];
-
-describe('DEF-13 required-field legend', () => {
-  it('the wording', () => assert.ok(read('src/components/forms/Field.js').includes("export const REQUIRED_LEGEND = 'Fields marked * are required.';")));
-  it('every file that marks a required field also shows the legend', () => {
-    const missing = walk(join(root, 'src'))
-      .filter((f) => !PARTS.some((p) => f.endsWith(p)))
-      .filter((f) => { const s = readFileSync(f, 'utf8'); return s.includes('<RequiredMark') && !s.includes('<RequiredLegend'); });
-    assert.deepEqual(missing, []);
-  });
-  it('the old hand-written legend is gone (one component)', () => {
-    const hand = walk(join(root, 'src')).filter((f) => !f.endsWith('Field.js') && /Fields marked <span/.test(readFileSync(f, 'utf8')));
-    assert.deepEqual(hand, []);
+describe('required fields', () => {
+  it('does not show the repeated required-field legend', () => {
+    const matches = walk(join(root, 'src')).filter((f) => /RequiredLegend|Fields marked/.test(readFileSync(f, 'utf8')));
+    assert.deepEqual(matches, []);
   });
   it('hold, cancel and complete reasons are marked', () => {
     const detail = read('src/components/transactions/TransactionDetail.js');

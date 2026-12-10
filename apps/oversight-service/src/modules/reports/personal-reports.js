@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { AppError, Errors, ROLES, isUuid, serviceApiBase, toManilaDate } from 'ccms-shared';
+import { historicalReportFormat, includesTransactionDetails } from 'ccms-shared/report-formats';
+import { fetchReportOfficeName } from './names.js';
 import { isWindowOpen } from './submission-window.js';
+import { assertSnapshotCurrent, validateAvailableReportFormat } from './format-validation.js';
+import { loadPreview, storePreview } from './preview-store.js';
 
 // Personal reports (personal_reports table): a snapshot belonging to exactly one person, first kept as a DRAFT,
 // then frozen by that same person through Publish. Two independent features share this table, told apart by `kind`:
@@ -46,13 +50,20 @@ export async function fetchPeopleReport({ officeId, personId, from, to, authoriz
   return getJson(`${base}/reports/people?${qs}`, authorization, fetchImpl);
 }
 
-const SELECT = `report_id, office_id, person_id, person_name, kind, to_char(period_from, 'YYYY-MM-DD') AS period_from,
-  to_char(period_to, 'YYYY-MM-DD') AS period_to, status, figures, generated_at, published_at`;
+const METADATA = `report_id, office_id, person_id, person_name, kind, to_char(period_from, 'YYYY-MM-DD') AS period_from,
+  to_char(period_to, 'YYYY-MM-DD') AS period_to, status, generated_at, published_at, figures->>'report_format' AS report_format`;
+const SELECT = `${METADATA}, figures`;
+
+function mayUseOwnReport(row, actor) {
+  return actor.role === ROLES.OFFICE_STAFF && row && lower(row.person_id) === lower(actor.id)
+    && (!includesTransactionDetails(row.report_format ?? row.figures?.report_format) || lower(row.office_id) === lower(actor.officeId));
+}
 
 function personalDto(row) {
   return {
     report_id: row.report_id, office_id: row.office_id, person_id: row.person_id, person_name: row.person_name,
     kind: row.kind, from: row.period_from, to: row.period_to, status: row.status, figures: row.figures,
+    ...(row.kind === 'transaction' ? { report_format: historicalReportFormat(row.report_format ?? row.figures?.report_format) } : {}),
     generated_at: iso(row.generated_at), published_at: iso(row.published_at),
   };
 }
@@ -97,6 +108,21 @@ async function buildPersonalFigures(actor, { kind, from, to, authorization }) {
   return { figures: report, officeId: lower(actor.officeId) };
 }
 
+/** Build a server-owned personal snapshot; a client cannot substitute transaction data. */
+export async function previewPersonalReport(db, actor, body, { authorization, now = new Date(), enableDetailed = false } = {}) {
+  if (actor.role !== ROLES.OFFICE_STAFF) throw Errors.forbidden();
+  const format = validateAvailableReportFormat(body, { enableDetailed });
+  const { from, to, kind } = parsePersonalGenerate(body, now);
+  const { figures, officeId } = await buildPersonalFigures(actor, { kind, from, to, authorization });
+  if (!officeId || lower(officeId) !== lower(actor.officeId)) throw Errors.forbidden();
+  const officeName = await fetchReportOfficeName(officeId, { authorization }).catch(() => null);
+  const stamped = figures?.header ? { ...figures, header: { ...figures.header, office_name: officeName, generated_at: figures.header.generated_at ?? now.toISOString() } } : figures;
+  const snapshot = { type: 'personal', actor_id: actor.id, office_id: officeId, kind, from, to,
+    generated_at: stamped?.header?.generated_at ?? now.toISOString(), figures: { ...stamped, report_format: format, snapshot_id: randomUUID() } };
+  const token = await storePreview(db, actor, snapshot);
+  return { ...snapshot, preview_token: token };
+}
+
 /**
  * POST /reports/personal: saves (or re-saves) one of the caller's own draft snapshots.
  *   no reportId   the first save for this (person, kind, period) - atomic ON CONFLICT ensures concurrent multi-tab
@@ -105,17 +131,36 @@ async function buildPersonalFigures(actor, { kind, from, to, authorization }) {
  *   a reportId    updates that exact draft row; if its dates move onto another draft for the same (person, kind,
  *                 period_from, period_to), returns 409 PERSONAL_REPORT_DRAFT_EXISTS naming the existing draft.
  */
-export async function savePersonalDraft(db, actor, body, { authorization, now = new Date() } = {}) {
-  const { from, to, kind, reportId } = parsePersonalGenerate(body, now);
-  const { figures, officeId } = await buildPersonalFigures(actor, { kind, from, to, authorization });
-  const stampedFigures = figures?.header
+export async function savePersonalDraft(db, actor, body, { authorization, now = new Date(), enableDetailed = false } = {}) {
+  if (actor.role !== ROLES.OFFICE_STAFF) throw Errors.forbidden();
+  let preview = null;
+  if (body?.previewToken) {
+    preview = await loadPreview(db, actor, body.previewToken);
+    if (preview.type !== 'personal' || lower(preview.actor_id) !== lower(actor.id) || lower(preview.office_id) !== lower(actor.officeId)) throw Errors.forbidden();
+  }
+  const request = preview ? { ...body, from: preview.from, to: preview.to, kind: preview.kind, reportFormat: preview.figures?.report_format } : body;
+  const format = validateAvailableReportFormat(request, { enableDetailed });
+  const { from, to, kind, reportId } = parsePersonalGenerate(request, now);
+  const { figures, officeId } = preview ? { figures: preview.figures, officeId: preview.office_id } : await buildPersonalFigures(actor, { kind, from, to, authorization });
+  const stampedFiguresBase = figures?.header
     ? { ...figures, header: { ...figures.header, generated_at: figures.header.generated_at ?? now.toISOString() } }
     : figures;
+  const stampedFigures = kind === 'transaction' ? { ...stampedFiguresBase, report_format: format, snapshot_id: preview?.figures?.snapshot_id ?? randomUUID() } : stampedFiguresBase;
+  const generatedAt = preview ? new Date(preview.generated_at) : now;
   try {
     return await db.transaction(async (manager) => {
+      if (preview?.figures?.snapshot_id && !reportId) {
+        // A retry may arrive after this exact draft has already been published.
+        const [stored] = rowsOf(await manager.query(
+          `SELECT ${SELECT} FROM personal_reports WHERE person_id = $1 AND office_id = $2 AND kind = $3
+             AND period_from = $4 AND period_to = $5 AND figures->>'snapshot_id' = $6 FOR UPDATE`,
+          [actor.id, officeId, kind, from, to, preview.figures.snapshot_id],
+        ));
+        if (stored) return personalDto(stored);
+      }
       if (reportId) {
-        const [row] = rowsOf(await manager.query(`SELECT person_id, kind, status FROM personal_reports WHERE report_id = $1 FOR UPDATE`, [reportId]));
-        if (!row || lower(row.person_id) !== lower(actor.id) || row.kind !== kind) throw Errors.notFound('Report not found', 'REPORT_NOT_FOUND');
+        const [row] = rowsOf(await manager.query(`SELECT person_id, office_id, kind, status, figures->>'report_format' AS report_format FROM personal_reports WHERE report_id = $1 FOR UPDATE`, [reportId]));
+        if (!mayUseOwnReport(row, actor) || row.kind !== kind) throw Errors.notFound('Report not found', 'REPORT_NOT_FOUND');
         if (row.status !== 'DRAFT') throw Errors.conflict('This report is already published.', 'REPORT_NOT_A_DRAFT', { status: row.status });
         const [conflict] = rowsOf(await manager.query(
           `SELECT report_id FROM personal_reports
@@ -135,7 +180,7 @@ export async function savePersonalDraft(db, actor, body, { authorization, now = 
            SET office_id = $2, person_name = $3, period_from = $4, period_to = $5, figures = $6::jsonb, generated_at = $7
            WHERE report_id = $1
            RETURNING ${SELECT}`,
-          [reportId, officeId, actor.fullName ?? null, from, to, JSON.stringify(stampedFigures), now],
+          [reportId, officeId, actor.fullName ?? null, from, to, JSON.stringify(stampedFigures), generatedAt],
         ));
         return personalDto(updated);
       }
@@ -145,9 +190,11 @@ export async function savePersonalDraft(db, actor, body, { authorization, now = 
          VALUES ($1, $2, $3, $4, $5, $6, $7, 'DRAFT', $8::jsonb, $9)
          ON CONFLICT (person_id, kind, period_from, period_to) WHERE status = 'DRAFT'
          DO UPDATE SET office_id = EXCLUDED.office_id, person_name = EXCLUDED.person_name, figures = EXCLUDED.figures, generated_at = EXCLUDED.generated_at
+         WHERE personal_reports.office_id = EXCLUDED.office_id OR COALESCE(personal_reports.figures->>'report_format', 'summary') = 'summary'
          RETURNING ${SELECT}`,
-        [randomUUID(), officeId, actor.id, actor.fullName ?? null, kind, from, to, JSON.stringify(stampedFigures), now],
+        [randomUUID(), officeId, actor.id, actor.fullName ?? null, kind, from, to, JSON.stringify(stampedFigures), generatedAt],
       ));
+      if (!saved) throw Errors.forbidden();
       return personalDto(saved);
     });
   } catch (err) {
@@ -169,7 +216,7 @@ export async function savePersonalDraft(db, actor, body, { authorization, now = 
 export async function fetchPersonalReport(db, actor, id) {
   if (!isUuid(id)) throw Errors.notFound('Report not found', 'REPORT_NOT_FOUND');
   const [row] = rowsOf(await db.query(`SELECT ${SELECT} FROM personal_reports WHERE report_id = $1`, [id]));
-  const owner = actor.role === ROLES.OFFICE_STAFF && lower(row?.person_id) === lower(actor.id);
+  const owner = mayUseOwnReport(row, actor);
   const recipient = row?.status === 'PUBLISHED' &&
     (actor.role === ROLES.SUPER_ADMIN || (row.kind === 'transaction' && actor.role === ROLES.OFFICE_HEAD && actor.officeId && lower(row.office_id) === lower(actor.officeId)));
   if (!row || (!owner && !recipient)) throw Errors.notFound('Report not found', 'REPORT_NOT_FOUND');
@@ -181,7 +228,7 @@ export async function deletePersonalReportDraft(db, actor, id) {
   if (!isUuid(id)) throw Errors.notFound('Report not found', 'REPORT_NOT_FOUND');
   return db.transaction(async (manager) => {
     const [row] = rowsOf(await manager.query(`SELECT ${SELECT} FROM personal_reports WHERE report_id = $1 FOR UPDATE`, [id]));
-    if (!row || lower(row.person_id) !== lower(actor.id)) throw Errors.notFound('Report not found', 'REPORT_NOT_FOUND');
+    if (!mayUseOwnReport(row, actor)) throw Errors.notFound('Report not found', 'REPORT_NOT_FOUND');
     if (row.status !== 'DRAFT') {
       throw Errors.conflict('Only a draft report can be deleted.', 'REPORT_NOT_A_DRAFT', { status: row.status });
     }
@@ -205,7 +252,8 @@ export async function listPersonalReports(db, actor, params) {
   const staff = actor.role === ROLES.OFFICE_STAFF;
   if (!staff && actor.role !== ROLES.OFFICE_HEAD && actor.role !== ROLES.SUPER_ADMIN) throw Errors.forbidden();
   const where = staff ? ['person_id = $1'] : ["kind = 'transaction'", "status = 'PUBLISHED'"];
-  const values = staff ? [actor.id] : [];
+  const values = staff ? [actor.id, actor.officeId ?? null] : [];
+  if (staff) where.push("(office_id = $2::uuid OR COALESCE(figures->>'report_format', 'summary') = 'summary')");
   if (actor.role === ROLES.OFFICE_HEAD) {
     values.push(actor.officeId ?? null);
     where.push(`office_id = $${values.length}::uuid`);
@@ -250,8 +298,9 @@ export async function listPersonalReports(db, actor, params) {
   if (Object.keys(details).length) throw Errors.validation('Please correct the highlighted fields', details);
   const clause = `WHERE ${where.join(' AND ')}`;
   const [{ total }] = rowsOf(await db.query(`SELECT count(*)::int AS total FROM personal_reports ${clause}`, values));
+  const columns = params.get('metadata_only') === 'true' ? METADATA : SELECT;
   const rows = rowsOf(await db.query(
-    `SELECT ${SELECT} FROM personal_reports ${clause} ORDER BY generated_at DESC NULLS LAST, report_id DESC LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
+    `SELECT ${columns} FROM personal_reports ${clause} ORDER BY generated_at DESC NULLS LAST, report_id DESC LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
     values,
   ));
   return { items: rows.map(personalDto), total, page, page_size: pageSize };
@@ -270,12 +319,18 @@ export async function publishPersonalReport(db, actor, id, body, { now = new Dat
   if (!isUuid(id)) throw Errors.notFound('Report not found', 'REPORT_NOT_FOUND');
   return db.transaction(async (manager) => {
     const [row] = rowsOf(await manager.query(`SELECT ${SELECT} FROM personal_reports WHERE report_id = $1 FOR UPDATE`, [id]));
-    if (!row || lower(row.person_id) !== lower(actor.id)) throw Errors.notFound('Report not found', 'REPORT_NOT_FOUND');
+    if (!mayUseOwnReport(row, actor)) throw Errors.notFound('Report not found', 'REPORT_NOT_FOUND');
+    assertSnapshotCurrent(body, row.figures);
     if (row.status === 'PUBLISHED') return personalDto(row); // idempotent: the owner's own retry after a lost response, not an error
     if (row.kind === 'transaction' && !(await isWindowOpen(manager, row.office_id, now))) {
       throw new AppError(409, 'SUBMISSION_WINDOW_CLOSED', 'Submissions are closed right now. Your draft has been kept - you can publish it once the window opens again.');
     }
-    await manager.query(`UPDATE personal_reports SET status = 'PUBLISHED', published_at = $2 WHERE report_id = $1`, [id, now]);
+    try {
+      await manager.query(`UPDATE personal_reports SET status = 'PUBLISHED', published_at = $2 WHERE report_id = $1`, [id, now]);
+    } catch (err) {
+      if (err.code === '23505') throw Errors.conflict('You already published a report for this period.', 'PERSONAL_REPORT_ALREADY_PUBLISHED');
+      throw err;
+    }
     if (row.kind === 'transaction') {
       await manager.query(
         `INSERT INTO audit_log (audit_id, actor_user_id, actor_role, action, entity_type, entity_id, office_id, before_value, after_value, occurred_at)

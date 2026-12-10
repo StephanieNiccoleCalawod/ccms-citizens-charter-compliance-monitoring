@@ -12,7 +12,7 @@ import { saveFailureMessage } from '../../lib/ui/save-feedback.js';
 import SearchInput from '../../components/forms/SearchInput.js';
 import FilterBar from '../../components/forms/FilterBar.js';
 import Button from '../../components/ui/Button.js';
-import { RequiredLegend, RequiredMark } from '../../components/forms/Field.js';
+import { RequiredMark } from '../../components/forms/Field.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { ROLES, ROLE_LABELS, ROLE_LIST, isOfficeBound } from 'ccms-shared/roles';
@@ -540,7 +540,6 @@ function AccountsManager() {
       >
         {form ? (
           <form id="account-form" onSubmit={save} className="space-y-4" noValidate>
-            <RequiredLegend />
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="label" htmlFor="employee_no">Employee no. <span className="text-xs font-normal text-slate-500">(optional)</span></label>

@@ -14,12 +14,11 @@ export const DOCX_MAROON = '800000';
 export const DOCX_TOTAL_FILL = 'F1F5F9';
 const GRID_COLOR = '94A3B8';
 const RULE_COLOR = 'A6A6A6';
-const BODY_FONT = 'Arial';
+const BODY_FONT = 'Inter';
 const LETTERHEAD_FONT = 'Cambria';
 
 // A4 portrait in twentieths of a point, with the side margins of the printed page (10 mm).
 const PAGE = { width: 11906, height: 16838, side: 567, top: 2268, bottom: 2155, header: 340, footer: 340 };
-const CONTENT_WIDTH = PAGE.width - 2 * PAGE.side;
 
 function bytesOf(base64) {
   const binary = globalThis.atob(base64);
@@ -48,7 +47,8 @@ export function buildReportDocument(docx, spec) {
   const run = (value, options = {}) => new TextRun({ text: text(value), font: BODY_FONT, size: 20, ...options });
   const para = (children, options = {}) => new Paragraph({ children: Array.isArray(children) ? children : [children], spacing: { after: 40 }, ...options });
   const image = (art, width) => new ImageRun({ type: 'png', data: bytesOf(art.base64), transformation: { width, height: Math.round(width * art.height / art.width) } });
-  const twips = (percent) => Math.round(CONTENT_WIDTH * percent / 100);
+  const contentWidth = (spec.landscape ? PAGE.height : PAGE.width) - 2 * PAGE.side;
+  const twips = (percent) => Math.round(contentWidth * percent / 100);
   const plainCell = (children, width, options = {}) => new TableCell({ width: { size: width, type: WidthType.PERCENTAGE }, borders: NO_BORDERS, verticalAlign: VerticalAlign.CENTER, children, ...options });
 
   // The letterhead, repeated on every page by Word itself (page header and footer).
@@ -87,34 +87,39 @@ export function buildReportDocument(docx, spec) {
           plainCell([para(image(LETTERHEAD_MARKS, 250), { alignment: AlignmentType.RIGHT, spacing: { after: 0 } })], 45),
         ] })],
       }),
+      para(new TextRun({ children: ['Page ', docx.PageNumber.CURRENT, ' of ', docx.PageNumber.TOTAL_PAGES], font: BODY_FONT, size: 16 }), { alignment: AlignmentType.CENTER }),
     ],
   });
 
   // The report's own table: the shared column definition, maroon heading row repeated on each page, rows never split.
-  const columns = spec.table?.columns ?? [];
-  const cell = (value, column, { head = false, total = false } = {}) => new TableCell({
-    width: { size: column.width ?? Math.floor(100 / Math.max(columns.length, 1)), type: WidthType.PERCENTAGE },
-    shading: head ? { type: ShadingType.CLEAR, fill: DOCX_MAROON, color: 'auto' } : total ? { type: ShadingType.CLEAR, fill: DOCX_TOTAL_FILL, color: 'auto' } : undefined,
-    borders: { top: GRID, bottom: GRID, left: GRID, right: GRID },
-    verticalAlign: VerticalAlign.CENTER,
-    margins: { top: 50, bottom: 50, left: 70, right: 70 },
-    children: [new Paragraph({
-      alignment: column.align === 'right' ? AlignmentType.RIGHT : AlignmentType.LEFT,
-      children: [run(value, { size: 20, bold: head || total, color: head ? 'FFFFFF' : undefined })],
-    })],
-  });
-  const bodyRows = (spec.table?.rows ?? []);
-  const table = new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
-    layout: TableLayoutType.FIXED,
-    columnWidths: columns.map((c) => twips(c.width ?? 100 / Math.max(columns.length, 1))),
-    rows: [
-      new TableRow({ tableHeader: true, cantSplit: true, children: columns.map((c) => cell(c.heading, c, { head: true })) }),
-      ...(bodyRows.length
-        ? bodyRows.map((r) => new TableRow({ cantSplit: true, children: r.cells.map((v, i) => cell(v, columns[i] ?? {}, { total: r.total })) }))
-        : spec.emptyText ? [new TableRow({ cantSplit: true, children: [new TableCell({ columnSpan: Math.max(columns.length, 1), borders: { top: GRID, bottom: GRID, left: GRID, right: GRID }, margins: { top: 50, bottom: 50, left: 70, right: 70 }, children: [para(run(spec.emptyText, { size: 19 }))] })] })] : []),
-    ],
-  });
+  function makeTable(model, emptyText) {
+    const columns = model.columns;
+    const cell = (value, column, { head = false, total = false } = {}) => new TableCell({
+      width: { size: column.width ?? Math.floor(100 / Math.max(columns.length, 1)), type: WidthType.PERCENTAGE },
+      shading: head ? { type: ShadingType.CLEAR, fill: DOCX_MAROON, color: 'auto' } : total ? { type: ShadingType.CLEAR, fill: DOCX_TOTAL_FILL, color: 'auto' } : undefined,
+      borders: { top: GRID, bottom: GRID, left: GRID, right: GRID },
+      verticalAlign: VerticalAlign.CENTER,
+      margins: { top: 50, bottom: 50, left: 70, right: 70 },
+      children: [new Paragraph({
+        alignment: !head && column.align === 'right' ? AlignmentType.RIGHT : AlignmentType.LEFT,
+        children: [run(value, { size: 20, bold: head || total, color: head ? 'FFFFFF' : undefined })],
+      })],
+    });
+    const bodyRows = model.rows;
+    return new Table({
+      width: { size: 100, type: WidthType.PERCENTAGE },
+      layout: TableLayoutType.FIXED,
+      columnWidths: columns.map((c) => twips(c.width ?? 100 / Math.max(columns.length, 1))),
+      rows: [
+        new TableRow({ tableHeader: true, cantSplit: true, children: columns.map((c) => cell(c.heading, c, { head: true })) }),
+        ...(bodyRows.length
+          ? bodyRows.map((r) => new TableRow({ cantSplit: true, children: r.group
+            ? [new TableCell({ columnSpan: columns.length, shading: { type: ShadingType.CLEAR, fill: DOCX_TOTAL_FILL, color: 'auto' }, borders: { top: GRID, bottom: GRID, left: GRID, right: GRID }, margins: { top: 50, bottom: 50, left: 70, right: 70 }, children: [para(run(r.cells[0], { size: 20, bold: true }))] })]
+            : r.cells.map((v, i) => cell(v, columns[i] ?? {}, { total: r.total })) }))
+          : emptyText ? [new TableRow({ cantSplit: true, children: [new TableCell({ columnSpan: Math.max(columns.length, 1), borders: { top: GRID, bottom: GRID, left: GRID, right: GRID }, margins: { top: 50, bottom: 50, left: 70, right: 70 }, children: [para(run(emptyText, { size: 19 }))] })] })] : []),
+      ],
+    });
+  }
 
   const fact = ([label, value]) => para([run(`${label}: `, { bold: true }), run(value)]);
   const facts = spec.facts ?? [];
@@ -147,7 +152,10 @@ export function buildReportDocument(docx, spec) {
     factsTable,
     ...(spec.notices ?? []).filter(Boolean).map((n) => para(run(n, { bold: true, color: DOCX_MAROON }), { spacing: { before: 60, after: 40 } })),
     spacer(120),
-    table,
+    ...(spec.sections ?? [{ table: spec.table, emptyText: spec.emptyText }]).flatMap(({ title, table, emptyText }) => [
+      ...(title ? [para(run(title, { bold: true }), { keepNext: true, spacing: { before: 140, after: 60 } })] : []),
+      makeTable(table, emptyText),
+    ]),
     ...(spec.afterTable ?? []).filter(Boolean).map((t) => para(run(t, { size: 19 }), { spacing: { before: 100, after: 40 } })),
     spacer(120),
     ...(spec.notes ?? []).filter(Boolean).map((note) => new Paragraph({ children: [run(note, { size: 17, color: '444444' })], bullet: { level: 0 }, spacing: { after: 40 } })),
@@ -162,7 +170,7 @@ export function buildReportDocument(docx, spec) {
     sections: [{
       properties: {
         page: {
-          size: { width: PAGE.width, height: PAGE.height, orientation: PageOrientation.PORTRAIT },
+          size: { width: PAGE.width, height: PAGE.height, orientation: spec.landscape ? PageOrientation.LANDSCAPE : PageOrientation.PORTRAIT },
           margin: { top: PAGE.top, bottom: PAGE.bottom, left: PAGE.side, right: PAGE.side, header: PAGE.header, footer: PAGE.footer },
         },
       },

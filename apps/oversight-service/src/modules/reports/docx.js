@@ -4,32 +4,31 @@
 // layout is the shared Word layout (ccms-shared/report-docx), the same one the Report by Person and Transaction Report use.
 import * as docx from 'docx';
 import { buildReportDocument } from 'ccms-shared/report-docx';
-import { isWholeOffice, manilaDateTime, officeReportScope, officeReportTable } from 'ccms-shared/report-tables';
+import { isWholeOffice, officeRatingSection, officeReportScope, officeReportTable, transactionExportSections } from 'ccms-shared/report-tables';
 
 export { officeReportScope };
-import { REPORT_NOTES, REPORT_TITLE, periodSentence, publishedSentence, versionSentence } from './report-text.js';
+import { REPORT_NOTES, REPORT_TITLE, officeExportFacts } from './report-text.js';
 
 export const DOCX_CONTENT_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 /** The Word document's content, separate from the packing so it can be checked without unzipping a file. */
 export function officeReportDocxSpec(report) {
-  const facts = [
-    ['Period', periodSentence(report)],
-    ['Date created', manilaDateTime(report.generated_at) || '—'],
-    ['Version', versionSentence(report)],
-    ...(report.published_at ? [['Published', publishedSentence(report)]] : []),
-  ];
+  const sections = transactionExportSections(report, true);
+  const table = sections ? null : officeReportTable(report);
+  const includeRatings = !sections && Object.hasOwn(report.figures ?? {}, 'ratings');
   return {
     title: REPORT_TITLE,
     subtitle: officeReportScope(report),
     documentTitle: `${REPORT_TITLE} - ${officeReportScope(report)}`,
-    facts,
+    facts: officeExportFacts(report),
     notices: [
       report.status === 'DRAFT' ? 'Draft: the figures are not official until the report is published.' : null,
       report.supersede_reason ? `Reason for this version: ${report.supersede_reason}` : null,
     ],
-    table: officeReportTable(report),
-    notes: [...REPORT_NOTES, ...(report.figures?.basis ? [report.figures.basis] : [])],
+    table,
+    landscape: Boolean(sections),
+    sections: sections ?? (includeRatings ? [{ table }, officeRatingSection(report)] : null),
+    notes: [...(sections ? [] : REPORT_NOTES), ...(report.figures?.basis ? [report.figures.basis] : [])],
     // The same signature block as the printed page: a Whole Office report is prepared by the Super Admin.
     signature: { preparedBy: isWholeOffice(report) ? 'Super Admin' : 'Office Head', notedBy: '' },
   };
