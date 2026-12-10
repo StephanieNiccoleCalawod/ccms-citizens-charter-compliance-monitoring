@@ -163,10 +163,10 @@ export default function ComplaintsPage({ user, setPageBack }) {
   const columns = [
     { key: 'reference', header: 'Reference', width: '13rem', render: (c) => <DataTable.TruncatedCell text={c.reference} className="tabular-nums" /> },
     ...(ownOffice ? [] : [{ key: 'office', header: 'Office', className: 'break-words', render: (c) => officeName.get(c.office_id) ?? '-' }]),
-    { key: 'category', header: 'Category', width: ownOffice ? undefined : '14rem', className: 'break-words', render: (c) => c.category_label },
+    { key: 'category', header: 'Category', width: ownOffice ? undefined : '13rem', className: 'break-words', render: (c) => c.category_label },
     { key: 'filed', header: 'Filed', width: '9rem', render: (c) => <DateTimeCell value={c.created_at} /> },
     { key: 'due', header: 'Due', width: '9rem', render: (c) => <DateTimeCell text={dueText(c)} className={c.overdue ? 'font-semibold text-red-700' : ''} /> },
-    { key: 'status', header: 'Status', width: '12rem', render: (c) => <span className="inline-flex flex-wrap items-center gap-y-1"><Status status={c.status} /><Overdue show={c.overdue} /></span> },
+    { key: 'status', header: 'Status', width: '10.5rem', render: (c) => <span className="inline-flex flex-wrap items-center gap-y-1"><Status status={c.status} /><Overdue show={c.overdue} /></span> },
     { key: 'open', header: <span className="sr-only">Actions</span>, width: '4.5rem', align: 'right', render: (c) => <button type="button" className="row-action" onClick={() => open(c)} disabled={opening} aria-label={`View complaint ${c.reference}`}>View</button> },
   ];
   const filtered = Boolean(filters.officeId || filters.status || filters.overdue);
