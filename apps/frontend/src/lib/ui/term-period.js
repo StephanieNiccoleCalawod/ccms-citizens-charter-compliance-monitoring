@@ -8,6 +8,7 @@ import { formatDateRange } from './date-format.js';
 
 export const TERMS_NOT_AVAILABLE = 'Academic terms are not available yet. They come from the Academic Compliance and Monitoring System.';
 const TERM = 'term:';
+export const TERM_PREFIX = TERM;
 
 const text = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
 
@@ -45,4 +46,46 @@ export function termPeriodText(value, terms, effectiveTo) {
   const t = terms.find((x) => x.code === value.slice(TERM.length));
   if (!t) return null;
   return `${t.name}${t.schoolYear ? `, School Year ${t.schoolYear.replace('-', '–')}` : ''} (${formatDateRange(t.from, effectiveTo ?? t.to)})`;
+}
+
+// Dashboard period picker: a short name for the closed control, the full name in the list, and the dates on their own row.
+// Everything comes from the term data (SMS); nothing about a year, semester or date is written here.
+const dash = (s) => s.replace(/(\d{4})\s*[-–]\s*(\d{4})/g, '$1–$2');
+const yearIn = (s) => s?.match(/\d{4}\s*[-–]\s*\d{4}/)?.[0] ?? null;
+const SEMESTER = [
+  [/\b(first|1st)\s+sem(ester)?\b/i, '1st Sem'],
+  [/\b(second|2nd)\s+sem(ester)?\b/i, '2nd Sem'],
+  [/\b(third|3rd)\s+sem(ester)?\b/i, '3rd Sem'],
+  [/\b(summer|mid-?year)(\s+term)?\b/i, 'Summer'],
+];
+
+/** 'A.Y. 2026–2027 First Semester' (the name, plus the school year only when the name does not already carry it). */
+export function termFullLabel(t) {
+  if (!t) return '';
+  const name = dash(t.name ?? t.code ?? '');
+  return t.schoolYear && !yearIn(name) ? `${name} (School Year ${dash(t.schoolYear)})` : name;
+}
+
+/** 'A.Y. 2026–2027 · 1st Sem'; falls back to the full label when the name has no recognisable term word. */
+export function termShortLabel(t) {
+  if (!t) return '';
+  const name = t.name ?? t.code ?? '';
+  const year = yearIn(name) ?? t.schoolYear;
+  const sem = SEMESTER.find(([re]) => re.test(name))?.[1];
+  if (!sem) return termFullLabel(t);
+  return year ? `A.Y. ${dash(year)} · ${sem}` : sem;
+}
+
+/** The term a selector value points at, or null. */
+export const termOf = (value, terms) => (isTermChoice(value) ? terms.find((x) => x.code === value.slice(TERM.length)) ?? null : null);
+
+/**
+ * { short, full, range } for any period selector value: a term (from its own dates), or a preset such as 'half_year'
+ * (its name from `presets`, its dates from `range` = { from, to } the caller resolved, e.g. the server's answer).
+ */
+export function periodSummary(value, { terms = [], presets = [], range = null } = {}) {
+  const t = termOf(value, terms);
+  if (t) return { short: termShortLabel(t), full: termFullLabel(t), range: formatDateRange(t.from, t.to) };
+  const name = presets.find(([v]) => v === value)?.[1] ?? '';
+  return { short: name, full: name, range: range?.from && range?.to ? formatDateRange(range.from, range.to) : '' };
 }

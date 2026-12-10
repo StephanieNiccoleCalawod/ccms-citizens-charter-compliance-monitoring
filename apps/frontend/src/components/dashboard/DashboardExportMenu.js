@@ -53,8 +53,9 @@ export default function DashboardExportMenu({ role, overview, requestKey, names 
   // The sheet sits beside the menu, not inside its print:hidden wrapper, so it can show when printing.
   return (
     <>
-    <div className="flex flex-wrap items-center gap-2 print:hidden" data-testid="dashboard-export">
-      {availability.reason ? <span className="text-xs text-ink-muted" data-testid="dashboard-export-reason">{availability.reason}</span> : null}
+    {/* The reason sits under the button, out of the flow, so it appearing during a refresh never moves the toolbar. */}
+    <div className="relative flex items-center print:hidden" data-testid="dashboard-export">
+      {availability.reason ? <span className="absolute right-0 top-full z-10 mt-1 w-max max-w-[16rem] text-right text-[11px] leading-snug text-ink-muted" data-testid="dashboard-export-reason">{availability.reason}</span> : null}
       <DownloadReportMenu
         label={EXPORT_LABEL}
         testId="dashboard-export-menu"

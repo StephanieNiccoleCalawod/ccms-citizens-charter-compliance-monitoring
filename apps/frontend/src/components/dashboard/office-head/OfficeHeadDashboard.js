@@ -22,9 +22,10 @@ import { hasSatisfaction } from '../../../lib/ui/case-flags.js';
 import { failureMessage, staffRows } from '../../../lib/ui/kpi-home.js';
 import { currentHalfYearRange, dashboardAuditCounts, PERIODS } from '../../../lib/ui/insights.js';
 import { reconcileServiceSelection, serviceFilterOptions } from '../../../lib/ui/service-performance.js';
-import { termPeriodText } from '../../../lib/ui/term-period.js';
+import { periodSummary, termPeriodText } from '../../../lib/ui/term-period.js';
 import { useAnalytics } from '../../../lib/ui/useAnalytics.js';
-import TermPeriodOptions, { useTerms } from '../../forms/TermPeriodOptions.js';
+import { useTerms } from '../../forms/TermPeriodOptions.js';
+import DashboardFilterPanel, { FIELD, PERIOD_FIELD, PeriodSelect } from '../DashboardFilters.js';
 import SearchableSelect from '../../forms/SearchableSelect.js';
 import StatusBanner from '../../feedback/StatusBanner.js';
 import Tabs, { tabPanelProps } from '../../ui/Tabs.js';
@@ -279,6 +280,9 @@ export default function OfficeHeadDashboard({ user }) {
   // resolved dates for the other period choices. That same label appears below the filter and in the KPI cards.
   const label = termText
     ?? (periodRange.from && periodRange.to ? formatDateRange(periodRange.from, periodRange.to) : formatDateRange(overview?.from, overview?.to));
+  // The filter card names the period on its own and shows only the dates in the range row.
+  const periodInfo = periodSummary(period, { terms: termState.terms, presets: PERIODS });
+  const periodRangeText = termText ? periodInfo.range : label;
   const openComplaints = complaintsState.data?.restricted ? 0 : (complaintsState.data?.open ?? 0);
 
   const complianceAlerts = tabCounts.flaggedCount + tabCounts.unusualCount;
@@ -311,16 +315,16 @@ export default function OfficeHeadDashboard({ user }) {
         actions={<DashboardExportMenu role={user.role} overview={overview} requestKey={requestKey} names={catalogueNames} scopeLabel={catalogueNames.offices[user.officeId] || ''} />}
       />
 
-      <div role="group" aria-label="Dashboard analytics filters" className="flex flex-wrap items-start gap-3" data-testid="office-head-filter-area">
-        <div className="w-[170px] max-w-full shrink-0">
+      <DashboardFilterPanel
+        data-testid="office-head-filter-area"
+        rangeTestId="office-head-period-range"
+        summary={{ ...periodInfo, range: periodRangeText }}
+      >
+        <div className={PERIOD_FIELD}>
           <label htmlFor="office-head-period" className="label">Period</label>
-          <select id="office-head-period" className="input select-chevron" value={period} onChange={(e) => setPeriod(e.target.value)} data-testid="office-head-period">
-            {PERIODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            <TermPeriodOptions terms={termState.terms} />
-          </select>
-          {label ? <p className="mt-1 text-xs text-ink-muted" data-testid="office-head-period-range">{label}</p> : null}
+          <PeriodSelect id="office-head-period" value={period} onChange={setPeriod} presets={PERIODS} terms={termState.terms} summary={periodInfo} data-testid="office-head-period" />
         </div>
-        <div className="w-[220px] max-w-full shrink-0">
+        <div className={FIELD}>
           <label htmlFor="office-head-service" className="label">Service</label>
           <SearchableSelect
             id="office-head-service"
@@ -333,7 +337,7 @@ export default function OfficeHeadDashboard({ user }) {
             data-testid="office-head-service"
           />
         </div>
-      </div>
+      </DashboardFilterPanel>
 
       {refreshError ? (
         <StatusBanner

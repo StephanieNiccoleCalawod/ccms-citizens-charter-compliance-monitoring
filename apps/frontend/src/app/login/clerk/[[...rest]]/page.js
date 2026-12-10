@@ -9,7 +9,7 @@ import AuthBrandPanel from '../../../../components/auth/AuthBrandPanel.js';
 import ErrorBanner from '../../../../components/feedback/ErrorBanner.js';
 import PageBack from '../../../../components/ui/PageBack.js';
 import BrandMark from '../../../../components/ui/BrandMark.js';
-import { BRAND } from '../../../../lib/constants/brand.js';
+import { BRAND, BRAND_MAROON } from '../../../../lib/constants/brand.js';
 import { CLERK_SIGN_IN_PATH, PASSWORD_SIGN_IN_PATH, authProvider, clerkEnabled } from '../../../../lib/auth/provider.js';
 import { completeClerkSignIn, redirectToLogin, sessionRejection } from '../../../../lib/auth/session.js';
 import { clerkSessionState, pendingTaskLabel } from '../../../../lib/ui/clerk-access.js';
@@ -22,6 +22,37 @@ import { clerkSessionState, pendingTaskLabel } from '../../../../lib/ui/clerk-ac
 // ONLY when there is no Clerk session at all; a pending session (Clerk still needs a step) must not count as signed out here,
 // or the page reloads forever. The form is left at its default appearance so every method the owner enables (Google, email)
 // keeps rendering; CCMS never hides a sign-in method.
+// "Forgot password?" sits centered under Continue instead of beside the Password label. Only Clerk's appearance elements are
+// used: Clerk still renders and handles the link (password recovery unchanged); CSS moves it. The form keeps room for it at
+// the bottom only while the link exists, and the password field stops being the link's positioning box so the form is.
+const LINK_GAP = '14px'; // space between Continue and the link
+const LINK_LINE = '20px'; // 14px text, 20px line
+const SIGN_IN_APPEARANCE = {
+  elements: {
+    form: {
+      position: 'relative',
+      '&:has(.cl-formFieldAction__password)': { paddingBottom: `calc(${LINK_GAP} + ${LINK_LINE})` },
+    },
+    formField__password: { position: 'static' },
+    formFieldAction__password: {
+      position: 'absolute',
+      bottom: 0,
+      left: '50%',
+      transform: 'translateX(-50%)',
+      whiteSpace: 'nowrap',
+      color: BRAND_MAROON,
+      fontFamily: 'inherit',
+      fontSize: '14px',
+      fontWeight: 500,
+      lineHeight: LINK_LINE,
+      textDecoration: 'none',
+      borderRadius: '2px',
+      '&:hover': { color: BRAND_MAROON, textDecoration: 'underline', textUnderlineOffset: '2px' },
+      '&:focus-visible': { outline: `2px solid ${BRAND_MAROON}`, outlineOffset: '2px', textDecoration: 'underline', boxShadow: 'none' },
+    },
+  },
+};
+
 function ClerkSignInPanel() {
   const router = useRouter();
   const clerk = useClerk();
@@ -47,7 +78,7 @@ function ClerkSignInPanel() {
   if (state === 'loading') return <p className="text-sm text-[#5F5950]">Loading sign-in…</p>;
   // Path routing (Clerk's way for the Next.js App Router): each step has its own address under /login/clerk, served by this
   // catch-all route (it also serves the Google "sso-callback" step). Hash routing made the App Router reload on every step.
-  if (state === 'signed-out') return <SignIn routing="path" path={CLERK_SIGN_IN_PATH} forceRedirectUrl={CLERK_SIGN_IN_PATH} />;
+  if (state === 'signed-out') return <SignIn routing="path" path={CLERK_SIGN_IN_PATH} forceRedirectUrl={CLERK_SIGN_IN_PATH} appearance={SIGN_IN_APPEARANCE} />;
 
   const email = clerk.user?.primaryEmailAddress?.emailAddress;
   return (

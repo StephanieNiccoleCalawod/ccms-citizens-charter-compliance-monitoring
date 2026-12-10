@@ -106,9 +106,9 @@ describe('AC3 to AC7 / AC10: the two-column layout and the responsive rules', ()
     assert.match(row[2], /<ComplianceTrendChart[\s\S]*data-testid="monitoring-stack"[\s\S]*<LateRiskPanel[\s\S]*<KeyInsightsPanel/);
   });
 
-  it('the four KPI cards share one row on desktop (one column on a phone)', () => {
+  it('the four KPI cards share one row on desktop, two on a tablet, one on a phone', () => {
     const grid = read('src/components/dashboard/ComplianceKpiGrid.js');
-    assert.match(grid, /grid gap-4 lg:grid-cols-4/);
+    assert.match(grid, /grid gap-4 sm:grid-cols-2 lg:grid-cols-4/);
     assert.match(grid, /kpis\.slice\(0, 4\)/);
   });
 

@@ -144,12 +144,10 @@ describe('Phase 3 global SearchInput and FilterBar adoption', () => {
     const filters = file.indexOf('data-testid="dashboard-filter-area"');
     const kpis = file.indexOf('<ComplianceKpiGrid');
     assert.ok(header >= 0 && filters > header && kpis > filters, 'scope, filters, then KPI cards');
-    assert.match(file, /flex flex-wrap items-start gap-3/);
-    assert.match(file, /w-\[200px\]/);
-    assert.match(file, /w-\[170px\]/);
-    assert.match(file, /w-\[220px\]/);
+    assert.match(file, /<DashboardFilterPanel/);
+    assert.match(read('src/components/dashboard/DashboardFilters.js'), /flex flex-wrap items-start gap-3/);
     assert.ok(file.includes('dashboard-period') && file.includes('dashboard-service') && file.includes('dashboard-office'), 'Period, Service, and Office scope controls are still there');
-    assert.match(file, /data-testid="dashboard-period-range"/);
+    assert.match(file, /rangeTestId="dashboard-period-range"/);
   });
 });
 
