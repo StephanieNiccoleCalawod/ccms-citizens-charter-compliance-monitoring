@@ -19,12 +19,10 @@ describe('public complaint routes', () => {
     for (const path of ['/api/complaints/abc', '/api/complaints/status/x', '/api/complaints/recover/x', '/api/complaints/recoverx', '/api/complaintsx', '/api/audit-events', '/api/reports']) assert.equal(isPublicApi('logs', path), false, path);
   });
 
-  it('forwards both without a token, and still demands one elsewhere', async () => {
+  it('forwards the filing, status and recovery POSTs without a token, and still demands one elsewhere', async () => {
     await withGateway({ tokenCheck: rejectAll }, async (base) => {
       const post = await fetch(`${base}/api/logs/complaints`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' });
       assert.equal(post.status, 200);
-      const get = await fetch(`${base}/api/logs/complaints/status?ref=CMP-20261113-ABCDEF`);
-      assert.equal(get.status, 200);
       // DEF-10 C/D: the status lookup moves to a POST body (the reference never sits in a URL), and recovery is a POST: both pass with no token.
       const lookup = await fetch(`${base}/api/logs/complaints/status`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ reference: 'CMP-20261207-ABCD-EFGH-JKMN-PQRS' }) });
       assert.equal(lookup.status, 200);
