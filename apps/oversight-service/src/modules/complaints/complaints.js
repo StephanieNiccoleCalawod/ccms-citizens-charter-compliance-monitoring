@@ -217,17 +217,6 @@ const firstRow = (rows) => {
 const notFound = () => Errors.notFound('We could not find a complaint with that reference number.', 'COMPLAINT_NOT_FOUND');
 
 /**
- * GET /complaints/status?ref= (kept so the old page keeps working until the front end sends POST; the reference in a URL lands in logs and
- * history, so this answer carries the status ONLY, for every reference). An unknown or malformed reference gets the same 404 and nothing else.
- */
-export async function complaintStatus(db, ref) {
-  const reference = normalizeReference(ref);
-  const row = isReference(reference) ? firstRow(await db.query('SELECT status FROM complaints WHERE reference = $1', [reference])) : null;
-  if (!row) throw notFound();
-  return { reference, status: row.status };
-}
-
-/**
  * POST /complaints/status { reference } (DEF-10 C). A NEW-format reference shows the status, the filed date, the due date and, once
  * resolved, the Office Head's reply: nothing else. The fields are listed one by one below (an allow-list, never SELECT * or a spread), so no
  * internal note, staff account, name, email or description can ever come out. An OLD 6-character reference shows the status only.

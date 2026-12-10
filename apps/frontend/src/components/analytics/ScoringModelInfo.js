@@ -51,7 +51,7 @@ export default function ScoringModelInfo({ model, calculation }) {
           <CalculationBody calculation={calculation} subject="the chance of finishing late" testId="late-risk-calc" />
           <div className="space-y-4 border-t border-[#E2E8F0] pt-5" data-testid="late-risk-model-panel">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">About this estimate</h3>
+              <h3 className="text-xs font-semibold text-ink-muted">About this estimate</h3>
               <StatusBadge variant={badge.variant}>{badge.label}</StatusBadge>
             </div>
             <LateRiskModelSummary model={model} />

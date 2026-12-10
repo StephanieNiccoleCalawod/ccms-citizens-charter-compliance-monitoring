@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { listComplaintsForStaff } from '../../../lib/api/complaint-handling.js';
 import { STATUS_LABEL } from '../../../lib/ui/complaint-handling.js';
 import { formatDateTime } from '../../../lib/ui/date-format.js';
+import { COMPLAINT_SCOPE_NOTE } from '../../../lib/ui/people-report.js';
 import DataTable from '../../ui/DataTable.js';
 import StatCard, { KpiValueSkeleton } from '../../ui/StatCard.js';
 import StatusBadge from '../../ui/StatusBadge.js';
@@ -87,11 +88,12 @@ export default function ComplaintsTab({ complaintsState }) {
           className="h-full justify-between p-5"
         />
       </div>
+      <p className="text-xs text-ink-muted" data-testid="complaint-scope-note">{COMPLAINT_SCOPE_NOTE}</p>
 
       <section className="card space-y-4 p-5 sm:p-6" aria-labelledby="office-head-complaints-log-heading">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <h2 id="office-head-complaints-log-heading" className="title-card">Office Citizen Complaints &amp; Feedback Log</h2>
+            <h2 id="office-head-complaints-log-heading" className="title-card">Office Client Complaints &amp; Feedback Log</h2>
             <p className="mt-1 text-xs text-ink-muted sm:text-sm">ARTA-mandated 72-hour initial resolution tracking for your office.</p>
           </div>
           <Link href="/complaints" className="text-xs font-semibold text-pup-maroon hover:underline">

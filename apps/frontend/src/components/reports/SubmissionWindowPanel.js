@@ -6,7 +6,7 @@ import { getSubmissionWindow, setSubmissionWindow } from '../../lib/api/reports.
 import { WHOLE_OFFICE, WHOLE_OFFICE_WINDOW_HINT, failureMessage, manilaInputFromIso, submissionWindowErrors } from '../../lib/ui/reports.js';
 import Button from '../ui/Button.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
-import { RequiredMark } from '../forms/Field.js';
+import { RequiredLegend, RequiredMark } from '../forms/Field.js';
 
 /**
  * Reports-module plan, decision 5/9: the per-office staff submission window (Opens at / Closes at, Asia/Manila)
@@ -83,6 +83,7 @@ export default function SubmissionWindowPanel({ user, offices = [], onSaved, onS
       <p className="text-sm text-slate-500">When Office Staff may publish their own Transaction Report, in Asia/Manila time.</p>
       <ErrorBanner message={officeId ? error : ''} onDismiss={() => setError('')} />
       <form onSubmit={save} className="space-y-4" data-testid="submission-window-form" noValidate>
+        <RequiredLegend />
         {isSuperAdmin ? (
           <div className="w-full">
             <label htmlFor="sw-office" className="label">Office<RequiredMark /></label>

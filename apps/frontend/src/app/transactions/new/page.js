@@ -7,9 +7,9 @@ import StartTransactionForm from '../../../components/transactions/StartTransact
 export default function StartTransactionPage() {
   return (
     <AppShell
-      title="Start transaction"
+      title="Add transaction"
       subtitle="Record a new service transaction. The standard in force today is saved with it."
-      breadcrumb={[{ label: 'Transactions', href: '/transactions' }, { label: 'Start transaction' }]}
+      breadcrumb={[{ label: 'Transactions', href: '/transactions' }, { label: 'Add transaction' }]}
       allowedRoles={[ROLES.SUPER_ADMIN, ROLES.OFFICE_HEAD, ROLES.OFFICE_STAFF]}
     >
       {(user) => <StartTransactionForm user={user} />}

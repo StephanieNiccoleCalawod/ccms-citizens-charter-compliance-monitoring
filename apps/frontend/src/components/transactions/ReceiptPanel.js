@@ -10,7 +10,7 @@ import { getServiceDetail } from '../../lib/api/transactions.js';
 import { formatDate, formatDateTime } from '../../lib/ui/date-format.js';
 import { EMPTY_RECEIPT_FORM, RECEIPT_ACCEPT, formatAmount, receiptFailure, receiptFormErrors } from '../../lib/ui/receipts.js';
 
-const LABEL = 'text-xs font-semibold uppercase tracking-wide text-slate-500';
+const LABEL = 'text-xs font-semibold text-slate-500';
 
 /** Wait for the fee lookup before offering Complete; an old Core may omit the field. The server remains authoritative. */
 function useServiceHasFee(serviceId) {
@@ -91,7 +91,7 @@ export default function ReceiptPanel({ transactionId, serviceId = null, status, 
       forget();
       setImageUrl(URL.createObjectURL(blob));
     } catch (err) {
-      notify.error(err?.message || 'The proof of payment photo could not be loaded.');
+      notify.toast.error(err?.message || 'The proof of payment photo could not be loaded.');
       if (err?.status === 404) load();
     } finally {
       setBusy(null);
@@ -130,7 +130,7 @@ export default function ReceiptPanel({ transactionId, serviceId = null, status, 
       {!state.loading && receipt ? (
         <div className="mt-2 space-y-3">
           <dl className="grid gap-4 sm:grid-cols-3">
-            <div><dt className={LABEL}>Official receipt (OR) number</dt><dd className="font-mono text-sm text-slate-800" data-testid="receipt-or">{receipt.or_number}</dd></div>
+            <div><dt className={LABEL}>Official receipt (OR) number</dt><dd className="font-code text-sm text-slate-800" data-testid="receipt-or">{receipt.or_number}</dd></div>
             <div><dt className={LABEL}>Amount</dt><dd className="text-sm text-slate-800" data-testid="receipt-amount">{formatAmount(receipt.amount)}</dd></div>
             <div><dt className={LABEL}>Date on official receipt</dt><dd className="text-sm text-slate-800">{formatDate(receipt.receipt_date) || '-'}</dd></div>
           </dl>
@@ -155,7 +155,7 @@ export default function ReceiptPanel({ transactionId, serviceId = null, status, 
           <div className="grid gap-3 sm:grid-cols-3">
             <div>
               <label className="label" htmlFor="receipt-or_number">Official receipt (OR) number</label>
-              <input id="receipt-or_number" className="input font-mono" inputMode="text" maxLength={30} value={form.or_number} onChange={(e) => setForm((f) => ({ ...f, or_number: e.target.value }))} {...field('or_number')} />
+              <input id="receipt-or_number" className="input font-code" inputMode="text" maxLength={30} value={form.or_number} onChange={(e) => setForm((f) => ({ ...f, or_number: e.target.value }))} {...field('or_number')} />
               {fieldError('or_number')}
             </div>
             <div>

@@ -1,6 +1,8 @@
-// The one notification (toast) store of CCMS. A page calls notify.success(...) or notify.error(...) when a save has really finished
-// (success only after the server confirmed it), and the single <Toaster /> in the app shell shows it. No provider is needed: this is a
-// small module-level store read with useSyncExternalStore.
+// The one notification store of CCMS: the result dialog and the toasts, drawn once by <ResultModal /> and <Toaster /> in the app
+// shell. No provider is needed: this is a small module-level store read with useSyncExternalStore.
+// DEF-08: notify.success(...) and notify.error(...) report a DATA CHANGE, so they open the Success / Failed dialog (success only
+// after the server confirmed it). notify.toast.success / notify.toast.error are for messages that are not about data (queue
+// actions, a detail that could not load, a download). notify.confirm(...) asks first for a Tier 1 action.
 
 export const SUCCESS_MS = 5000;
 export const ERROR_MS = 8000;
@@ -45,7 +47,7 @@ let nextResultId = 1;
 
 const fn = (value) => (typeof value === 'function' ? value : null);
 
-function result({ variant = 'success', title, message, confirmLabel, cancelLabel, onConfirm, danger = false, onDone, onRetry, onClose, retryLabel } = {}) {
+function result({ variant = 'success', title, message, confirmLabel, cancelLabel, onConfirm, danger = false, onDone, onRetry, onClose, retryLabel, actionLabel, onAction } = {}) {
   const text = typeof message === 'string' ? message.trim() : '';
   if (!text) return null;
   const kind = RESULT_VARIANTS.includes(variant) ? variant : 'error';
@@ -63,6 +65,9 @@ function result({ variant = 'success', title, message, confirmLabel, cancelLabel
     onRetry: kind === 'error' ? fn(onRetry) : null,
     onClose: fn(onClose),
     retryLabel: retryLabel || 'Try again',
+    // DEF-03: a success may offer one follow-up ("Print acknowledgement slip"); Done stays the main button.
+    actionLabel: kind === 'success' && fn(onAction) && typeof actionLabel === 'string' && actionLabel.trim() ? actionLabel.trim() : null,
+    onAction: kind === 'success' ? fn(onAction) : null,
   };
   emit();
   return current.id;
@@ -74,11 +79,20 @@ function result({ variant = 'success', title, message, confirmLabel, cancelLabel
  * open the next thing without a second dialog on top.
  */
 export function dismissResult(how = 'close') {
+  if (how === 'confirm') {
+    // DEF-08: the confirm runs once. A second click on the same dialog finds it already closed and does nothing.
+    if (!current || current.variant !== 'confirm') return;
+    const asked = current;
+    current = null;
+    emit();
+    asked.onConfirm?.();
+    return;
+  }
   if (!current) return;
   const closed = current;
   current = null;
   emit();
-  const next = how === 'retry' ? closed.onRetry : how === 'done' ? (closed.onDone ?? closed.onClose) : (closed.onClose ?? closed.onDone);
+  const next = how === 'action' ? closed.onAction : how === 'retry' ? closed.onRetry : how === 'done' ? (closed.onDone ?? closed.onClose) : (closed.onClose ?? closed.onDone);
   if (next) next();
 }
 
@@ -87,19 +101,28 @@ export function dismissResult(how = 'close') {
  *   succeeded: green check, the action's title and message, one Done button.
  *   failed:    red warning, the action's title, the plain reason, Try again and Close.
  */
-function succeeded({ title, message, onDone } = {}) {
-  return result({ variant: 'success', title, message, confirmLabel: 'Done', onDone });
+function succeeded({ title, message, onDone, actionLabel, onAction } = {}) {
+  return result({ variant: 'success', title, message, confirmLabel: 'Done', onDone, actionLabel, onAction });
 }
 function failed({ title, message, onRetry, onClose } = {}) {
   return result({ variant: 'error', title, message, confirmLabel: 'Close', onRetry, onClose });
+}
+
+/** DEF-08 Tier 1: "Are you sure?" first. onConfirm runs once, after the dialog has closed. */
+function confirm({ title, message, confirmLabel, cancelLabel, danger = false, onConfirm } = {}) {
+  return result({ variant: 'confirm', title, message, confirmLabel, cancelLabel, danger, onConfirm });
 }
 
 export const getResult = () => current;
 export const getServerResult = () => null;
 
 export const notify = {
-  success: (message) => push('success', message),
-  error: (message) => push('error', message),
+  // DEF-08: a data change ends in the Success or Failed dialog.
+  success: (message, options = {}) => succeeded({ ...options, message }),
+  error: (message, options = {}) => failed({ ...options, message }),
+  // Not about data: a short toast.
+  toast: { success: (message) => push('success', message), error: (message) => push('error', message) },
+  confirm,
   result,
   succeeded,
   failed,

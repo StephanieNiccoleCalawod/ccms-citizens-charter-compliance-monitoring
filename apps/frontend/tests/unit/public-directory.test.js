@@ -77,14 +77,14 @@ describe('the split-screen directory (source checks, not a browser)', () => {
     assert.ok(hero.includes('href="/login"') && hero.includes('href={DIRECTORY_PATH}'));
     assert.ok(hero.includes('router.push(directoryHref(query))'));
     assert.ok(hero.includes('placeholder="Search by service or office name"') && hero.includes('Browse all services'));
-    assert.ok(hero.includes('<em className="text-[#FFDF00]">what to bring</em>'));
+    assert.ok(hero.includes('<em className="text-gold">what to bring</em>'));
     assert.ok(hero.includes('Every service shows its requirements, steps, and processing time.'));
     // Primary "Share service feedback" button (/rate, the Service feedback page) takes the old queue button's place,
     // before "Browse all services" (/directory). It appears once: the lower row keeps only complaint status.
     const actions = hero.slice(hero.indexOf('data-testid="hero-actions"'));
     const buttonRow = actions.slice(0, actions.indexOf('</div>'));
     assert.ok(buttonRow.indexOf('href="/rate"') !== -1 && buttonRow.indexOf('href="/rate"') < buttonRow.indexOf('href={DIRECTORY_PATH}'), 'Share service feedback precedes Browse all services');
-    assert.ok(buttonRow.includes('Share service feedback') && buttonRow.includes('hero-service-feedback') && buttonRow.includes('rounded-xl border border-[#F5C518] bg-[#F5C518]'));
+    assert.ok(buttonRow.includes('Share service feedback') && buttonRow.includes('hero-service-feedback') && buttonRow.includes('rounded-xl border border-gold bg-gold'));
     assert.ok(hero.includes('flex flex-wrap items-center gap-3'));
     assert.ok(!hero.includes('Take a Queue Number') && !hero.includes('href="/queue/take"') && !hero.includes('hero-take-queue'));
     assert.equal(hero.split('data-testid="hero-service-feedback"').length - 1, 1, 'feedback appears once');
@@ -149,7 +149,7 @@ describe('search and pagination match the rest of CCMS (source checks, not a bro
   it('pagination is the shared Pager (Items per page, arrows, maroon current page) on the page background, with a page-size change going back to page 1', () => {
     assert.ok(dir.includes("import Pager from '../navigation/Pager.js'"));
     assert.ok(!dir.includes('table-shell'), 'no white box around it');
-    assert.ok(dir.includes('className="border-t-0! px-0!"'), 'no top line and no side padding, so it sits on the page background');
+    assert.ok(dir.includes('showPageNumbers className="border-t-0! bg-transparent! px-0! py-0!"'), 'no white strip, no top line and no side padding, so it sits on the page background with numbered pages');
     assert.ok(dir.includes('onPageSizeChange={changePageSize}'));
     assert.ok(dir.includes('setPageSize(size);\n    setPage(1);'));
     assert.ok(!dir.includes('aria-label="Pagination"'), 'the old custom pager is gone');

@@ -4,16 +4,20 @@ import { isSelectable, recordOption } from '../../lib/ui/record-status.js';
 import RecordOption from '../forms/RecordOption.js';
 import SubmitButton from '../../components/ui/SubmitButton.js';
 import { showActionFailure, showActionSuccess, showInvalidForm } from '../../lib/ui/action-result.js';
-import { FieldError, RequiredMark } from '../forms/Field.js';
+import { FieldError, RequiredLegend, RequiredMark } from '../forms/Field.js';
 import SearchableSelect from '../forms/SearchableSelect.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { notify } from '../../lib/ui/notify.js';
+import { CONFIRM } from '../../lib/ui/tier1-confirm.js';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { ROLES } from 'ccms-shared/roles';
 import StatusBanner from '../feedback/StatusBanner.js';
 import ConfirmDialog from '../dialogs/ConfirmDialog.js';
 import { classificationLabel } from '../../lib/api/catalogue.js';
 import { getServiceStandardAsOf, listRecordsOnDate } from '../../lib/api/backdate.js';
 import { getSettings, listCounters } from '../../lib/api/operations.js';
+import { checkWorkingNow } from '../../lib/api/working-time.js';
 import { getServiceDetail, getServiceStandard, listOpenTransactions, listSelectableServices, postTransaction } from '../../lib/api/transactions.js';
 import { getCachedMe } from '../../lib/api/account.js';
 import { extraAccessKeys, hasExtraAccess } from '../../lib/ui/access.js';
@@ -22,12 +26,12 @@ import { BACKDATE_MESSAGES, BACKDATE_REASON_MAX, EMPTY_PAST, backdateErrors, isA
 import { COMPLIANCE_LABELS, complianceState, describeElapsed, describeVariance } from '../../lib/ui/complete-transaction.js';
 import StatusBadge from '../ui/StatusBadge.js';
 import Checkbox from '../ui/Checkbox.js';
+import CharCounter from '../forms/CharCounter.js';
 import RegistryPicker from './RegistryPicker.js';
 import { getQueueBoard } from '../../lib/api/queue.js';
 import { queueWaitText, ticketPickerOptions } from '../../lib/ui/queue.js';
 import { formatDate, formatDateTime } from '../../lib/ui/date-format.js';
 import { officeName } from '../../lib/ui/names.js';
-import { outsideHoursMessage } from '../../lib/ui/working-time.js';
 import {
   EMAIL_CHOICES,
   EMAIL_MAX,
@@ -50,6 +54,7 @@ import {
   startErrorResult,
   startErrors,
   statusLabel,
+  addedMessage,
 } from '../../lib/ui/start-transaction.js';
 
 // The element to focus for each field error, so a keyboard or screen-reader user lands on the first problem.
@@ -70,17 +75,18 @@ function Section({ title, children, id, flat = false }) {
 }
 
 /**
- * The Start Transaction form with everything it does (service search, standard in force, required documents, client, past
+ * The Add transaction form with everything it does (service search, standard in force, required documents, client, past
  * transaction, validation, submit). Shown on its own page, and inside the Transactions modal (embedded):
  *  - onCreated(transaction): embedded only. The modal closes and the list refreshes, instead of showing the result view here.
  *  - onCancel(): embedded only. The Cancel button in the footer (the modal asks before discarding what was entered).
  *  - onDirtyChange(boolean): true while there is something typed or chosen, so the modal can ask before it is dismissed.
  *  - onBusyChange(boolean): true while the transaction is being sent, so the modal is not closed under the request.
  */
-const START_FAILED = 'Unable to start transaction';
+const START_FAILED = 'Unable to add transaction';
 
 export default function StartTransactionForm({ user, embedded = false, onCreated, onCancel, onDirtyChange, onBusyChange }) {
   const isSuperAdmin = user.role === ROLES.SUPER_ADMIN;
+  const router = useRouter();
   const [services, setServices] = useState({ loading: true, items: [], error: null });
   const [settings, setSettings] = useState({ loaded: false, countersEnabled: false, error: null });
   const [form, setForm] = useState({ ...EMPTY_START_FORM });
@@ -235,7 +241,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
     prefillActionsRef.current = { loadForService, loadTickets };
   });
 
-  // Preselect queue_ticket_id and its persisted service_id when navigated from Queue Management's Start Transaction link.
+  // Preselect queue_ticket_id and its persisted service_id when navigated from Queue Management's Add transaction link.
   useEffect(() => {
     if (embedded || prefilledRef.current || services.loading || (!settings.loaded && !settings.error)) return undefined;
     if (typeof window === 'undefined') return undefined;
@@ -424,7 +430,31 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
       showInvalidForm({ title: START_FAILED, focus: () => focusFirst(errors) });
       return;
     }
-    await sendStart(withBackdate({ ...buildStartBody({ form, countersEnabled }), ...registryBody(form.client_type, registry) }, past));
+    const body = withBackdate({ ...buildStartBody({ form, countersEnabled }), ...registryBody(form.client_type, registry) }, past);
+    // DEF-08 Tier 1: ask first. The body is fixed now; the confirm runs once, and sendStart keeps its own in-flight guard.
+    // A past transaction is never checked against working time (the server skips it too), so it goes straight to its confirm.
+    if (past.enabled) {
+      notify.confirm({ ...CONFIRM.addTransaction(true), onConfirm: () => sendStart(body) });
+      return;
+    }
+    // Outside working hours is one dialog ("Add anyway"), not "Add transaction?" and then a second warning. Core answers
+    // for the office now; if it cannot, the plain confirm is shown and the server's 409 still brings up the warning.
+    // Only the ref guards the short check: disabling the button would drop its focus, and the confirm returns focus there.
+    submittingRef.current = true;
+    let hours = null;
+    try {
+      const officeId = selected?.office_id ?? standard.data?.office_id ?? null;
+      hours = officeId ? await checkWorkingNow(officeId) : null;
+    } catch {
+      hours = null;
+    } finally {
+      submittingRef.current = false;
+    }
+    if (hours && !hours.inside) {
+      notify.confirm({ ...CONFIRM.addOutsideHours(hours.reason), onConfirm: () => sendStart({ ...body, confirmOutsideHours: true }) });
+      return;
+    }
+    notify.confirm({ ...CONFIRM.addTransaction(false), onConfirm: () => sendStart(body) });
   }
 
   async function sendStart(body) {
@@ -471,10 +501,14 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
     }
   }
 
+  // DEF-03: one verb, "Add". That monitoring starts is said here, in the message, not on a button.
   function started(transaction) {
     showActionSuccess({
-      title: 'Transaction started',
-      message: transaction?.tracking_no ? `Tracking number: ${transaction.tracking_no}.` : 'The transaction was started.',
+      ...addedMessage(transaction),
+      ...(transaction?.transaction_id ? {
+        actionLabel: 'Print acknowledgement slip',
+        onAction: () => router.push(`/transactions/${transaction.transaction_id}/acknowledgement`),
+      } : {}),
     });
     if (embedded && onCreated) onCreated(transaction);
     else setResult(transaction);
@@ -510,49 +544,49 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
   if (result) {
     return (
       <div className="space-y-4">
-        <StatusBanner variant="success" message={result.is_backdated === true ? (result.ended_at ? 'The past transaction has been recorded.' : 'The past transaction has been started.') : 'The transaction has been started.'} />
+        <StatusBanner variant="success" message={result.is_backdated === true ? (result.ended_at ? 'The past transaction has been recorded.' : 'The past transaction has been recorded. The time count has started.') : 'Transaction added. The time count has started.'} />
         <section className="card p-6" aria-labelledby="started-heading">
           <h2 id="started-heading" className="text-lg">Tracking number</h2>
-          <p className="mt-1 font-mono text-2xl font-semibold text-slate-900" data-testid="tracking-no">{result.tracking_no}</p>
+          <p className="mt-1 font-code text-2xl font-semibold text-slate-900" data-testid="tracking-no">{result.tracking_no}</p>
           <p className="mt-1 text-sm text-slate-600">
             Status: <span className="font-semibold text-slate-900" data-testid="status">{statusLabel(result.status)}</span>
           </p>
           <dl className="mt-5 grid gap-4 sm:grid-cols-2">
             <div>
-              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Service</dt>
+              <dt className="text-xs font-semibold text-slate-500">Service</dt>
               <dd className="text-sm text-slate-800">{result.service_name}</dd>
             </div>
             <div>
-              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Office</dt>
+              <dt className="text-xs font-semibold text-slate-500">Office</dt>
               <dd className="text-sm text-slate-800">{officeName(result)}</dd>
             </div>
             <div>
-              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Standard saved with it</dt>
+              <dt className="text-xs font-semibold text-slate-500">Standard saved with it</dt>
               <dd className="text-sm text-slate-800">{formatStandardDuration({ duration_days: result.standard_duration_days, duration_hours: result.standard_duration_hours, duration_minutes: result.standard_duration_minutes })}</dd>
             </div>
             <div>
-              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Started</dt>
+              <dt className="text-xs font-semibold text-slate-500">Started</dt>
               <dd className="text-sm text-slate-800">{formatDateTime(result.started_at) || '-'} (Philippine time)</dd>
             </div>
             <div>
-              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Client type</dt>
+              <dt className="text-xs font-semibold text-slate-500">Client type</dt>
               <dd className="text-sm text-slate-800">{clientTypeLabel(result.client_type)}</dd>
             </div>
             {result.ended_at ? (
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Ended</dt>
+                <dt className="text-xs font-semibold text-slate-500">Ended</dt>
                 <dd className="text-sm text-slate-800" data-testid="ended-at">{formatDateTime(result.ended_at) || '-'} (Philippine time)</dd>
               </div>
             ) : null}
             {result.is_backdated === true ? (
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Late entry</dt>
+                <dt className="text-xs font-semibold text-slate-500">Late entry</dt>
                 <dd className="text-sm text-slate-800" data-testid="backdated">Yes{result.backdate_reason ? <span className="block whitespace-pre-line text-xs text-slate-600" data-testid="backdate-reason">{result.backdate_reason}</span> : null}</dd>
               </div>
             ) : null}
             {result.registry_status && result.registry_status !== 'NONE' ? (
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Registry</dt>
+                <dt className="text-xs font-semibold text-slate-500">Registry</dt>
                 <dd className="text-sm text-slate-800" data-testid="registry-status">
                   {REGISTRY_STATUS_LABELS[result.registry_status] ?? result.registry_status}
                   {result.registry_miss_reason ? <span className="block text-xs text-slate-600">{registryReasonLabel(result.registry_miss_reason)}</span> : null}
@@ -561,19 +595,19 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
             ) : null}
             {result.started_outside_hours === true ? (
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Started outside working hours</dt>
+                <dt className="text-xs font-semibold text-slate-500">Started outside working hours</dt>
                 <dd className="text-sm text-slate-800">Yes</dd>
               </div>
             ) : null}
             {result.queue_ticket_no ? (
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Queue ticket</dt>
+                <dt className="text-xs font-semibold text-slate-500">Queue ticket</dt>
                 <dd className="text-sm text-slate-800" data-testid="queue-ticket">{result.queue_ticket_no} Â· waited {queueWaitText(result.queue_wait_minutes)}</dd>
               </div>
             ) : null}
             {result.counter_label ? (
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Counter</dt>
+                <dt className="text-xs font-semibold text-slate-500">Counter</dt>
                 <dd className="text-sm text-slate-800">{result.counter_label}</dd>
               </div>
             ) : null}
@@ -591,7 +625,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
           ) : null}
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <button type="button" className="btn-primary" onClick={startAnother}>
-              Start another transaction
+              Add another transaction
             </button>
             {result.transaction_id ? (
               <Link href={`/transactions/${result.transaction_id}/acknowledgement`} className="btn-secondary" data-testid="acknowledgement-link">
@@ -613,9 +647,10 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
   // CC047: only the client types the service allows (Core's answer for the start date, else the catalogue row).
   const clientTypeOptions = allowedClientTypeOptions(past.enabled ? pastStandard.data ?? std : std, selected);
   return (
-    <form className={embedded ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4'} noValidate onSubmit={submit} aria-label="Start a transaction">
+    <form className={embedded ? 'flex min-h-0 flex-1 flex-col' : 'space-y-4'} noValidate onSubmit={submit} aria-label="Add transaction">
       {/* In the modal this is the only part that scrolls; the actions below stay put in their own footer. */}
       <div className={embedded ? 'min-h-0 flex-1 space-y-5 overflow-y-auto overflow-x-hidden px-6 pb-6 pt-5' : 'space-y-4'}>
+      <RequiredLegend />
       {services.error ? <StatusBanner variant="error" message={services.error} /> : null}
       {settings.error ? <StatusBanner variant="error" message={settings.error} /> : null}
       {banner ? (
@@ -623,7 +658,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
           <span className="block font-semibold" data-testid="start-error">{banner.message}</span>
           {banner.conflict ? (
             <span className="mt-1 block" data-testid="conflict">
-              Open transaction: <span className="font-mono font-semibold">{banner.conflict.tracking_no}</span> ({statusLabel(banner.conflict.status)})
+              Open transaction: <span className="font-code font-semibold">{banner.conflict.tracking_no}</span> ({statusLabel(banner.conflict.status)})
             </span>
           ) : null}
         </StatusBanner>
@@ -650,7 +685,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
           <FieldError id="start-service-error">{fieldErrors.service}</FieldError>
           {ticketRequestedServices.length > 1 ? (
             <div className="mt-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3" data-testid="linked-ticket-services">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#55637A]">
+              <p className="text-xs font-semibold text-[#55637A]">
                 Requested on linked ticket ({ticketRequestedServices.length})
               </p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -663,8 +698,8 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
                       onClick={() => chooseService(svc.service_id)}
                       className={`cursor-pointer rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
                         active
-                          ? 'border-[#800000] bg-[#FDF2F2] text-[#800000]'
-                          : 'border-[#E2E8F0] bg-white text-[#202938] hover:border-[#800000]'
+                          ? 'border-pup-maroon bg-pup-maroon-light text-pup-maroon'
+                          : 'border-[#E2E8F0] bg-white text-[#202938] hover:border-pup-maroon'
                       }`}
                     >
                       {svc.service_name}
@@ -690,7 +725,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
               <button type="button" className="btn-secondary" onClick={() => loadTickets(selected?.office_id ?? null)} disabled={tickets.state === 'loading'}>Refresh</button>
             </div>
             <p id="start-queue-ticket-hint" className="mt-1 text-xs text-slate-500">
-              {tickets.state === 'failed' ? 'The queue could not be loaded. You can still start without a ticket.' : 'Today’s called and waiting tickets of this office. The waiting time from the ticket to this start is recorded; it never affects compliance.'}
+              {tickets.state === 'failed' ? 'The queue could not be loaded. You can still add the transaction without a ticket.' : 'Today’s called and waiting tickets of this office. The waiting time from the ticket to when the transaction is added is recorded; it never affects compliance.'}
             </p>
             <FieldError id="start-queue-ticket-error">{fieldErrors.queue_ticket}</FieldError>
           </div>
@@ -708,15 +743,15 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
               {pastStandard.state === 'ready' && pastStandard.data ? (
                 <dl className={`grid gap-4 ${embedded ? 'sm:grid-cols-2' : 'md:grid-cols-3'}`}>
                   <div>
-                    <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Standard time</dt>
+                    <dt className="text-xs font-semibold text-slate-500">Standard time</dt>
                     <dd className="text-sm font-semibold text-slate-900" data-testid="past-standard-duration">{formatStandardDuration(pastStandard.data)}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Classification</dt>
+                    <dt className="text-xs font-semibold text-slate-500">Classification</dt>
                     <dd className="mt-1"><StatusBadge variant={pastStandard.data.classification}>{classificationLabel(pastStandard.data.classification)}</StatusBadge></dd>
                   </div>
                   <div>
-                    <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Office</dt>
+                    <dt className="text-xs font-semibold text-slate-500">Office</dt>
                     <dd className="text-sm text-slate-800">{officeName(pastStandard.data)}</dd>
                   </div>
                 </dl>
@@ -740,21 +775,21 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
             {standard.state === 'ready' && std ? (
               <dl className={`grid gap-4 ${embedded ? 'sm:grid-cols-2' : 'md:grid-cols-3'}`}>
                 <div>
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Standard time</dt>
+                  <dt className="text-xs font-semibold text-slate-500">Standard time</dt>
                   <dd className="text-sm font-semibold text-slate-900" data-testid="standard-duration">{formatStandardDuration(std)}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Classification</dt>
+                  <dt className="text-xs font-semibold text-slate-500">Classification</dt>
                   <dd className="mt-1"><StatusBadge variant={std.classification}>{classificationLabel(std.classification)}</StatusBadge></dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Office</dt>
+                  <dt className="text-xs font-semibold text-slate-500">Office</dt>
                   <dd className="text-sm text-slate-800">{officeName(std)}</dd>
                 </div>
               </dl>
             ) : null}
           </div>
-          {standard.state === 'ready' ? <p className="mt-3 text-xs text-slate-500">This standard is saved with the transaction when you start it, so later changes to the Charter do not change it.</p> : null}
+          {standard.state === 'ready' ? <p className="mt-3 text-xs text-slate-500">This standard is saved with the transaction when you add it, so later changes to the Charter do not change it.</p> : null}
           <FieldError id="start-standard-error">{fieldErrors.standard}</FieldError>
           </>
           )}
@@ -913,7 +948,8 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
             ) : null}
             <div>
               <label className="label" htmlFor="start-past-reason">Reason for late entry</label>
-              <textarea id="start-past-reason" className="input min-h-20" value={past.reason} maxLength={BACKDATE_REASON_MAX} onChange={(e) => setPastField('reason', e.target.value)} onBlur={() => validatePastField('backdate_reason')} aria-invalid={fieldErrors.backdate_reason ? true : undefined} aria-describedby={fieldErrors.backdate_reason ? 'start-past-reason-error' : undefined} />
+              <textarea id="start-past-reason" className="input min-h-20" value={past.reason} maxLength={BACKDATE_REASON_MAX} onChange={(e) => setPastField('reason', e.target.value)} onBlur={() => validatePastField('backdate_reason')} aria-invalid={fieldErrors.backdate_reason ? true : undefined} aria-describedby={fieldErrors.backdate_reason ? 'start-past-reason-error start-past-reason-count' : 'start-past-reason-count'} />
+              <CharCounter id="start-past-reason-count" value={past.reason} max={BACKDATE_REASON_MAX} />
               <FieldError id="start-past-reason-error">{fieldErrors.backdate_reason}</FieldError>
             </div>
           </div>
@@ -938,7 +974,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
                   <ul className="mt-2 space-y-1">
                     {lock.records.map((r) => (
                       <li key={r.transaction_id}>
-                        <span className="font-mono font-semibold">{r.tracking_no}</span> ({statusLabel(r.status)}, started {formatDateTime(r.started_at) || '-'}){r.is_backdated ? ', late entry' : ''}
+                        <span className="font-code font-semibold">{r.tracking_no}</span> ({statusLabel(r.status)}, started {formatDateTime(r.started_at) || '-'}){r.is_backdated ? ', late entry' : ''}
                       </li>
                     ))}
                   </ul>
@@ -987,8 +1023,8 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
         <SubmitButton
           busy={submitting}
           disabled={!ready || !settings.loaded}
-          label={past.enabled ? (past.manual_end ? 'Record past transaction' : 'Start past transaction') : 'Start transaction'}
-          busyLabel="Creating…"
+          label={past.enabled ? 'Record past transaction' : 'Add transaction'}
+          busyLabel="Adding…"
           className={`btn-primary${embedded ? ' order-3' : ''}`}
         />
         {!ready ? (
@@ -1009,10 +1045,10 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
       </div>
       <ConfirmDialog
         open={outsideDraft !== null}
-        title="Start outside working hours"
-        message={outsideHoursMessage(outsideDraft?.reason)}
-        confirmLabel="Start anyway"
-        busyLabel="Creating…"
+        title="Add transaction outside working hours?"
+        message={CONFIRM.addOutsideHours(outsideDraft?.reason).message}
+        confirmLabel="Add anyway"
+        busyLabel="Adding…"
         busy={submitting}
         onConfirm={confirmOutsideHours}
         onCancel={() => setOutsideDraft(null)}

@@ -40,6 +40,8 @@ import ComplianceServiceTab from './ComplianceServiceTab.js';
 import OperationsTab from './OperationsTab.js';
 import PersistentKpiRow from './PersistentKpiRow.js';
 import StaffPerformanceTab from './StaffPerformanceTab.js';
+import { exportRequestKey, withRequestKey } from '../../../lib/ui/dashboard-export.js';
+import DashboardExportMenu from '../DashboardExportMenu.js';
 
 // Which main tab (and, for Compliance, which sub-tab) a hash link such as DashboardHeader's "#charter" resolves to.
 const ANCHOR_TO_TAB = Object.freeze({
@@ -136,10 +138,12 @@ export default function OfficeHeadDashboard({ user }) {
     return () => { live = false; };
   }, [scope.ok, user.officeId]);
 
+  // DEF-15: the Office Head exports their own office only (the server forces it); the key keeps Export off old figures.
+  const requestKey = exportRequestKey({ period, from: periodRange.from, to: periodRange.to, serviceId: activeServiceId, scopeKind: scope.kind, scopeOfficeId: scope.officeId });
   const [{ status, data: overview, lastUpdated, refreshing, refreshError, error }] = useAnalytics({
     enabled: scope.ok,
     deps: [period, periodRange.from, periodRange.to, activeServiceId, scope.officeId],
-    load: () => getInsightsOverview({ period, ...periodRange, officeId: '', serviceId: activeServiceId }),
+    load: () => getInsightsOverview({ period, ...periodRange, officeId: '', serviceId: activeServiceId }).then((data) => withRequestKey(data, requestKey)),
   });
 
   // UAT-09: keep above-the-fold figures immediate (overview, persistent totals KPIs, risk/forecast models, catalogue)
@@ -304,6 +308,7 @@ export default function OfficeHeadDashboard({ user }) {
         scopeLabel={catalogueNames.offices[user.officeId] || 'your office only'}
         lastUpdated={lastUpdated}
         refreshing={refreshing}
+        actions={<DashboardExportMenu role={user.role} overview={overview} requestKey={requestKey} names={catalogueNames} scopeLabel={catalogueNames.offices[user.officeId] || ''} />}
       />
 
       <div role="group" aria-label="Dashboard analytics filters" className="flex flex-wrap items-start gap-3" data-testid="office-head-filter-area">

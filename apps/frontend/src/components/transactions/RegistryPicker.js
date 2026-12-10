@@ -6,6 +6,7 @@ import { formatDate } from '../../lib/ui/date-format.js';
 import { REGISTRY_NOTE_MAX, REGISTRY_REASONS, isSearchable, registryNeedsReason } from '../../lib/ui/start-transaction.js';
 import SearchInput from '../forms/SearchInput.js';
 import { FieldError, RequiredMark } from '../forms/Field.js';
+import CharCounter from '../forms/CharCounter.js';
 import Checkbox from '../ui/Checkbox.js';
 import StatusBadge from '../ui/StatusBadge.js';
 
@@ -72,7 +73,7 @@ export default function RegistryPicker({ clientType, value, onChange, errors = {
         <div className="rounded-lg border border-line bg-slate-50 p-3 text-sm" data-testid="registry-selected">
           <p className="font-semibold text-slate-900">{value.record.full_name}</p>
           <p className="text-slate-700">
-            <span className="font-mono">{value.record.student_number}</span> · {value.record.program}
+            <span className="font-code">{value.record.student_number}</span> · {value.record.program}
             {value.record.year_level ? ` · Year ${value.record.year_level}` : ''}
           </p>
           {value.record.is_expired ? (
@@ -112,7 +113,7 @@ export default function RegistryPicker({ clientType, value, onChange, errors = {
                   <button type="button" className="flex w-full items-start justify-between gap-3 px-3 py-2 text-left text-sm hover:bg-slate-50" onClick={() => pick(item)} disabled={disabled}>
                     <span>
                       <span className="block font-medium text-slate-900">{item.full_name}</span>
-                      <span className="block text-xs text-slate-600"><span className="font-mono">{item.student_number}</span> · {item.program}{item.year_level ? ` · Year ${item.year_level}` : ''}</span>
+                      <span className="block text-xs text-slate-600"><span className="font-code">{item.student_number}</span> · {item.program}{item.year_level ? ` · Year ${item.year_level}` : ''}</span>
                     </span>
                     {item.is_expired ? <StatusBadge variant="warning" className="shrink-0">Expired</StatusBadge> : null}
                   </button>
@@ -151,7 +152,8 @@ export default function RegistryPicker({ clientType, value, onChange, errors = {
             <input id="start-registry-note" className="input" value={value.note} maxLength={REGISTRY_NOTE_MAX} disabled={disabled}
               onChange={(e) => choose({ note: e.target.value })}
               aria-required={value.reason === 'OTHER' ? true : undefined} aria-invalid={errors.registry_miss_note ? true : undefined} aria-describedby={errors.registry_miss_note ? 'start-registry-note-error' : undefined} />
-            <p className="mt-1 text-xs text-slate-500">Visible to staff on the transaction only. {value.note.length} / {REGISTRY_NOTE_MAX}</p>
+            <p className="mt-1 text-xs text-slate-500">Visible to staff on the transaction only.</p>
+            <CharCounter id="start-registry-note-count" value={value.note} max={REGISTRY_NOTE_MAX} />
             <FieldError id="start-registry-note-error">{errors.registry_miss_note}</FieldError>
           </div>
         </div>

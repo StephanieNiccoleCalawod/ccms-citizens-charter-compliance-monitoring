@@ -6,7 +6,7 @@ export default function AuthBrandPanel() {
   return (
     <section
       aria-label="About CCCMS"
-      className="relative isolate flex h-64 w-full shrink-0 flex-col justify-end overflow-hidden bg-[#3D0606] p-5 sm:h-80 sm:p-8 md:h-[22rem] lg:h-auto lg:min-h-[100dvh] lg:w-1/2 lg:p-10 lg:pb-11"
+      className="relative isolate flex h-64 w-full shrink-0 flex-col justify-end overflow-hidden bg-pup-maroon-pressed p-5 sm:h-80 sm:p-8 md:h-[22rem] lg:h-auto lg:min-h-[100dvh] lg:w-1/2 lg:p-10 lg:pb-11"
     >
       {/*
         The photo is placed so the PUP pylon sits in the horizontal middle of the panel at any size.
@@ -41,9 +41,9 @@ export default function AuthBrandPanel() {
       {/* Light wash at the top for the logo, darker toward the bottom for the headline card */}
       <div className="absolute inset-0 -z-10 bg-gradient-to-b from-[#2A0404]/70 via-[#2A0404]/0 to-[#2A0404]/45" aria-hidden="true" />
 
-      <div className="mx-auto hidden w-[88%] max-w-[660px] rounded-xl border border-white/10 bg-[#520909]/90 p-5 shadow-xl backdrop-blur-sm lg:block xl:w-[80%] xl:px-7 xl:py-6">
-        <div className="mb-3 h-[3px] w-10 rounded-full bg-[#E5B52B] xl:mb-4 xl:w-12" />
-        <h1 className="font-serif text-[24px] font-normal leading-[1.15] tracking-tight text-white text-balance xl:text-[30px]">
+      <div className="mx-auto hidden w-[88%] max-w-[660px] rounded-xl border border-white/10 bg-pup-maroon/90 p-5 shadow-xl backdrop-blur-sm lg:block xl:w-[80%] xl:px-7 xl:py-6">
+        <div className="mb-3 h-[3px] w-10 rounded-full bg-gold xl:mb-4 xl:w-12" />
+        <h1 className="text-2xl font-semibold leading-tight tracking-tight text-white text-balance xl:text-[28px]">
           <span className="block">Citizen&apos;s Charter</span>
           <span className="block">Compliance&nbsp;/ Monitoring System</span>
         </h1>

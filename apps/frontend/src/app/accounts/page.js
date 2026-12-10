@@ -7,11 +7,12 @@ import PasswordField from '../../components/forms/PasswordField.js';
 import { passwordStatus } from '../../lib/ui/password-guidance.js';
 import SubmitButton from '../../components/ui/SubmitButton.js';
 import { notify } from '../../lib/ui/notify.js';
+import { CONFIRM } from '../../lib/ui/tier1-confirm.js';
 import { saveFailureMessage } from '../../lib/ui/save-feedback.js';
 import SearchInput from '../../components/forms/SearchInput.js';
 import FilterBar from '../../components/forms/FilterBar.js';
 import Button from '../../components/ui/Button.js';
-import { RequiredMark } from '../../components/forms/Field.js';
+import { RequiredLegend, RequiredMark } from '../../components/forms/Field.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { ROLES, ROLE_LABELS, ROLE_LIST, isOfficeBound } from 'ccms-shared/roles';
@@ -34,7 +35,7 @@ import { ACCOUNTS_API } from '../../lib/api/identity.js';
 import { OFFICES_API } from '../../lib/api/catalogue.js';
 import { apiFetch } from '../../lib/auth/session.js';
 import { authProvider, clerkEnabled } from '../../lib/auth/provider.js';
-import { ADD_ACCOUNT_CLERK_CODES, accountPasswordMode, addAccountClerkStatus, clerkToolsNote, invitationOutcome, prefillFullName } from '../../lib/ui/clerk-access.js';
+import { ADD_ACCOUNT_CLERK_CODES, accountPasswordMode, accountPasswordRule, keyRolePasswordError, addAccountClerkStatus, clerkToolsNote, invitationOutcome, prefillFullName } from '../../lib/ui/clerk-access.js';
 import { createAccountWithClerkInvitation, findClerkLoginByEmail, listClerkLinks, sendClerkInvitationForAccount } from '../../lib/api/clerk-access.js';
 import { showActionFailure, showActionSuccess, showInvalidForm } from '../../lib/ui/action-result.js';
 import { formatDateTime } from '../../lib/ui/date-format.js';
@@ -187,6 +188,9 @@ function AccountsManager() {
     if (first) document.getElementById(first)?.focus();
   }
 
+  // A password typed while the role needed one is not sent after switching to a role whose field is hidden (what is not shown is not sent).
+  const sentPassword = (f) => (accountPasswordRule(clerkMode, f.role).show ? f.password : '');
+
   /** The field checks Save makes before any request (also used by Send invitation). Returns the problems, or null. */
   function formProblems(title) {
     emailInteractedRef.current = true;
@@ -194,9 +198,12 @@ function AccountsManager() {
     const tooLong = positionError(form.position);
     // Only what Identity itself would refuse stops the request here (see lib/ui/password-guidance.js).
     // While Clerk sign-in is on, an empty password is allowed: the person signs in with their PUP account (Identity agrees).
-    const password = !form.id && !(clerkMode.passwordOptional && !form.password)
-      ? passwordStatus(form.password)
-      : { blocking: false, message: '' };
+    // DEF-16 A3: a Super Admin or Office Head needs one even then. Executive and Office Staff keep the optional (hidden) password.
+    const keyRoleMissing = !form.id ? keyRolePasswordError(clerkMode, form.role, form.password) : '';
+    const password = keyRoleMissing ? { blocking: true, message: keyRoleMissing }
+      : !form.id && !(clerkMode.passwordOptional && !form.password)
+        ? passwordStatus(form.password)
+        : { blocking: false, message: '' };
     const clientErrors = {
       ...(emailProblem ? { email: emailProblem } : {}),
       ...(tooLong ? { position: tooLong } : {}),
@@ -233,7 +240,7 @@ function AccountsManager() {
     try {
       const body = accountBody(form, { officeBound: isOfficeBound(form.role) });
       if (form.id) await apiFetch(`${ACCOUNTS_API}/${form.id}`, { method: 'PUT', body });
-      else await apiFetch(ACCOUNTS_API, { method: 'POST', body: { ...body, password: form.password } });
+      else await apiFetch(ACCOUNTS_API, { method: 'POST', body: { ...body, password: sentPassword(form) } });
       setForm(null);
       // Only after the server confirmed it; one result dialog, no toast.
       showActionSuccess(form.id
@@ -283,7 +290,7 @@ function AccountsManager() {
     setFieldErrors({});
     try {
       const body = accountBody(form, { officeBound: isOfficeBound(form.role) });
-      const result = await createAccountWithClerkInvitation({ ...body, password: form.password });
+      const result = await createAccountWithClerkInvitation({ ...body, password: sentPassword(form) });
       setForm(null);
       invitationResult(result);
       await load();
@@ -493,7 +500,7 @@ function AccountsManager() {
                               : [
                                   { label: 'Edit', onSelect: () => openForm(account) },
                                   ...(grantsOf(account).length ? [{ label: `Extra access (${grantsOf(account).length})`, onSelect: () => setAccessFor(account) }] : []),
-                                  { label: 'Reactivate', disabled: busy, onSelect: () => reactivate(account) },
+                                  { label: 'Reactivate', disabled: busy, onSelect: () => notify.confirm({ ...CONFIRM.reactivateAccount(account.full_name), onConfirm: () => reactivate(account) }) },
                                 ]
                           }
                         />
@@ -533,6 +540,7 @@ function AccountsManager() {
       >
         {form ? (
           <form id="account-form" onSubmit={save} className="space-y-4" noValidate>
+            <RequiredLegend />
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label className="label" htmlFor="employee_no">Employee no. <span className="text-xs font-normal text-slate-500">(optional)</span></label>
@@ -590,7 +598,7 @@ function AccountsManager() {
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="label" htmlFor="role">Role</label>
+                <label className="label" htmlFor="role">Role<RequiredMark /></label>
                 <select id="role" className="input select-chevron" value={form.role} onChange={(e) => changeRole(e.target.value)}>
                   {ROLE_LIST.map((role) => (
                     <option key={role} value={role}>{ROLE_LABELS[role]}</option>
@@ -614,14 +622,17 @@ function AccountsManager() {
             {/* The initial password is asked only in the password-only (legacy) sign-in, where Identity needs one. While Clerk
                 sign-in is on, the field and its guidance are not shown: the new account is created without a password and the
                 person signs in with their PUP account (Clerk). The create payload is unchanged (an empty password). */}
-            {!form.id && !clerkMode.passwordOptional ? (
+            {/* DEF-16 A3: under Clerk sign-in, a Super Admin or Office Head still gets the field, required, so they can sign in if Clerk is down. */}
+            {!form.id && accountPasswordRule(clerkMode, form.role).show ? (
               <PasswordField
                 value={form.password}
                 onChange={(password) => setForm({ ...form, password })}
                 error={fieldErrors.password ?? null}
                 required
                 label="Initial password"
-                helper="The person can change it through a reset link."
+                helper={accountPasswordRule(clerkMode, form.role).keyRole
+                  ? 'Required for a Super Admin or Office Head, so they can still sign in if Clerk is down. The person can change it through a reset link.'
+                  : 'The person can change it through a reset link.'}
               />
             ) : null}
           </form>
@@ -739,7 +750,7 @@ function AccountsTabs() {
 
 export default function AccountsPage() {
   return (
-    <AppShell title="Accounts" subtitle="Create CCCMS accounts and control who can sign in." allowedRoles={[ROLES.SUPER_ADMIN]}>
+    <AppShell title="Accounts" subtitle="Add CCCMS accounts and control who can sign in." allowedRoles={[ROLES.SUPER_ADMIN]}>
       <AccountsTabs />
     </AppShell>
   );

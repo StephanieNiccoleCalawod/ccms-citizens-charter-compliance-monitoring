@@ -171,7 +171,20 @@ describe('the Add and Edit forms and the pages (source checks, not a browser)', 
     assert.ok(list.includes("{ label: 'Edit', onSelect: () => openForm(s) }"));
   });
   it('the code is shown as returned in the list and the details, never rebuilt', () => {
-    assert.ok(list.includes('${s.office_name} · ${s.service_code}'));
+    assert.ok(list.includes('subtitle={s.office_name}') && list.includes('code={s.service_code}'));
     assert.ok(detail.includes('{service.service_code}'));
+  });
+});
+
+describe('DEF-01: codes are secondary but readable', () => {
+  const CODE = 'text-slate-700 font-semibold tabular-nums';
+  it('the table cell has a code prop styled darker than muted text', () => {
+    const table = read('src/components/ui/DataTable.js');
+    assert.ok(table.includes(`export const CODE_CLASS = '${CODE}';`));
+    assert.ok(table.includes('<span className={CODE_CLASS} data-testid="cell-code">{code}</span>'));
+  });
+  it('the Logs office code and the office QR sheet use the same style', () => {
+    assert.ok(read('src/app/logs/page.js').includes(`<span className="${CODE}">{office.code}</span>`));
+    assert.ok(read('src/app/offices/page.js').includes(`<p className="mt-1 text-sm ${CODE}">{qrOffice.office_code}</p>`));
   });
 });

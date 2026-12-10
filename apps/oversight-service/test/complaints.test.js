@@ -8,7 +8,7 @@ import { after, before, beforeEach, describe, it } from 'node:test';
 import { createDataSource, createRateLimiter, setDataSource } from 'ccms-shared';
 import { createMemoryStore } from 'ccms-shared';
 import { POST as fileRoute } from '../src/app/api/complaints/route.js';
-import { GET as statusRoute } from '../src/app/api/complaints/status/route.js';
+import { POST as statusRoute } from '../src/app/api/complaints/status/route.js';
 import { entities } from '../src/lib/entities/index.js';
 import { CATEGORY_VALUES, fileComplaint, isReference, limitRequest, makeReference, officeIsActive, setLimiters, validateComplaint } from '../src/modules/complaints/complaints.js';
 import { OFFICE_A, call, req, roleUrl, setupTestEnv } from './helpers.js';
@@ -78,7 +78,7 @@ describe('Complaints through the routes (real database, runtime role)', () => {
     try { return await task(); } finally { globalThis.fetch = real; }
   };
   const file = (body, headers = {}) => withCore(true, () => call(fileRoute, req('POST', '/complaints', { body, headers })));
-  const status = (ref, headers = {}) => call(statusRoute, req('GET', `/complaints/status?ref=${encodeURIComponent(ref)}`, { headers }));
+  const status = (ref, headers = {}) => call(statusRoute, req('POST', '/complaints/status', { body: { reference: ref }, headers }));
 
   it('AC1/AC3: no account needed; a reference comes back and the row is stored', async () => {
     const r = await file(good({ name: 'Ana', tracking_no: 'OSA-20261105-0001' }));
@@ -174,11 +174,14 @@ describe('Complaints through the routes (real database, runtime role)', () => {
     } finally { delete process.env.COMPLAINT_RATE_LIMIT; }
   });
 
-  it('CC033 AC1/AC2: a reference shows only its status; an unknown or malformed one shows nothing', async () => {
+  it('CC033 AC1/AC2: a reference shows only the allowed fields; an unknown or malformed one shows nothing', async () => {
     const made = (await file(good({ name: 'Secret Name', email: 'a@b.co' }))).body;
     const ok = await status(made.reference.toLowerCase());
     assert.equal(ok.status, 200);
-    assert.deepEqual(ok.body, { reference: made.reference, status: 'RECEIVED' });
+    assert.deepEqual(Object.keys(ok.body).sort(), ['due_at', 'filed_at', 'reference', 'reply', 'status']);
+    assert.equal(ok.body.reference, made.reference);
+    assert.equal(ok.body.status, 'RECEIVED');
+    assert.equal(ok.body.reply, null);
     const unknown = await status('CMP-20261113-ABCDEF');
     assert.equal(unknown.status, 404);
     assert.equal(unknown.body.error.code, 'COMPLAINT_NOT_FOUND');

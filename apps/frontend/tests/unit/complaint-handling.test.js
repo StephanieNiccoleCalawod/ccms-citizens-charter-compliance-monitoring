@@ -6,7 +6,8 @@ import { describe, it } from 'node:test';
 import { ROLES } from 'ccms-shared/roles';
 import { acknowledgeComplaint, getComplaintForStaff, listComplaintsForStaff, resolveComplaint } from '../../src/lib/api/complaint-handling.js';
 import { appNavForRole } from '../../src/lib/auth/permissions.js';
-import { canHandleComplaints, complaintActions, dueText, failureMessage, replyError, seesContact, statusText } from '../../src/lib/ui/complaint-handling.js';
+import { TEXT_LIMITS } from 'ccms-shared/text-limits';
+import { COULD_NOT_EMAIL, REPLY_MAX, canHandleComplaints, complaintActions, contactValue, deliveryView, dueText, failureMessage, replyError, seesContact, statusText } from '../../src/lib/ui/complaint-handling.js';
 
 const read = (path) => readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), 'utf8');
 
@@ -65,7 +66,47 @@ describe('menu and page', () => {
     assert.match(page, /allowedRoles=\{\[ROLES\.SUPER_ADMIN, ROLES\.OFFICE_HEAD, ROLES\.EXECUTIVE, ROLES\.OFFICE_STAFF\]\}/);
     const view = read('src/components/complaints/ComplaintsPage.js');
     assert.match(view, /DataTable/);
-    assert.match(view, /seesContact\(role\)/);
+    assert.match(view, /contactValue\(complaint, 'complainant_name'\)/);
+    assert.match(view, /contactValue\(complaint, 'complainant_email'\)/);
     assert.doesNotMatch(view, /<table/);
+  });
+});
+
+describe('DEF-11: contact details by role, as the server sends them', () => {
+  it('Super Admin full, Office Head masked as sent, Executive and Office Staff Hidden (field absent)', () => {
+    const full = { complainant_name: 'Juan Dela Cruz', complainant_email: 'juan@gmail.com' };
+    assert.equal(contactValue(full, 'complainant_name'), 'Juan Dela Cruz');
+    assert.equal(contactValue(full, 'complainant_email'), 'juan@gmail.com');
+    const masked = { complainant_name: 'J*** D***', complainant_email: 'j***@g***.com' };
+    assert.equal(contactValue(masked, 'complainant_name'), 'J*** D***');
+    assert.equal(contactValue(masked, 'complainant_email'), 'j***@g***.com', 'never unmasked or rebuilt');
+    assert.equal(contactValue({ reference: 'CMP-1' }, 'complainant_name'), 'Hidden');
+    assert.equal(contactValue({ reference: 'CMP-1' }, 'complainant_email'), 'Hidden');
+    assert.equal(contactValue(null, 'complainant_email'), 'Hidden');
+  });
+  it('"Not given" only when the field is present and empty', () => {
+    assert.equal(contactValue({ complainant_name: null }, 'complainant_name'), 'Not given');
+    assert.equal(contactValue({ complainant_email: '' }, 'complainant_email'), 'Not given');
+    assert.equal(contactValue({ complainant_email: '  ' }, 'complainant_email'), 'Not given');
+  });
+});
+
+describe('DEF-10 E: email delivery on the complaint (Super Admin and Office Head)', () => {
+  it('no delivery block for roles the server sends none to', () => {
+    assert.equal(deliveryView(undefined), null);
+    assert.equal(deliveryView(null), null);
+  });
+  it('shows each email, and the could-not-email line when one failed', () => {
+    const view = deliveryView({ received: 'SENT', acknowledged: 'FAILED', resolved: null, could_not_email: true, no_address: false });
+    assert.deepEqual(view.rows.map((r) => [r.key, r.text]), [['received', 'Sent'], ['acknowledged', 'Could not send'], ['resolved', 'Not sent yet']]);
+    assert.equal(view.couldNotEmail, true);
+    assert.equal(COULD_NOT_EMAIL, 'The citizen could not be emailed.');
+    assert.equal(deliveryView({ received: 'NO_ADDRESS', acknowledged: null, resolved: null, could_not_email: false, no_address: true }).noAddress, true);
+    assert.equal(deliveryView({ received: 'PENDING' }).rows[0].text, 'Waiting to send');
+  });
+  it('DEF-14: the reply limit is the shared server limit and the reply box has a counter', () => {
+    assert.equal(REPLY_MAX, TEXT_LIMITS.complaintReply);
+    const view = read('src/components/complaints/ComplaintsPage.js');
+    assert.match(view, /<CharCounter id="complaint-reply-count" value=\{reply\} max=\{REPLY_MAX\} \/>/);
   });
 });

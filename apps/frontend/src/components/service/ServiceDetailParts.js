@@ -7,7 +7,7 @@ export const NOT_SET = 'Not set';
 export const DETAIL_CARD = 'card p-6';
 export const CARD_TITLE = 'font-sans text-xl font-bold text-maroon-900';
 export const HEADER_CHIP = 'rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white';
-export const GLANCE_LABEL = 'text-xs font-bold uppercase tracking-wider text-slate-500';
+export const GLANCE_LABEL = 'text-xs font-semibold text-slate-500';
 export const GLANCE_VALUE = 'mt-1 text-sm text-slate-900';
 export const GLANCE_EMPTY = 'mt-1 text-sm text-slate-500';
 

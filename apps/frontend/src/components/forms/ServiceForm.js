@@ -20,7 +20,7 @@ import {
   validateServiceForm,
 } from '../../lib/ui/service-form.js';
 import DateHint from './DateHint.js';
-import { FieldError, FieldWarning, RequiredMark } from './Field.js';
+import { FieldError, FieldWarning, RequiredLegend, RequiredMark } from './Field.js';
 import ProcedureStepsEditor from './ProcedureStepsEditor.js';
 import Checkbox from '../ui/Checkbox.js';
 import RequiredDocumentsEditor from './RequiredDocumentsEditor.js';
@@ -129,13 +129,11 @@ export default function ServiceForm({ id, form, setForm, errors, offices, isNew,
 
   const describe = (name) => (fieldError(name) ? `${id}-${name}-error` : undefined);
   const invalid = (name) => (fieldError(name) ? true : undefined);
-  const legendClass = 'mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500';
+  const legendClass = 'mb-1 block text-xs font-semibold text-slate-500';
 
   return (
     <form id={id} ref={formRef} onSubmit={submit} noValidate className="space-y-5">
-      <p className="text-xs text-slate-500">
-        Fields marked <span className="font-bold text-red-700">*</span> are required.
-      </p>
+      <RequiredLegend />
       {otherMessages.length > 0 ? (
         <ul role="alert" className="list-disc space-y-1 rounded-md border border-red-200 bg-red-50 py-2 pl-7 pr-3 text-sm text-red-800">
           {otherMessages.map((message) => (
@@ -198,7 +196,7 @@ export default function ServiceForm({ id, form, setForm, errors, offices, isNew,
               Service abbreviation
               <RequiredMark />
               {suggested ? (
-                <span className="ml-2 rounded bg-gold-400/30 px-1.5 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-maroon-800" data-testid="abbr-suggested">
+                <span className="ml-2 rounded bg-gold/30 px-1.5 py-0.5 text-xs font-semibold normal-case tracking-normal text-maroon-800" data-testid="abbr-suggested">
                   Suggested
                 </span>
               ) : null}

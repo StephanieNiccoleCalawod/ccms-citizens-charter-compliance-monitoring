@@ -14,6 +14,7 @@ import TermPeriodOptions, { useTerms } from '../forms/TermPeriodOptions.js';
 import { TERMS_NOT_AVAILABLE, termPeriodText } from '../../lib/ui/term-period.js';
 import TableShell, { Table, Th } from '../ui/TableShell.js';
 import TableState from '../ui/TableState.js';
+import { COMPLAINT_SCOPE_NOTE } from '../../lib/ui/people-report.js';
 
 // The home screen of Office Head / Office Staff (CC036) and of the Executive (CC037): the KPI tiles for a period, a table below,
 // pending transactions & complaints for offices, and a link to Dashboard analytics. The Executive never gets per-staff figures (server-enforced).
@@ -267,6 +268,7 @@ export default function KpiHome({ user }) {
                 <StatCard label="Resolved" value={complaintsState.loading && !complaintsState.data ? <KpiValueSkeleton /> : (complaintsState.data?.resolved ?? 0)} />
               </div>
             )}
+            {complaintsState.data && !complaintsState.data.restricted ? <p className="text-xs text-ink-muted" data-testid="complaint-scope-note">{COMPLAINT_SCOPE_NOTE}</p> : null}
           </section>
         </>
       )}

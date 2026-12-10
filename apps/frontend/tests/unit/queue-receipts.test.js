@@ -297,8 +297,8 @@ describe('CC039 staff panel', () => {
     assert.match(panel, /<QueueWorkflowStage[\s\S]*?stage=\{4\}[\s\S]*?title="Called \/ Now Serving"[\s\S]*?data-testid="queue-stage-4"/);
     assert.match(panel, /<QueueWorkflowStage[\s\S]*?stage=\{5\}[\s\S]*?title="Recently Served"[\s\S]*?data-testid="queue-stage-5"[\s\S]*?className="w-full @3xl:col-span-2"/);
 
-    // Primary action remains Start Transaction, never Mark as Served
-    assert.match(panel, /Start Transaction/);
+    // Primary action remains Add transaction (DEF-03), never Mark as Served
+    assert.match(panel, /Add transaction/);
     assert.doesNotMatch(panel, /Mark as Served/);
 
     // Stage shell keeps PUP maroon badge and card shell without misleading connector arrows or equal-height forcing

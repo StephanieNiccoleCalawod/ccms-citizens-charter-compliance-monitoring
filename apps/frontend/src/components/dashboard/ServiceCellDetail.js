@@ -41,7 +41,7 @@ export default function ServiceCellDetail({
       ) : (
         <div className="mt-3 grid gap-4 md:grid-cols-2">
           <div>
-            <p className="font-sans text-xs font-bold uppercase tracking-wide text-[#64748B]">Weekly late rate</p>
+            <p className="font-sans text-xs font-semibold text-[#64748B]">Weekly late rate</p>
             {cellData.weekly?.length ? (
               <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-[#202938]">
                 {cellData.weekly.map((w) => (
@@ -55,12 +55,12 @@ export default function ServiceCellDetail({
             )}
           </div>
           <div>
-            <p className="font-sans text-xs font-bold uppercase tracking-wide text-[#64748B]">Late transactions</p>
+            <p className="font-sans text-xs font-semibold text-[#64748B]">Late transactions</p>
             {cellData.late_transactions?.length ? (
               <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm text-[#202938]">
                 {cellData.late_transactions.map((t) => (
                   <li key={t.tracking_no}>
-                    <span className="font-mono text-xs">{t.tracking_no}</span> · {minutesText(t.variance_minutes)} over the limit
+                    <span className="font-code text-xs">{t.tracking_no}</span> · {minutesText(t.variance_minutes)} over the limit
                   </li>
                 ))}
               </ul>

@@ -9,6 +9,9 @@ import {
   accessPendingCopy,
   accountLabel,
   accountPasswordMode,
+  accountPasswordRule,
+  KEY_ROLE_PASSWORD_REQUIRED,
+  keyRolePasswordError,
   bindableAccounts,
   clerkAccessEmptyMessage,
   clerkAccessRows,
@@ -326,11 +329,31 @@ describe('Clerk access screen (Accounts > Clerk Sign-in Access)', () => {
     assert.deepEqual(accountPasswordMode({ provider: 'dual', clerkOn: true }), { passwordOptional: true });
     assert.deepEqual(accountPasswordMode({ provider: 'clerk', clerkOn: true }), { passwordOptional: true });
     const page = readFileSync(new URL('../../src/app/accounts/page.js', import.meta.url), 'utf8');
-    // Clerk on: no password field or guidance on Add Account (an empty password is sent); legacy: required, as before.
-    assert.match(page, /\{!form\.id && !clerkMode\.passwordOptional \? \(\s*<PasswordField[\s\S]*?required\s*\n\s*label="Initial password"/);
+    // Clerk on: no password field for Executive and Office Staff (an empty password is sent); legacy: required, as before.
+    // DEF-16 A3: Super Admin and Office Head always get the field, required.
+    assert.match(page, /\{!form\.id && accountPasswordRule\(clerkMode, form\.role\)\.show \? \(\s*<PasswordField[\s\S]*?required\s*\n\s*label="Initial password"/);
     assert.ok(!page.includes('Initial password (optional)'));
     assert.ok(!page.includes('Leave it empty if the person will sign in with their PUP account'));
     assert.ok(page.includes("!(clerkMode.passwordOptional && !form.password)"), 'an empty password skips the local check only in Clerk mode');
+    assert.ok(page.includes('keyRolePasswordError(clerkMode, form.role, form.password)'), 'except for a key role');
+  });
+
+  it('DEF-16 A3: Super Admin and Office Head need a password even while Clerk is on; the others keep it optional', () => {
+    const clerk = accountPasswordMode({ provider: 'dual', clerkOn: true });
+    const legacy = accountPasswordMode({ provider: 'legacy', clerkOn: false });
+    for (const role of ['super_admin', 'office_head']) {
+      assert.deepEqual(accountPasswordRule(clerk, role), { show: true, required: true, keyRole: true }, role);
+      assert.equal(keyRolePasswordError(clerk, role, ''), KEY_ROLE_PASSWORD_REQUIRED, role);
+      assert.equal(keyRolePasswordError(clerk, role, 'a long passphrase'), '', role);
+    }
+    for (const role of ['executive', 'office_staff']) {
+      assert.deepEqual(accountPasswordRule(clerk, role), { show: false, required: false, keyRole: false }, role);
+      assert.equal(keyRolePasswordError(clerk, role, ''), '', role);
+    }
+    for (const role of ['super_admin', 'office_head', 'executive', 'office_staff']) assert.equal(accountPasswordRule(legacy, role).show, true, `legacy ${role}`);
+    assert.equal(KEY_ROLE_PASSWORD_REQUIRED, 'A password is required for a Super Admin or Office Head, so they can still sign in if Clerk is down.');
+    const page = readFileSync(new URL('../../src/app/accounts/page.js', import.meta.url), 'utf8');
+    assert.match(page, /password: sentPassword\(form\)/, 'a hidden field never sends a password');
   });
 });
 

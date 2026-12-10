@@ -58,7 +58,7 @@ describe('the sections, in order', () => {
     assert.match(tabs, /text-\[#55637A\]/);
     assert.match(tabs, /border-\[#E2E8F0\]/);
     assert.match(tabs, /overflow-x-auto/);
-    assert.match(tabs, /bg-\[#FEF3C7\][\s\S]*?text-pup-maroon/);
+    assert.match(tabs, /border-tag-border bg-tag-bg text-pup-maroon/, 'the gold tab badge uses the soft-gold tag tokens derived from --color-gold');
     assert.match(tabs, /bg-\[#F4F5F8\][\s\S]*?text-\[#55637A\]/);
     assert.match(tabs, /tabs-scroll-cue/);
   });
@@ -70,8 +70,8 @@ describe('the sections, in order', () => {
     const matrix = read('src/components/dashboard/ServiceLateRateMatrix.js');
     assert.match(matrix, /title-card/);
     assert.match(matrix, /pup-maroon/);
-    assert.match(matrix, /#FFDF00/);
-    assert.match(matrix, /#F8EEEE/);
+    assert.match(matrix, /ring-gold/);
+    assert.match(matrix, /pup-maroon-light/);
     assert.match(matrix, /Services with no transactions this period/);
     assert.match(matrix, /md:grid-cols-2 xl:grid-cols-3/);
     assert.match(matrix, /overflow-x-auto/);

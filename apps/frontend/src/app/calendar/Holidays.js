@@ -8,7 +8,7 @@ import { saveFailureMessage, savedMessage } from '../../lib/ui/save-feedback.js'
 import SearchInput from '../../components/forms/SearchInput.js';
 import FilterBar from '../../components/forms/FilterBar.js';
 import Button from '../../components/ui/Button.js';
-import { RequiredMark } from '../../components/forms/Field.js';
+import { RequiredLegend, RequiredMark } from '../../components/forms/Field.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AppliesToSetting from '../../components/calendar/AppliesToSetting.js';
 import ConfirmDialog from '../../components/dialogs/ConfirmDialog.js';
@@ -480,7 +480,7 @@ export default function Holidays({ canWrite = false, onChanged }) {
             <h3 id="registry-heading" className="text-lg font-bold">
               Holiday Registry
             </h3>
-            <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            <p className="mt-0.5 text-xs font-semibold text-slate-500">
               {visibleRows.length} {visibleRows.length === 1 ? 'holiday' : 'holidays'} shown
               <span className="font-normal">
                 {' '}
@@ -588,7 +588,7 @@ export default function Holidays({ canWrite = false, onChanged }) {
             </p>
           ) : null}
 
-          <div className="mt-4 grid grid-cols-7 border-b border-slate-200 pb-2 text-center text-[11px] font-bold uppercase tracking-wide">
+          <div className="mt-4 grid grid-cols-7 border-b border-slate-200 pb-2 text-center text-xs font-semibold">
             {DAY_NAMES.map((d, index) => (
               <div key={d} className={index === 0 ? 'text-red-600' : 'text-slate-500'}>
                 {d.slice(0, 3)}
@@ -601,7 +601,7 @@ export default function Holidays({ canWrite = false, onChanged }) {
               const categories = TYPE_CATEGORIES.filter((c) => entries.some((e) => typeCategory(e.exception_type).id === c.id));
               const kinds = enabled ? APPLIES_TO.filter((a) => entries.some((e) => !e.nager && (e.applies_to ?? 'BOTH') === a.value)) : [];
               const isSelected = cell.date === selected;
-              const tone = isSelected ? 'bg-maroon-50 ring-2 ring-inset ring-maroon-800' : cell.inMonth ? 'bg-white hover:bg-slate-50' : 'bg-slate-50 hover:bg-slate-100';
+              const tone = isSelected ? 'bg-maroon-50 ring-2 ring-inset ring-pup-maroon' : cell.inMonth ? 'bg-white hover:bg-slate-50' : 'bg-slate-50 hover:bg-slate-100';
               const numberTone = !cell.inMonth ? 'text-slate-400' : index % 7 === 0 ? 'text-red-600' : 'text-slate-900';
               return (
                 <button
@@ -612,7 +612,7 @@ export default function Holidays({ canWrite = false, onChanged }) {
                   className={`flex min-h-14 flex-col items-start border-b border-r border-slate-100 p-1.5 text-left text-xs sm:min-h-20 sm:p-2 ${tone}`}
                   aria-label={`${formatDate(cell.date)}${entries.length ? `: ${entries.map((e) => `${e.description || typeLabel(e.exception_type)}${e.nager ? ' (Nager.Date reference)' : enabled ? ` (${describeEffect(e)})` : ''}`).join(', ')}` : ''}`}
                 >
-                  <span className={`font-semibold ${numberTone} ${cell.date === today ? 'rounded-full bg-gold-400/40 px-1.5' : ''}`}>{cell.day}</span>
+                  <span className={`font-semibold ${numberTone} ${cell.date === today ? 'rounded-full bg-gold/40 px-1.5' : ''}`}>{cell.day}</span>
                   {categories.length > 0 ? (
                     <span className="mt-1 flex gap-1">
                       {categories.map((c) => (
@@ -623,14 +623,14 @@ export default function Holidays({ canWrite = false, onChanged }) {
                   {kinds.length > 0 ? (
                     <span className="mt-1 flex flex-wrap gap-1" data-testid="cell-effect">
                       {kinds.map((a) => (
-                        <span key={a.value} title={a.label} className="rounded bg-maroon-50 px-1 text-[9px] font-bold leading-4 text-maroon-800">
+                        <span key={a.value} title={a.label} className="rounded bg-maroon-50 px-1 text-xs font-bold leading-4 text-maroon-800">
                           {a.short}
                         </span>
                       ))}
                     </span>
                   ) : null}
                   {entries.length > 0 ? (
-                    <span className="mt-1 hidden w-full truncate text-[10px] text-slate-600 sm:block">{entries[0].description || typeLabel(entries[0].exception_type)}</span>
+                    <span className="mt-1 hidden w-full truncate text-xs text-slate-600 sm:block">{entries[0].description || typeLabel(entries[0].exception_type)}</span>
                   ) : null}
                 </button>
               );
@@ -657,6 +657,7 @@ export default function Holidays({ canWrite = false, onChanged }) {
           >
             {form ? (
               <form id="exception-form" onSubmit={save} className="space-y-4">
+                <RequiredLegend />
                 <ErrorBanner message={offices.error ? `Offices could not be loaded: ${offices.error}` : null} />
                 <ErrorBanner message={formLevelErrors.join(' ') || null} />
                 <div className="grid gap-4 sm:grid-cols-2">
@@ -669,7 +670,7 @@ export default function Holidays({ canWrite = false, onChanged }) {
                   </div>
                   <div>
                     <label className="label" htmlFor="exception_type">
-                      Type
+                      Type<RequiredMark />
                     </label>
                     <select id="exception_type" className="input select-chevron" value={form.exception_type} onChange={(e) => setType(e.target.value)} required>
                       <option value="" disabled>Choose holiday type</option>

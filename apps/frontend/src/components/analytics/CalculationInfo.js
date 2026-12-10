@@ -13,7 +13,7 @@ import IconButton from '../ui/IconButton.js';
 function Section({ title, children }) {
   return (
     <section className="space-y-1.5">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{title}</h3>
+      <h3 className="text-xs font-semibold text-ink-muted">{title}</h3>
       {children}
     </section>
   );

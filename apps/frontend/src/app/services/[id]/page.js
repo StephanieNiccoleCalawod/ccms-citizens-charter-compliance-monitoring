@@ -18,7 +18,7 @@ import Checkbox from '../../../components/ui/Checkbox.js';
 import StatusBadge from '../../../components/ui/StatusBadge.js';
 import DateHint from '../../../components/forms/DateHint.js';
 import ServiceForm, { formToBody, serviceToForm } from '../../../components/forms/ServiceForm.js';
-import { FieldError, FieldWarning, RequiredMark } from '../../../components/forms/Field.js';
+import { FieldError, FieldWarning, RequiredLegend, RequiredMark } from '../../../components/forms/Field.js';
 import { formatDate } from '../../../lib/ui/date-format.js';
 import { CATALOGUE_API, classificationLabel, clearCatalogueCache, scopeLabel, standardText, standardWarning, transactionTypesText } from '../../../lib/api/catalogue.js';
 import { apiFetch } from '../../../lib/auth/session.js';
@@ -36,7 +36,7 @@ const NOT_SET = 'Not set';
 const DETAIL_CARD = 'card p-5 sm:p-6';
 const CARD_TITLE = 'font-sans text-lg font-bold text-maroon-900';
 const HEADER_CHIP = 'rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700';
-const GLANCE_LABEL = 'text-xs font-bold uppercase tracking-wider text-slate-500';
+const GLANCE_LABEL = 'text-xs font-semibold text-slate-500';
 const GLANCE_VALUE = 'mt-1 text-sm text-slate-900';
 const GLANCE_EMPTY = 'mt-1 text-sm text-slate-500';
 
@@ -230,7 +230,7 @@ function ServiceDetail({ user, id }) {
   const steps = parseProcedureSteps(service.processing_steps);
 
   const confirmText = {
-    deactivate: ['Deactivate service?', 'Deactivate', `${service.service_name} will disappear from the public page and can no longer be used to start transactions. You can reactivate it later.`],
+    deactivate: ['Deactivate service?', 'Deactivate', `${service.service_name} will disappear from the public page and can no longer be used to add transactions. You can reactivate it later.`],
     reactivate: ['Reactivate service?', 'Reactivate', `${service.service_name} will appear again in the catalogue and on the public page.`],
     document: ['Remove document?', 'Remove', confirm?.item ? `${confirm.item.document_name} will be removed from the checklist.` : ''],
     standard: ['Delete standard version?', 'Delete', confirm?.item ? `Version ${confirm.item.version_no} has not started yet and will be deleted.` : ''],
@@ -243,7 +243,7 @@ function ServiceDetail({ user, id }) {
       <header className="rounded-xl border border-slate-300 bg-white px-5 py-4 shadow-sm sm:px-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1 basis-80">
-            <p className="text-xs font-bold uppercase tracking-wider text-maroon-800">
+            <p className="text-xs font-semibold text-maroon-800">
               {service.office_name} &middot; {service.office_code}
             </p>
             <h2 className="mt-1 break-words font-sans text-xl font-bold leading-tight text-slate-900 sm:text-2xl">{service.service_name}</h2>
@@ -508,10 +508,8 @@ function ServiceDetail({ user, id }) {
             )}
             {isAdmin ? (
               <form id="standard-form" onSubmit={addStandard} noValidate className="mt-5 border-t border-slate-200 pt-5">
-                <h3 className="font-sans text-base font-bold text-slate-900">Add New Version</h3>
-                <p className="mt-1 text-xs text-slate-500">
-                  Fields marked <span className="font-bold text-red-700">*</span> are required.
-                </p>
+                <h3 className="font-sans text-base font-bold text-slate-900">Add standard version</h3>
+                <RequiredLegend className="mt-1" />
                 <div className="mt-3 grid gap-4">
                   <div role="group" aria-labelledby="std-duration-label">
                     <p id="std-duration-label" className="label">
@@ -627,6 +625,7 @@ function ServiceDetail({ user, id }) {
       >
         {doc ? (
           <form id="doc-form" onSubmit={saveDoc} noValidate className="space-y-4">
+            <RequiredLegend />
             <div>
               <label className="label" htmlFor="doc-name">
                 Document name

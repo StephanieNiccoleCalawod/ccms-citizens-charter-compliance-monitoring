@@ -13,7 +13,7 @@ export const INSTITUTION_IMMUTABLE_MESSAGE = 'The institution code cannot be cha
 export const INSTITUTION_UNAVAILABLE_MESSAGE = 'The institution code could not be loaded, so offices cannot be added or edited right now.';
 export const CODE_TAKEN_MESSAGE = 'Office code already exists';
 export const NAME_TAKEN_MESSAGE = 'Office name already exists';
-export const INSTITUTION_CODE_MESSAGE = 'Institution code must be 2 to 10 uppercase letters or digits (for example PUP).';
+export const INSTITUTION_CODE_MESSAGE = 'Institution code must be 2 to 10 letters or digits (for example PUP).';
 export const FORBIDDEN_MESSAGE = 'You do not have permission to change offices. Ask a Super Admin.';
 export const SERVER_ERROR_MESSAGE = 'The server could not save this office right now. Please try again in a few minutes.';
 

@@ -150,7 +150,7 @@ export const DEFAULT_LABELS = Object.freeze({
   highly_technical: 'Highly Technical',
   active: 'Active',
   inactive: 'Inactive',
-  disabled: 'Disabled',
+  disabled: 'Off',
   in_progress: 'In progress',
   pending: 'Pending',
   waiting: 'Waiting',

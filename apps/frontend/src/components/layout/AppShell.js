@@ -246,7 +246,7 @@ export default function AppShell({ title, subtitle, eyebrow, breadcrumb, headerR
       <aside
         id="app-sidebar"
         aria-label="Sidebar"
-        className={`font-sans fixed inset-y-0 left-0 z-40 w-64 shrink-0 bg-maroon-900 text-white transition-[transform,width] duration-200 md:sticky md:top-0 md:z-auto md:h-screen md:translate-x-0 md:self-start ${
+        className={`font-sans fixed inset-y-0 left-0 z-40 w-64 shrink-0 bg-pup-maroon text-white transition-[transform,width] duration-200 md:sticky md:top-0 md:z-auto md:h-screen md:translate-x-0 md:self-start ${
           menuOpen ? 'translate-x-0' : '-translate-x-full'
         } ${drawerHidden ? 'invisible md:visible' : ''} ${iconOnly ? 'md:w-[72px]' : 'md:w-64'}`}
       >
@@ -254,7 +254,7 @@ export default function AppShell({ title, subtitle, eyebrow, breadcrumb, headerR
         <div className="flex h-full flex-col overflow-y-auto">
           {/* Branding Header */}
           <div
-            className={`flex h-16 shrink-0 border-b border-white/10 bg-maroon-900 transition-all duration-200 ${
+            className={`flex h-16 shrink-0 border-b border-white/10 bg-pup-maroon transition-all duration-200 ${
               iconOnly
                 ? 'items-center justify-center px-2'
                 : 'items-center px-4'
@@ -267,7 +267,7 @@ export default function AppShell({ title, subtitle, eyebrow, breadcrumb, headerR
               {!iconOnly && (
                 <div className="min-w-0">
                   <p className="truncate text-xs font-bold leading-tight tracking-tight text-white">{BRAND.campus}</p>
-                  <p className="truncate text-[10px] font-semibold leading-tight text-[#E5B53A] mt-0.5">{BRAND.system}</p>
+                  <p className="truncate text-xs font-semibold leading-tight text-gold mt-0.5">{BRAND.system}</p>
                 </div>
               )}
             </div>
@@ -280,7 +280,7 @@ export default function AppShell({ title, subtitle, eyebrow, breadcrumb, headerR
                 {iconOnly ? (
                   <div className="mb-2 border-t border-white/10 mx-2" aria-hidden="true" />
                 ) : (
-                  <p className="mb-4 px-3.5 text-[10px] font-bold uppercase leading-4 tracking-[0.12em] text-[#E5B53A]">
+                  <p className="mb-4 px-3.5 text-xs font-semibold leading-4 text-gold">
                     {section}
                   </p>
                 )}
@@ -296,7 +296,7 @@ export default function AppShell({ title, subtitle, eyebrow, breadcrumb, headerR
                             aria-current={active ? 'page' : undefined}
                             title={item.label}
                             onClick={() => setMenuOpen(false)}
-                            className={`group relative flex h-[38px] items-center rounded-lg text-sm font-medium transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:ring-offset-2 focus-visible:ring-offset-maroon-900 ${
+                            className={`group relative flex h-[38px] items-center rounded-lg text-sm font-medium transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-pup-maroon ${
                               active
                                 ? 'bg-pup-maroon-active text-white shadow-sm font-semibold'
                                 : 'text-white/90 hover:bg-pup-maroon-active/60 hover:text-white'
@@ -308,7 +308,7 @@ export default function AppShell({ title, subtitle, eyebrow, breadcrumb, headerR
                           >
                             {active && (
                               <span
-                                className="absolute left-1 top-1/2 -translate-y-1/2 h-4 w-[3px] rounded-full bg-gold-400"
+                                className="absolute left-1 top-1/2 -translate-y-1/2 h-4 w-[3px] rounded-full bg-gold"
                                 aria-hidden="true"
                               />
                             )}

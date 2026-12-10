@@ -18,7 +18,7 @@ import { serviceFilterOptions } from '../../lib/ui/service-performance.js';
 import { setPersistentValue, usePersistentState } from '../../lib/ui/persistent-state.js';
 import { setViewedReport } from '../../lib/ui/report-view-store.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
-import { FieldError, RequiredMark } from '../forms/Field.js';
+import { FieldError, RequiredLegend, RequiredMark } from '../forms/Field.js';
 import FilterBar from '../forms/FilterBar.js';
 import SearchableSelect from '../forms/SearchableSelect.js';
 import Button from '../ui/Button.js';
@@ -495,6 +495,7 @@ function ReportsContent({ user, personalOnly }) {
           }
         >
           <div className="space-y-4">
+            <RequiredLegend />
             {headOfficeReport ? (
               <div>
                 <span className="label">Office</span>

@@ -40,7 +40,7 @@ export default function NeedsAttentionPanel({ lateRiskState, oldestPending, onFi
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h2 id="needs-attention-heading" className="title-card">Needs Attention</h2>
-            <span className="inline-flex items-center rounded-full border border-line bg-surface-muted px-2 py-0.5 font-sans text-[11px] font-semibold tabular-nums text-ink-muted">
+            <span className="inline-flex items-center rounded-full border border-line bg-surface-muted px-2 py-0.5 font-sans text-xs font-semibold tabular-nums text-ink-muted">
               {total.toLocaleString('en-PH')} Open
             </span>
           </div>
@@ -89,7 +89,7 @@ export default function NeedsAttentionPanel({ lateRiskState, oldestPending, onFi
 }
 
 const TONE = {
-  danger: { activeCard: 'border-[#F3C5C5] bg-[#FDF2F2]/75', activeLabel: 'text-pup-maroon', activeCount: 'text-pup-maroon' },
+  danger: { activeCard: 'border-pup-maroon-subtle bg-pup-maroon-light/75', activeLabel: 'text-pup-maroon', activeCount: 'text-pup-maroon' },
   warning: { activeCard: 'border-[#F0DDB0] bg-[#FFFBEB]', activeLabel: 'text-[#78350F]', activeCount: 'text-[#78350F]' },
   neutral: { activeCard: 'border-line bg-surface-muted/60', activeLabel: 'text-ink-muted', activeCount: 'text-ink' },
 };
@@ -106,13 +106,13 @@ function AlertCard({ tone, label, count, note, actionLabel, onAction }) {
       data-testid={`alert-card-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
     >
       <div className="flex items-start justify-between gap-2">
-        <span className={`font-sans text-xs font-semibold uppercase tracking-wide ${labelTone}`}>{label}</span>
+        <span className={`font-sans text-xs font-semibold ${labelTone}`}>{label}</span>
         <button type="button" onClick={onAction} className="row-action -mr-1.5 -mt-1 shrink-0">
           {actionLabel} &rarr;
         </button>
       </div>
       <div>
-        <p className={`font-sans text-2xl font-bold leading-tight tabular-nums ${countTone}`}>{count}</p>
+        <p className={`font-sans text-metric font-bold tabular-nums ${countTone}`}>{count}</p>
         <p className="mt-1 truncate font-sans text-xs text-ink-muted">{note}</p>
       </div>
     </div>

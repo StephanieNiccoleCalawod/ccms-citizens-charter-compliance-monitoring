@@ -1,6 +1,8 @@
 'use client';
 
+import { RequiredLegend, RequiredMark } from '../forms/Field.js';
 import { notify } from '../../lib/ui/notify.js';
+import { CONFIRM } from '../../lib/ui/tier1-confirm.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { isTransactionReadOnly } from '../../lib/auth/permissions.js';
@@ -12,7 +14,8 @@ import { getSettings } from '../../lib/api/operations.js';
 import { cancelTransaction, completeTransaction, getTransaction, holdTransaction, resumeTransaction } from '../../lib/api/transactions.js';
 import { formatDateTime } from '../../lib/ui/date-format.js';
 import { COMPLETE_MESSAGES, COMPLIANCE_LABELS, DISAPPROVAL_REASON_MAX, EMPTY_OUTCOME, NOTICE_LABEL, OUTCOME_FIELDS, OUTCOME_LABELS, OUTCOMES, canComplete, chooseOutcome, completeErrorResult, completeRequestBody, complianceState, describeElapsed, describeVariance, mustResumeFirst, outcomeErrors, outcomeLabel, reconcileBanner, transactionStatusBadge } from '../../lib/ui/complete-transaction.js';
-import { EMPTY_MANUAL_END, completionBody, manualEndErrors } from '../../lib/ui/backdate.js';
+import { BACKDATE_REASON_MAX, EMPTY_MANUAL_END, completionBody, manualEndErrors } from '../../lib/ui/backdate.js';
+import CharCounter from '../forms/CharCounter.js';
 import { CANCEL_MESSAGES, CANCEL_REASON_MAX, cancelErrorResult, cancelReconcileBanner, canCancel, validateCancelReason } from '../../lib/ui/cancel-transaction.js';
 import { HOLD_REASON_MAX, canHold, canResume, formatHeldMinutes, holdActionError, loadErrorResult, validateHoldReason } from '../../lib/ui/hold-transaction.js';
 import { REGISTRY_STATUS_LABELS, clientTypeLabel, formatStandardDuration, registryReasonLabel, statusLabel } from '../../lib/ui/start-transaction.js';
@@ -26,7 +29,7 @@ import ReceiptPanel from './ReceiptPanel.js';
 import RatingCodePanel from '../ratings/RatingCodePanel.js';
 import { completionPaymentMessage } from '../../lib/ui/complete-transaction.js';
 
-const LABEL = 'text-xs font-semibold uppercase tracking-wide text-slate-500';
+const LABEL = 'text-xs font-semibold text-slate-500';
 const VALUE = 'text-sm text-slate-800';
 
 const Item = ({ label, children, testId }) => (
@@ -77,8 +80,8 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
   const completeButtonRef = useRef(null);
   const cancelButtonRef = useRef(null);
 
-  // The result of an action: success and failure are the app-wide toast (said once, after the server answered); a warning or an
-  // "outcome unclear" note that needs reading stays as a banner in the page.
+  // The result of an action: success and failure open the Success / Failed dialog (DEF-08, said once, after the server
+  // answered); a warning or an "outcome unclear" note that needs reading stays as a banner in the page.
   function report(next) {
     if (next?.variant === 'success') notify.success(next.message);
     else if (next?.variant === 'error') notify.error(next.message);
@@ -346,7 +349,7 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
           {loadError.kind === 'network' || loadError.kind === 'server' ? (
             <button type="button" className="btn-secondary" onClick={loadTransaction}>Try again</button>
           ) : null}
-          {embedded || readOnly ? null : <Link href="/transactions/new" className="btn-secondary">Start a transaction</Link>}
+          {embedded || readOnly ? null : <Link href="/transactions/new" className="btn-secondary">Add transaction</Link>}
         </div>
       </div>
     );
@@ -366,7 +369,7 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
       {loadError ? <StatusBanner variant="warning" message={`${loadError.message} The details below may be out of date.`} /> : null}
       <section className={embedded ? '' : 'card p-6'} aria-labelledby="tx-heading">
         <h2 id="tx-heading" className="text-lg">Tracking number</h2>
-        <p className="mt-1 font-mono text-2xl font-semibold text-slate-900" data-testid="tracking-no">{tx.tracking_no}</p>
+        <p className="mt-1 font-code text-2xl font-semibold text-slate-900" data-testid="tracking-no">{tx.tracking_no}</p>
         <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-600">
           <span>Status:</span>
           <StatusBadge
@@ -406,7 +409,7 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
               <StatusBadge variant={tx.registry_status === 'MATCHED' ? 'approved' : 'warning'} data-testid="registry-badge">
                 {REGISTRY_STATUS_LABELS[tx.registry_status] ?? tx.registry_status}
               </StatusBadge>
-              {tx.registry_student_number ? <span className="block font-mono text-xs text-slate-700">{tx.registry_student_number}</span> : null}
+              {tx.registry_student_number ? <span className="block font-code text-xs text-slate-700">{tx.registry_student_number}</span> : null}
               {tx.registry_miss_reason ? <span className="block text-xs text-slate-600">{registryReasonLabel(tx.registry_miss_reason)}</span> : null}
               {tx.registry_miss_note ? <span className="block whitespace-pre-line text-xs text-slate-600" data-testid="registry-note">{tx.registry_miss_note}</span> : null}
             </Item>
@@ -453,7 +456,7 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
               </button>
             ) : null}
             {onHold ? (
-              <button type="button" className="btn-primary" onClick={confirmResume} disabled={busy !== null} aria-busy={busy === 'resume' || undefined}>
+              <button type="button" className="btn-primary" onClick={() => notify.confirm({ ...CONFIRM.resume(), onConfirm: confirmResume })} disabled={busy !== null} aria-busy={busy === 'resume' || undefined}>
                 {busy === 'resume' ? 'Resuming…' : banner?.variant === 'error' ? 'Try resuming again' : 'Resume'}
               </button>
             ) : canHold(tx, holdEnabled) ? (
@@ -486,8 +489,9 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
         onCancel={closeCompleteDialog}
         returnFocusRef={completeButtonRef}
       >
+        <RequiredLegend />
         <fieldset className="mt-4 space-y-2" aria-describedby={outcomeFieldErrors.outcome ? 'complete-outcome-error' : undefined}>
-          <legend className="label">Outcome</legend>
+          <legend className="label">Outcome<RequiredMark /></legend>
           <div className="flex flex-wrap gap-4">
             {OUTCOMES.map((value) => (
               <label key={value} className="flex items-center gap-2 text-sm text-slate-800">
@@ -500,9 +504,9 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
           {outcomeChoice.outcome === 'DISAPPROVED' ? (
             <div className="space-y-3 pt-1">
               <div>
-                <label className="label" htmlFor="complete-disapproval-reason">Reason for disapproval</label>
+                <label className="label" htmlFor="complete-disapproval-reason">Reason for disapproval<RequiredMark /></label>
                 <textarea id="complete-disapproval-reason" className="input min-h-20" value={outcomeChoice.reason} maxLength={DISAPPROVAL_REASON_MAX} required disabled={busy === 'complete'} onChange={(e) => { const reason = e.target.value; setOutcomeChoice((c) => ({ ...c, reason })); setOutcomeFieldErrors((x) => ({ ...x, disapproval_reason: undefined })); }} aria-invalid={reasonError ? true : undefined} aria-describedby={reasonError ? 'complete-disapproval-reason-error' : 'complete-disapproval-reason-count'} />
-                <p id="complete-disapproval-reason-count" className="mt-1 text-xs text-slate-500">{outcomeChoice.reason.length}/{DISAPPROVAL_REASON_MAX}</p>
+                <CharCounter id="complete-disapproval-reason-count" value={outcomeChoice.reason} max={DISAPPROVAL_REASON_MAX} />
                 {reasonError ? <p id="complete-disapproval-reason-error" className="mt-1 text-xs text-red-700">{reasonError}</p> : null}
               </div>
               <div>
@@ -518,13 +522,14 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
             <div className="space-y-3">
               <p className="text-xs text-slate-500">Use this when the work finished earlier and is being recorded now. Times are Philippine time. The end must be after the start ({formatDateTime(tx.started_at) || '-'}) and not in the future.</p>
               <div>
-                <label className="label" htmlFor="complete-end">Ended (Philippine time)</label>
+                <label className="label" htmlFor="complete-end">Ended (Philippine time)<RequiredMark /></label>
                 <input id="complete-end" type="datetime-local" className="input" value={manualEnd.ended_at} disabled={busy === 'complete'} onChange={(e) => { setManualEnd((m) => ({ ...m, ended_at: e.target.value })); setManualErrors((x) => ({ ...x, ended_at: undefined })); }} aria-invalid={manualErrors.ended_at ? true : undefined} aria-describedby={manualErrors.ended_at ? 'complete-end-error' : undefined} />
                 {manualErrors.ended_at ? <p id="complete-end-error" className="mt-1 text-xs text-red-700">{manualErrors.ended_at}</p> : null}
               </div>
               <div>
-                <label className="label" htmlFor="complete-end-reason">Why is the end time entered by hand?</label>
-                <textarea id="complete-end-reason" className="input min-h-20" value={manualEnd.reason} maxLength={500} disabled={busy === 'complete'} onChange={(e) => { setManualEnd((m) => ({ ...m, reason: e.target.value })); setManualErrors((x) => ({ ...x, backdate_reason: undefined })); }} aria-invalid={manualErrors.backdate_reason ? true : undefined} aria-describedby={manualErrors.backdate_reason ? 'complete-end-reason-error' : undefined} />
+                <label className="label" htmlFor="complete-end-reason">Why is the end time entered by hand?<RequiredMark /></label>
+                <textarea id="complete-end-reason" className="input min-h-20" value={manualEnd.reason} maxLength={BACKDATE_REASON_MAX} disabled={busy === 'complete'} onChange={(e) => { setManualEnd((m) => ({ ...m, reason: e.target.value })); setManualErrors((x) => ({ ...x, backdate_reason: undefined })); }} aria-invalid={manualErrors.backdate_reason ? true : undefined} aria-describedby={manualErrors.backdate_reason ? 'complete-end-reason-error complete-end-reason-count' : 'complete-end-reason-count'} />
+                <CharCounter id="complete-end-reason-count" value={manualEnd.reason} max={BACKDATE_REASON_MAX} />
                 {manualErrors.backdate_reason ? <p id="complete-end-reason-error" className="mt-1 text-xs text-red-700">{manualErrors.backdate_reason}</p> : null}
               </div>
             </div>
@@ -547,8 +552,9 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
         }
       >
         <form id="cancel-form" onSubmit={confirmCancel} noValidate>
+          <RequiredLegend />
           <p className="mb-3 text-sm text-slate-600">{CANCEL_MESSAGES.warning}</p>
-          <label htmlFor="cancel-reason-input" className="label">Reason</label>
+          <label htmlFor="cancel-reason-input" className="label mt-3">Reason<RequiredMark /></label>
           <textarea
             id="cancel-reason-input"
             className="input min-h-24"
@@ -557,10 +563,11 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
             autoFocus
             required
             aria-invalid={cancelMessage ? true : undefined}
-            aria-describedby={cancelMessage ? 'cancel-reason-error' : undefined}
+            aria-describedby={cancelMessage ? 'cancel-reason-error cancel-reason-count' : 'cancel-reason-count'}
             onChange={(e) => { setCancelReason(e.target.value); setCancelTouched(true); setCancelServerError(null); }}
             onBlur={() => setCancelTouched(true)}
           />
+          <CharCounter id="cancel-reason-count" value={cancelReason} max={CANCEL_REASON_MAX} />
           {cancelMessage ? <p id="cancel-reason-error" className="mt-1 text-xs text-red-700">{cancelMessage}</p> : null}
         </form>
       </Modal>
@@ -573,15 +580,16 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
         footer={
           <>
             <button type="button" className="btn-secondary" onClick={() => setDialog(false)} disabled={busy !== null}>Cancel</button>
-            <button type="submit" form="hold-form" className="btn-save" disabled={busy !== null || Boolean(reasonCheck.error)} aria-busy={busy === 'hold' || undefined}>
+            <button type="submit" form="hold-form" className="btn-primary"disabled={busy !== null || Boolean(reasonCheck.error)} aria-busy={busy === 'hold' || undefined}>
               {busy === 'hold' ? 'Putting on hold…' : 'Put on hold'}
             </button>
           </>
         }
       >
         <form id="hold-form" onSubmit={confirmHold} noValidate>
+          <RequiredLegend />
           <p className="mb-3 text-sm text-slate-600">Time on hold is not counted against the standard. Tell us why the work is paused.</p>
-          <label htmlFor="hold-reason" className="label">Reason</label>
+          <label htmlFor="hold-reason" className="label mt-3">Reason<RequiredMark /></label>
           <textarea
             id="hold-reason"
             className="input min-h-24"
@@ -590,10 +598,11 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
             autoFocus
             required
             aria-invalid={reasonMessage ? true : undefined}
-            aria-describedby={reasonMessage ? 'hold-reason-error' : undefined}
+            aria-describedby={reasonMessage ? 'hold-reason-error hold-reason-count' : 'hold-reason-count'}
             onChange={(e) => { setReason(e.target.value); setTouched(true); setServerReasonError(null); }}
             onBlur={() => setTouched(true)}
           />
+          <CharCounter id="hold-reason-count" value={reason} max={HOLD_REASON_MAX} />
           {reasonMessage ? <p id="hold-reason-error" className="mt-1 text-xs text-red-700">{reasonMessage}</p> : null}
         </form>
       </Modal>

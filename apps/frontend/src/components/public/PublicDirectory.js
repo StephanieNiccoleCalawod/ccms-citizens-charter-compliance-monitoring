@@ -23,7 +23,7 @@ const MUTED = '#756E68';
 function ServiceRow({ number, item, onView }) {
   return (
     <li className="grid gap-x-6 gap-y-3 border-b py-5 md:grid-cols-[2.5rem_minmax(0,1fr)_minmax(0,15rem)_auto] md:items-center" style={{ borderColor: DIVIDER }}>
-      <span className="font-serif text-xl" style={{ color: MUTED }} aria-hidden="true">{sequenceLabel(number)}</span>
+      <span className="text-lg font-medium tabular-nums" style={{ color: MUTED }} aria-hidden="true">{sequenceLabel(number)}</span>
       <div className="min-w-0">
         <h3 className="break-words font-sans text-base font-bold leading-snug" style={{ color: DARK }}>
           <span className="sr-only">{sequenceLabel(number)}. </span>
@@ -32,7 +32,7 @@ function ServiceRow({ number, item, onView }) {
         <p className="mt-1 break-words text-sm" style={{ color: MUTED }}>{item.office_name}</p>
       </div>
       <div className="min-w-0">
-        <p className="text-xs font-bold uppercase tracking-wider" style={{ color: MUTED }}>Standard</p>
+        <p className="text-xs font-semibold" style={{ color: MUTED }}>Standard</p>
         <p className="break-words text-sm font-semibold" style={{ color: DARK }}>{item.standard_text}</p>
       </div>
       <div className="md:text-right">
@@ -143,7 +143,7 @@ export default function PublicDirectory({ catalogue }) {
         <section className="mt-9" aria-labelledby="directory-heading">
           <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
             <div className="min-w-0">
-              <h2 id="directory-heading" className="break-words font-serif text-3xl" style={{ color: DARK }}>{heading}</h2>
+              <h2 id="directory-heading" className="break-words text-2xl font-semibold tracking-tight sm:text-[28px]" style={{ color: DARK }}>{heading}</h2>
               {!state.loading && !state.error ? (
                 <p className="mt-1 text-sm" style={{ color: MUTED }} data-testid="service-count">
                   {total} {total === 1 ? 'service' : 'services'}
@@ -201,8 +201,8 @@ export default function PublicDirectory({ catalogue }) {
                   <ServiceRow key={item.service_id} number={range.from + index} item={item} onView={setSelected} />
                 ))}
               </ol>
-              <div className="mt-2">
-                <Pager page={current} pageSize={pageSize} total={total} onPage={setPage} onPageSizeChange={changePageSize} className="border-t-0! px-0!" />
+              <div className="mt-6">
+                <Pager page={current} pageSize={pageSize} total={total} onPage={setPage} onPageSizeChange={changePageSize} showPageNumbers className="border-t-0! bg-transparent! px-0! py-0!" />
               </div>
             </>
           ) : null}

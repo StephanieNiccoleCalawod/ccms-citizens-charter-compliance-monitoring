@@ -1,6 +1,6 @@
 import { json, readJson, route } from 'ccms-shared';
 import { getDb } from '../../../../lib/data-source.js';
-import { askedTooManyMisses, complaintStatus, complaintStatusDetail, limitRequest, recordMiss } from '../../../../modules/complaints/complaints.js';
+import { askedTooManyMisses, complaintStatusDetail, limitRequest, recordMiss } from '../../../../modules/complaints/complaints.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -22,8 +22,3 @@ export const POST = route(async (request, { correlationId }) => {
   const body = await readJson(request);
   return guarded(request, correlationId, async () => complaintStatusDetail(await getDb(), body.reference));
 });
-
-// GET /complaints/status?ref= (kept only until the front end sends POST; delete it then): status only, for any reference. It never
-// returns the dates or the reply, so a reference that sits in a URL cannot be used to read one.
-export const GET = route(async (request, { correlationId }) =>
-  guarded(request, correlationId, async () => complaintStatus(await getDb(), new URL(request.url).searchParams.get('ref'))));

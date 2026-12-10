@@ -59,11 +59,8 @@ export default function ResultModal() {
   const isConfirm = result.variant === 'confirm';
   const isSuccess = result.variant === 'success';
   const canRetry = result.variant === 'error' && Boolean(result.onRetry);
-  function confirm() {
-    const action = result.onConfirm;
-    dismissResult();
-    action?.();
-  }
+  // DEF-08: closing and running happen together in the store, so a double click confirms once.
+  const confirm = () => dismissResult('confirm');
   return (
     <Modal key={result.id} open title={result.title} role="alertdialog" initialFocusRef={okRef} onClose={() => dismissResult(isSuccess ? 'done' : 'close')} widthClass="max-w-sm" hideHeader flushBody>
       <div className="px-7 pb-7 pt-8 text-center" data-testid="result-modal" data-variant={result.variant}>
@@ -77,7 +74,7 @@ export default function ResultModal() {
           {isConfirm ? (
             <>
               <Button ref={okRef} variant="secondary" onClick={() => dismissResult()} className="min-w-[7rem]">{result.cancelLabel}</Button>
-              <Button variant={result.danger ? 'danger' : 'primary'} onClick={confirm} className="min-w-[7rem]">{result.confirmLabel}</Button>
+              <Button variant={result.danger ? 'danger' : 'primary'} onClick={confirm} className="min-w-[7rem]" data-testid="result-confirm">{result.confirmLabel}</Button>
             </>
           ) : canRetry ? (
             <>
@@ -85,9 +82,14 @@ export default function ResultModal() {
               <Button variant="secondary" onClick={() => dismissResult('close')} className="min-w-[8.5rem]" data-testid="result-close">{result.confirmLabel === 'OK' ? 'Close' : result.confirmLabel}</Button>
             </>
           ) : (
-            <Button ref={okRef} variant="primary" onClick={() => dismissResult(isSuccess ? 'done' : 'close')} className={isSuccess ? 'min-w-[11rem]' : 'min-w-[7rem]'} data-testid="result-ok">
-              {result.confirmLabel}
-            </Button>
+            <>
+              <Button ref={okRef} variant="primary" onClick={() => dismissResult(isSuccess ? 'done' : 'close')} className={isSuccess ? 'min-w-[11rem]' : 'min-w-[7rem]'} data-testid="result-ok">
+                {result.confirmLabel}
+              </Button>
+              {isSuccess && result.actionLabel ? (
+                <Button variant="secondary" onClick={() => dismissResult('action')} className="min-w-[11rem]" data-testid="result-action">{result.actionLabel}</Button>
+              ) : null}
+            </>
           )}
         </div>
       </div>

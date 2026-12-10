@@ -1,6 +1,6 @@
 'use client';
 
-import { RequiredMark } from '../../components/forms/Field.js';
+import { RequiredLegend, RequiredMark } from '../../components/forms/Field.js';
 import { Suspense, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -61,6 +61,7 @@ function ResetForm() {
   }
   return (
     <form onSubmit={onSubmit} className="space-y-5" noValidate>
+      <RequiredLegend />
       <div>
         <label className="label" htmlFor="password">New password<RequiredMark /></label>
         <input id="password" type="password" autoComplete="new-password" className="input" value={password} onChange={(e) => setPassword(e.target.value)} required autoFocus />
@@ -82,7 +83,7 @@ export default function ResetPasswordPage() {
       <div className="card w-full max-w-md space-y-5 p-8">
         <PageBack href="/login">Back to sign in</PageBack>
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-maroon-800">{BRAND.system} · {BRAND.campus}</p>
+          <p className="text-xs font-semibold text-maroon-800">{BRAND.system} · {BRAND.campus}</p>
           <h1 className="mt-1 text-2xl">Reset your password</h1>
         </div>
         <Suspense fallback={<p className="text-sm text-slate-500">Loading…</p>}>

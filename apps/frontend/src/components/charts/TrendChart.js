@@ -1,13 +1,13 @@
 'use client';
 
 import { CartesianGrid, ComposedChart, Line, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { BRAND_MAROON } from '../../lib/constants/brand.js';
+import { BRAND_GOLD, BRAND_MAROON } from '../../lib/constants/brand.js';
 
 // The one line chart of Insights (compliance trend). Thin 2.5px lines, a quiet grid, no animation,
 // a tooltip that lists every series at the hovered period, and an optional 95% Charter target reference line.
 
 /** Series colours: the CCCMS maroon for what happened, a dark gold (passes 3:1 on white) for what is projected, and emerald for benchmark. */
-export const SERIES_COLORS = Object.freeze({ actual: BRAND_MAROON, projected: '#a37400', benchmark: '#16a34a' });
+export const SERIES_COLORS = Object.freeze({ actual: BRAND_MAROON, projected: BRAND_GOLD, benchmark: '#16a34a' });
 
 function TrendTooltip({ active, payload, label, series, unit, benchmark }) {
   if (!active || !payload?.length) return null;
@@ -70,7 +70,7 @@ export default function TrendChart({
             />
           ) : null}
           {projectedFrom ? <ReferenceArea x1={projectedFrom} x2={last} fill="#CBD5E1" fillOpacity={0.35} ifOverflow="extendDomain" label={{ value: 'Estimate', position: 'insideTopRight', fontSize: 11, fill: '#52514e' }} /> : null}
-          {projectedFrom ? <ReferenceLine x={projectedFrom} stroke="#a37400" strokeDasharray="2 3" /> : null}
+          {projectedFrom ? <ReferenceLine x={projectedFrom} stroke={BRAND_GOLD} strokeDasharray="2 3" /> : null}
           <Tooltip content={<TrendTooltip series={series} unit={unit} benchmark={benchmark} />} cursor={{ stroke: '#c3c2b7' }} />
           {series.map((s) => (
             <Line

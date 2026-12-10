@@ -185,7 +185,8 @@ function ServicesManager({ user }) {
       render: (s) => (
         <DataTable.TruncatedCell
           text={s.service_name}
-          subtitle={`${s.office_name} · ${s.service_code}`}
+          subtitle={s.office_name}
+          code={s.service_code}
           href={`/services/${encodeURIComponent(s.service_id)}`}
         />
       ),
@@ -365,7 +366,7 @@ function ServicesManager({ user }) {
           confirm
             ? confirm.active
               ? `${confirm.service.service_name} will appear again in the catalogue and on the public page.`
-              : `${confirm.service.service_name} will disappear from the public page and can no longer be used to start transactions. Existing records keep it. You can reactivate it later.`
+              : `${confirm.service.service_name} will disappear from the public page and can no longer be used to add transactions. Existing records keep it. You can reactivate it later.`
             : ''
         }
         confirmLabel={confirm?.active ? 'Reactivate' : 'Deactivate'}

@@ -941,10 +941,10 @@ async function setupContext(browser, role, { forecastState, staleLateRisk = fals
       const confirmDialog = page.getByRole('alertdialog');
       await confirmDialog.waitFor({ state: 'visible', timeout: 10000 });
       const confirmText = await confirmDialog.innerText();
-      await confirmDialog.getByRole('button', { name: 'Enable Switch' }).click();
+      await confirmDialog.getByRole('button', { name: 'Turn on' }).click();
       await page.waitForFunction(() => document.querySelector('[data-testid="roles-switch-STAFF_BACKDATE"]')?.getAttribute('aria-checked') === 'true', null, { timeout: 15000 });
       const backdateChecked = await page.getByTestId('roles-switch-STAFF_BACKDATE').getAttribute('aria-checked');
-      const noRedundantOffBadge = !(await page.getByTestId('roles-row-tx.backdate').innerText()).includes('Off (switch off)');
+      const noRedundantOffBadge = !(await page.getByTestId('roles-row-tx.backdate').innerText()).match(/\bOff\b/);
       ok(
         '/settings/roles (super_admin): inline matrix switch shows affected role confirmation, persists ON state via API, and renders toggle cleanly',
         confirmText.includes('Office Staff')

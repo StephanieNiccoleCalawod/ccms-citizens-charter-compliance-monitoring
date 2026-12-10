@@ -2,7 +2,9 @@
 // The Operations service owns the status change, the held working minutes (worked out with Core) and the audit
 // entries; this only decides what to show and explains the answers.
 
-export const HOLD_REASON_MAX = 500;
+import { TEXT_LIMITS } from 'ccms-shared/text-limits';
+
+export const HOLD_REASON_MAX = TEXT_LIMITS.transactionReason; // DEF-14: the shared server limit (ccms-shared/text-limits)
 
 export const HOLD_MESSAGES = {
   reasonRequired: 'Enter a reason for the hold.',

@@ -36,14 +36,14 @@ function InsightItem({ insight: s }) {
         className="rounded-lg border border-l-4 border-[#E2E8F0] border-l-pup-maroon bg-white p-4"
       >
         <div className="flex items-start gap-3">
-          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#F3C5C5] bg-white text-pup-maroon">
+          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-pup-maroon-subtle bg-white text-pup-maroon">
             <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0Z" />
               <path d="M12 9v4M12 17h.01" />
             </svg>
           </span>
           <div className="min-w-0 flex-1">
-            <span className="block font-sans text-[11px] font-bold uppercase tracking-wider text-pup-maroon">
+            <span className="block font-sans text-xs font-semibold text-pup-maroon">
               {s.eyebrow || 'Deadline Risk Warning'}
             </span>
             <p className="mt-0.5 font-sans text-sm font-bold text-[#202938]">{s.text}</p>
@@ -72,7 +72,7 @@ function InsightItem({ insight: s }) {
           </svg>
         </span>
         <div className="min-w-0 flex-1">
-          <span className={`block font-sans text-[11px] font-bold uppercase tracking-wide ${isPositive ? 'text-emerald-700' : 'text-[#78350F]'}`}>
+          <span className={`block font-sans text-xs font-semibold ${isPositive ? 'text-emerald-700' : 'text-[#78350F]'}`}>
             {s.eyebrow || (isPositive ? 'Positive Finding' : 'Needs Attention')}
           </span>
           <p className="mt-0.5 font-sans text-xs font-bold text-[#202938] sm:text-sm">{s.text}</p>

@@ -12,7 +12,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { BRAND_MAROON } from '../../lib/constants/brand.js';
+import { BRAND_GOLD, BRAND_MAROON } from '../../lib/constants/brand.js';
 
 // CC038 request volume forecast chart.
 // Shows the last 20 working days of actual counts (maroon) and the next 5 expected days (gold),
@@ -20,7 +20,7 @@ import { BRAND_MAROON } from '../../lib/constants/brand.js';
 // A working-day X-axis means no weekend or holiday dates appear.
 
 const ACTUAL_COLOR    = BRAND_MAROON; // CCCMS maroon
-const FORECAST_COLOR  = '#a37400'; // dark gold (3:1 on white)
+const FORECAST_COLOR  = BRAND_GOLD; // the system gold; the line is also dashed and labelled, so colour is not the only cue
 const RANGE_COLOR     = '#CBD5E1'; // neutral slate band for estimated range
 const GRID_COLOR      = '#EAE3D9';
 const TICK_COLOR      = '#52514e';

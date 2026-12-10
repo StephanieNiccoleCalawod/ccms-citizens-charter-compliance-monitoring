@@ -4,7 +4,7 @@ import { showActionFailure, showActionSuccess } from '../../lib/ui/action-result
 import { useState } from 'react';
 import ConfirmDialog from '../dialogs/ConfirmDialog.js';
 import PasswordField from '../forms/PasswordField.js';
-import { FieldError, RequiredMark } from '../forms/Field.js';
+import { FieldError, RequiredLegend, RequiredMark } from '../forms/Field.js';
 import StatusBanner from '../feedback/StatusBanner.js';
 import { changeMyPassword } from '../../lib/api/account.js';
 import { passwordFormErrors, passwordServerErrors } from '../../lib/ui/account.js';
@@ -64,7 +64,7 @@ export default function ChangePasswordModal({ open, onClose, returnFocusRef, sav
     <ConfirmDialog
       open={open}
       title="Change password"
-      confirmLabel="Update password"
+      confirmLabel="Save changes"
       busyLabel="Updating…"
       busy={busy}
       onConfirm={handleConfirm}
@@ -73,6 +73,7 @@ export default function ChangePasswordModal({ open, onClose, returnFocusRef, sav
     >
       <div className="space-y-4" aria-label="Change password">
         {banner ? <StatusBanner variant="error" message={banner} /> : null}
+        <RequiredLegend />
         <div>
           <label className="label" htmlFor="current-password">
             Current password

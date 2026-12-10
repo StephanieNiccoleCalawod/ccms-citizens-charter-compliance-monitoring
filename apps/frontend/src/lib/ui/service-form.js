@@ -232,7 +232,7 @@ export const SERVICE_FORM_FIELDS = [
 // Core builds the code "{OFFICE_CODE}-{ABBR}-{NNN}" and numbers it; the form only sends the abbreviation (service_abbr) and shows
 // Core's preview (GET /services/next-code?officeId=&abbr=). Nothing here builds, numbers or guesses a code.
 
-/** Early feedback on the abbreviation (what Core accepts: 2 to 5 uppercase letters or digits; lower case is turned into upper case). */
+/** Early feedback on the abbreviation (what Core accepts: 2 to 5 letters or digits; lower case is turned into upper case). */
 export function abbreviationProblem(value) {
   const text = String(value ?? '').trim().toUpperCase();
   if (!text) return ABBR_REQUIRED_MESSAGE;
@@ -264,7 +264,7 @@ export function previewPlan(officeId, abbreviation) {
   const problem = abbreviationProblem(abbreviation);
   if (problem) return { state: 'invalid', message: problem };
   const abbr = String(abbreviation).trim().toUpperCase();
-  return { state: 'ready', path: `/services/next-code?officeId=${encodeURIComponent(officeId)}&abbr=${encodeURIComponent(abbr)}` };
+  return { state: 'ready', path:`/services/next-code?officeId=${encodeURIComponent(officeId)}&abbr=${encodeURIComponent(abbr)}` };
 }
 
 /** A failed preview as one readable message (never a code). */

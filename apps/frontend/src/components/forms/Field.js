@@ -9,6 +9,17 @@ export function RequiredMark() {
   );
 }
 
+export const REQUIRED_LEGEND = 'Fields marked * are required.';
+
+/** DEF-13: the one line at the top of every form with a required field. The asterisk is a hint only; the server validates. */
+export function RequiredLegend({ className = '' }) {
+  return (
+    <p className={`text-xs text-slate-500 ${className}`.trim()} data-testid="required-legend">
+      Fields marked <span aria-hidden="true" className="font-bold text-red-700">*</span><span className="sr-only">with an asterisk</span> are required.
+    </p>
+  );
+}
+
 /** The specific message under the field it belongs to. `id` is what the field's aria-describedby points at. */
 export function FieldError({ id, children }) {
   if (!children) return null;

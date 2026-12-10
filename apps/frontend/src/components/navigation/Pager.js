@@ -10,6 +10,19 @@ function Chevron({ direction }) {
   );
 }
 
+/** The page numbers to show: the first, the last, and the current page with one neighbour on each side; null marks a gap. */
+export function pageWindow(page, pages) {
+  const keep = [...new Set([1, pages, page - 1, page, page + 1])].filter((n) => n >= 1 && n <= pages).sort((a, b) => a - b);
+  const out = [];
+  keep.forEach((n, i) => {
+    const gap = i > 0 ? n - keep[i - 1] : 1;
+    if (gap === 2) out.push(n - 1);
+    else if (gap > 2) out.push(null);
+    out.push(n);
+  });
+  return out;
+}
+
 /**
  * Shared server-side pagination footer for CCMS tables (put it in <TableShell footer={...}>).
  *
@@ -28,6 +41,7 @@ export default function Pager({
   onPageSizeChange,
   pageSizeOptions = DEFAULT_PAGE_SIZES,
   loading = false,
+  showPageNumbers = false,
   className = '',
 }) {
   const pages = Math.max(1, Math.ceil(total / pageSize));
@@ -59,13 +73,31 @@ export default function Pager({
       <p className="ml-auto text-xs font-medium tabular-nums text-ink-muted" aria-live="polite" data-testid="pagination-range">
         {first}&ndash;{last} of {total}
       </p>
-      <nav aria-label="Pagination" className="inline-flex items-center gap-2">
+      <nav aria-label="Pagination" className={`inline-flex items-center ${showPageNumbers ? 'gap-1' : 'gap-2'}`}>
         <button type="button" aria-label="Previous page" onClick={() => onPage(page - 1)} disabled={page <= 1 || loading} className="page-arrow">
           <Chevron direction="previous" />
         </button>
-        <span className="page-current" aria-current="page" aria-label={`Page ${page} of ${pages}`}>
-          {page}
-        </span>
+        {showPageNumbers ? (
+          pageWindow(page, pages).map((n, i) =>
+            n === null ? (
+              <span key={`gap-${i}`} aria-hidden="true" className="inline-flex h-8 w-6 items-center justify-center text-xs text-slate-400">
+                &hellip;
+              </span>
+            ) : n === page ? (
+              <span key={n} className="page-current" aria-current="page" aria-label={`Page ${page} of ${pages}`}>
+                {n}
+              </span>
+            ) : (
+              <button key={n} type="button" onClick={() => onPage(n)} disabled={loading} aria-label={`Page ${n}`} className="page-arrow text-xs font-semibold tabular-nums text-ink">
+                {n}
+              </button>
+            ),
+          )
+        ) : (
+          <span className="page-current" aria-current="page" aria-label={`Page ${page} of ${pages}`}>
+            {page}
+          </span>
+        )}
         <button type="button" aria-label="Next page" onClick={() => onPage(page + 1)} disabled={page >= pages || loading} className="page-arrow">
           <Chevron direction="next" />
         </button>

@@ -21,7 +21,7 @@ import Pager from '../../components/navigation/Pager.js';
 import { getCachedOffices } from '../../lib/api/catalogue.js';
 import { listCounters } from '../../lib/api/operations.js';
 import { listSelectableServices, listTransactionPage } from '../../lib/api/transactions.js';
-import { COMPLIANCE_LABELS, NOT_RECORDED_LABEL, complianceState, outcomeLabel, transactionStatusBadge } from '../../lib/ui/complete-transaction.js';
+import { NOT_RECORDED_LABEL, outcomeLabel, transactionStatusBadge } from '../../lib/ui/complete-transaction.js';
 import { formatDateTime } from '../../lib/ui/date-format.js';
 import { splitDateTime } from '../../lib/ui/audit-log.js';
 import { EMPTY_TX_FILTERS, STATUS_OPTIONS, TRACKING_MAX, emptyMessage, filterErrors, filtersToSearch, hasFilters, listErrorResult, readOnlyFilters, searchToFilters } from '../../lib/ui/transaction-list.js';
@@ -31,7 +31,7 @@ import SearchableSelect from '../../components/forms/SearchableSelect.js';
 import { officeName } from '../../lib/ui/names.js';
 import { useDiscardGuard } from '../../lib/ui/useDiscardGuard.js';
 
-const COLUMNS = 9;
+const COLUMNS = 8; // DEF-04: no Result column; compliance shows on the detail and in reports
 const READ_ONLY_COLUMNS = COLUMNS - 1; // no Counter column (CC027 / K14)
 const EMPTY_PAGE = { items: [], total: 0, page: 1 };
 
@@ -258,7 +258,6 @@ function TransactionList({ user }) {
               <Th className="whitespace-nowrap">Status</Th>
               <Th className="whitespace-nowrap">Started</Th>
               <Th className="whitespace-nowrap">Ended</Th>
-              <Th className="whitespace-nowrap">Result</Th>
               <Th align="right">Action</Th>
             </tr>
           }
@@ -292,7 +291,6 @@ function TransactionList({ user }) {
             )
           ) : (
             state.items.map((t) => {
-              const result = complianceState(t);
               const decision = outcomeLabel(t); // CC050: Granted / Disapproved / Not recorded, completed rows only
               const statusBadge = transactionStatusBadge(t, statusLabel(t.status));
               return (
@@ -322,7 +320,6 @@ function TransactionList({ user }) {
                   </td>
                   <td className="td whitespace-nowrap"><DateTimeCell value={t.started_at} /></td>
                   <td className="td whitespace-nowrap"><DateTimeCell value={t.ended_at} /></td>
-                  <td className="td">{result === 'none' ? '-' : <StatusBadge variant={result}>{COMPLIANCE_LABELS[result]}</StatusBadge>}</td>
                   <td className="td whitespace-nowrap text-right">
                     <button
                       type="button"
@@ -363,7 +360,7 @@ function TransactionList({ user }) {
 
       <Modal
         open={addOpen}
-        title="Start transaction"
+        title="Add transaction"
         widthClass="max-w-2xl"
         showClose
         flushBody

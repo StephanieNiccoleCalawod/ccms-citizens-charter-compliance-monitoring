@@ -1,24 +1,36 @@
 @import "tailwindcss";
 
 @theme {
+  /* Maroon scale, anchored on the official brand maroon #800000 (maroon-700). 800 is the hover shade, 900 the pressed
+     shade, 300 the subtle border and 50 the light background; 950 is only the deep overlay behind the public hero. */
   --color-maroon-950: #3d0606;
-  --color-maroon-900: #520909;
-  --color-maroon-800: #6b0f0f;
-  --color-maroon-700: #861616;
+  --color-maroon-900: #4d0000;
+  --color-maroon-800: #660000;
+  --color-maroon-700: #800000;
+  --color-maroon-300: #d9a6a6;
   --color-maroon-100: #f6e4e4;
-  --color-maroon-50: #fbf2f2;
-  --color-gold-400: #e5b53a;
-  --color-gold-500: #d4a017;
+  --color-maroon-50: #fff0f0;
+  /* THE one CCCMS gold. Every gold element (sidebar indicator and headings, focus rings on maroon, public-page accents,
+     staff-login outline, sort arrows, chart estimate line) uses it through the generated utilities (bg-gold, text-gold,
+     border-gold, ring-gold ...). For canvas/SVG/chart code that cannot use a utility, import BRAND_GOLD from
+     lib/constants/brand.js (kept in sync). Do not add other gold shades; amber stays for warning/risk status only. */
+  --color-gold: #E5B53A;
   /* CCMS Brand palette.
      --color-pup-maroon (#800000) is THE official reusable primary brand color: reference it everywhere via the
      Tailwind utilities it generates (bg-pup-maroon / text-pup-maroon / border-pup-maroon / ring-pup-maroon …)
      rather than hardcoding the hex. For canvas/SVG/chart contexts that can't use a utility, import BRAND_MAROON
      from lib/constants/brand.js (kept in sync with this value). --color-pup-maroon-dark is its hover/active shade. */
   --color-pup-maroon: #800000;
-  --color-pup-maroon-dark: #4A0808;
-  --color-pup-maroon-active: #8f2020;
+  --color-pup-maroon-dark: #660000; /* hover */
+  --color-pup-maroon-pressed: #4d0000; /* pressed / active */
+  --color-pup-maroon-light: #fff0f0; /* light background (selected row, tinted chip) */
+  --color-pup-maroon-subtle: #d9a6a6; /* subtle border */
+  --color-pup-maroon-active: #660000; /* active item on the maroon sidebar */
   --color-pup-maroon-divider: #962020;
-  --color-pup-gold: #FFDF00;
+  /* Save actions are the one intentional exception to the maroon brand: always green, whatever the primary colour is. */
+  --color-save: #15803d;
+  --color-save-hover: #166534;
+  --color-save-pressed: #14532d;
   --color-pup-gray: #e5e5e5;
   --color-table-divider: #E2E8F0;
   /* Content area and tables */
@@ -28,11 +40,11 @@
   --color-table-hover: rgba(128, 0, 0, 0.04);
   /* Table typography & spacing tokens */
   --table-font-family: var(--font-sans);
-  --table-head-size: 0.6875rem;
-  --table-head-weight: 700;
+  --table-head-size: 0.8125rem;
+  --table-head-weight: 600;
   --table-head-leading: 1.5;
-  --table-head-tracking: 0.05em;
-  --table-body-size: 0.75rem;
+  --table-head-tracking: 0;
+  --table-body-size: 0.875rem;
   --table-body-weight: 400;
   --table-body-leading: 1.375;
   --table-row-height: 52px;
@@ -43,9 +55,7 @@
 
   /* Design system: semantic tokens. Components use these names (bg-surface, text-ink-muted, text-danger...) instead of raw hex. */
   --color-brand: #800000;
-  --color-brand-hover: #4A0808;
-  --color-accent: #FFDF00;
-  --color-accent-50: #fff8cc;
+  --color-brand-hover: #660000;
   --color-surface: #FFFFFF;
   --color-surface-muted: #F8FAFC;
   --color-ink: #202938;
@@ -60,8 +70,8 @@
   --radius-card: 12px;
 
   /* The soft-gold "tag" used for a highlighted-but-not-a-status label (an audit action name, a "Mandatory" flag). See badge-tag. */
-  --color-tag-border: #f0ddb0;
-  --color-tag-bg: #fbefcf;
+  --color-tag-border: color-mix(in srgb, var(--color-gold) 45%, white);
+  --color-tag-bg: color-mix(in srgb, var(--color-gold) 22%, white);
   --color-tag-text: #5c3b00;
 
   /* Centralized semantic badge palette (WCAG AA/AAA contrast on light surfaces) */
@@ -85,24 +95,48 @@
   --color-badge-violet-border: #E9D5FF;
 }
 
-/* inline: the font variable is set by next/font on <html> (see layout.js).
-   --font-sans overrides Tailwind's own default sans token: every font-sans utility, and the plain body text Tailwind's
-   base styles put on <html> with no class at all, now actually renders in DM Sans (the Google Font loaded in
-   layout.js) instead of the browser's generic system font, which is what used to happen here: nothing in this file
-   pointed Tailwind's "sans" token at DM Sans, it only had its own unused --font-sidebar name that no class referenced. */
+/* Typography: ONE family for the whole app. Inter (self-hosted by next/font in layout.js, --font-inter on <html>) is
+   Tailwind's own --font-sans token, so every element - body text, headings, buttons, form controls (Tailwind's preflight
+   sets font: inherit on them), tables, sidebars, modals, tooltips, charts - renders in Inter with no per-component
+   font-family. --font-serif is an alias of the same stack on purpose: the app has no serif face any more, so a stray
+   font-serif class still renders Inter. The only other family is --font-code (identifiers, see below). Printed
+   official documents keep their own report typefaces (see the @media print block). */
 @theme inline {
-  --font-serif: var(--font-dm-serif), Georgia, "Times New Roman", serif;
-  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-sans: var(--font-inter), Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: var(--font-sans);
+  /* The one display face: DM Serif Display, for the public landing hero headline only (font-display). */
+  --font-display: var(--font-dm-serif), "DM Serif Display", Georgia, "Times New Roman", serif;
+  /* DEF-07: identifiers only (font-code); loaded by next/font in layout.js. */
+  --font-code: var(--font-jetbrains-mono), ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+
+/* Type scale (CCCMS typography hierarchy). Utilities below (title-*, label, btn, th, td, stat values) read these. */
+@theme {
+  --text-page-title: 1.625rem; /* 26px: page headings, 24-28px */
+  --text-page-title--line-height: 1.25;
+  --text-section-title: 1.25rem; /* 20px */
+  --text-section-title--line-height: 1.4;
+  --text-card-title: 1.0625rem; /* 17px: card headings, 16-18px */
+  --text-card-title--line-height: 1.4;
+  --text-metric: 1.75rem; /* 28px: dashboard metric values, 28-32px */
+  --text-metric--line-height: 1.15;
+  --text-table-head: 0.8125rem; /* 13px */
+  --text-table-head--line-height: 1.4;
 }
 
 @layer base {
-  body {
-    @apply bg-page text-ink antialiased;
+  html {
+    font-family: var(--font-sans);
+    font-optical-sizing: auto;
   }
-  /* DM Serif Display is for each page's own <h1> only (see title-page); every other heading uses the body font (see
-     title-section, title-card). */
+  body {
+    @apply bg-page font-sans text-ink antialiased;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-sans text-ink;
+  }
   h1 {
-    @apply font-serif text-ink;
+    @apply font-semibold;
   }
   h2,
   h3 {
@@ -110,7 +144,7 @@
   }
   input[type="checkbox"],
   input[type="radio"] {
-    accent-color: #800000;
+    accent-color: var(--color-pup-maroon);
   }
 }
 
@@ -119,7 +153,7 @@
    btn-link) and one per size (btn-sm, btn-lg, btn-icon; medium is the default). The size classes only set the --btn-* variables, so a
    size never competes with a variant over the same property. In React, prefer <Button variant size> (components/ui/Button.js). */
 @utility btn {
-  @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-control text-sm font-semibold whitespace-nowrap transition focus:outline-none focus-visible:ring-2 focus-visible:ring-maroon-700 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
+  @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-control text-sm font-medium whitespace-nowrap transition focus:outline-none focus-visible:ring-2 focus-visible:ring-maroon-700 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50;
   padding: var(--btn-py, 0.5rem) var(--btn-px, 1rem);
 }
 @utility btn-sm {
@@ -137,10 +171,12 @@
   @apply h-10 w-10;
 }
 @utility btn-primary {
-  @apply btn bg-pup-maroon text-white hover:bg-pup-maroon-dark focus-visible:ring-maroon-700;
+  @apply btn bg-pup-maroon text-white hover:bg-pup-maroon-dark active:bg-pup-maroon-pressed focus-visible:ring-maroon-700;
 }
+/* The reusable Save variant: green on purpose, never maroon. Use it for every button that saves or persists a change
+   (Save, Save changes, Save settings, Save draft, Save configuration, and Update when it is the save action). */
 @utility btn-save {
-  @apply btn bg-green-600 text-white hover:bg-green-700 focus-visible:ring-green-500;
+  @apply btn bg-save text-white hover:bg-save-hover active:bg-save-pressed focus-visible:ring-save;
 }
 @utility btn-secondary {
   @apply btn border border-line bg-surface text-ink hover:bg-surface-muted;
@@ -149,7 +185,7 @@
   @apply btn-save;
 }
 @utility btn-outline {
-  @apply btn border border-pup-maroon bg-transparent text-pup-maroon hover:bg-maroon-50;
+  @apply btn border border-pup-maroon bg-transparent text-pup-maroon hover:bg-maroon-50 active:bg-maroon-100;
 }
 @utility btn-ghost {
   @apply btn bg-transparent text-ink hover:bg-slate-100;
@@ -168,8 +204,9 @@
 @utility icon-button-outline {
   @apply icon-button border border-line bg-surface;
 }
+/* Form label: 14px, medium, sentence case (no uppercase). */
 @utility label {
-  @apply mb-1 block text-xs font-semibold uppercase tracking-wide text-ink-muted;
+  @apply mb-1.5 block text-sm font-medium text-ink;
 }
 @utility input {
   @apply block w-full rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink shadow-2xs transition-colors placeholder:text-ink-muted hover:border-slate-300 focus:border-pup-maroon focus:outline-none focus:ring-1 focus:ring-pup-maroon disabled:bg-surface-muted aria-invalid:border-red-600 aria-invalid:focus:border-red-700 aria-invalid:focus:ring-red-700;
@@ -216,10 +253,10 @@
   @apply bg-table-head;
 }
 @utility th {
-  @apply px-4 py-3 text-left font-sans text-[11px] font-bold not-italic uppercase leading-normal tracking-wider text-white;
+  @apply px-4 py-3 text-left font-sans text-table-head font-semibold not-italic normal-case tracking-normal text-white;
 }
 @utility td {
-  @apply px-4 py-2.5 align-middle text-xs font-sans font-normal not-italic leading-snug text-ink;
+  @apply px-4 py-2.5 align-middle text-sm font-sans font-normal not-italic leading-snug text-ink;
 }
 /* A data row: about 52px tall, the same hover everywhere. */
 @utility tr-row {
@@ -229,24 +266,24 @@
 @utility tr-summary {
   @apply h-[52px] border-t-2 border-line bg-surface-muted font-semibold text-ink;
 }
-/* Semantic table cell typography utilities (all DM Sans on the 12px table body scale). */
+/* Semantic table cell typography utilities (Inter on the 14px table body scale; secondary lines 13px). */
 @utility td-primary {
-  @apply font-sans text-xs font-semibold not-italic leading-snug text-ink;
+  @apply font-sans text-sm font-semibold not-italic leading-snug text-ink;
 }
 @utility td-id {
-  @apply whitespace-nowrap font-sans text-xs font-semibold not-italic leading-snug tabular-nums text-ink;
+  @apply whitespace-nowrap font-sans text-sm font-semibold not-italic leading-snug tabular-nums text-ink;
 }
 @utility td-medium {
-  @apply font-sans text-xs font-medium not-italic leading-snug text-ink;
+  @apply font-sans text-sm font-medium not-italic leading-snug text-ink;
 }
 @utility td-secondary {
-  @apply mt-0.5 block font-sans text-xs font-normal not-italic leading-snug text-ink-muted;
+  @apply mt-0.5 block font-sans text-[13px] font-normal not-italic leading-snug text-ink-muted;
 }
 @utility td-muted {
-  @apply font-sans text-xs font-normal not-italic leading-snug text-ink-muted;
+  @apply font-sans text-[13px] font-normal not-italic leading-snug text-ink-muted;
 }
 @utility td-num {
-  @apply font-sans text-xs not-italic leading-snug tabular-nums text-ink;
+  @apply font-sans text-sm not-italic leading-snug tabular-nums text-ink;
 }
 /* Small square icon button inside a row (expand arrow, row menu): same size, border and radius everywhere. */
 @utility row-icon-button {
@@ -267,16 +304,15 @@
   @apply inline-flex h-8 min-w-8 items-center justify-center rounded-lg bg-pup-maroon px-2 text-xs font-semibold tabular-nums text-white;
 }
 
-/* Heading scale: page title, section title inside a page, card title. Serif (DM Serif Display) is for the page's own
-   title only (title-page); a section heading or a card title is DM Sans, same as the rest of the page. */
+/* Heading scale (all Inter, weight 600): page 26px, section 20px, card 17px, modal 18px. */
 @utility title-page {
-  @apply font-serif text-[30px] font-normal leading-tight text-ink;
+  @apply font-sans text-page-title font-semibold tracking-tight text-ink;
 }
 @utility title-section {
-  @apply font-sans text-2xl font-normal leading-tight text-ink;
+  @apply font-sans text-section-title font-semibold text-ink;
 }
 @utility title-card {
-  @apply font-sans text-base font-medium leading-snug text-ink;
+  @apply font-sans text-card-title font-semibold text-ink;
 }
 @utility title-modal {
   @apply font-sans text-lg font-semibold leading-snug text-ink;
@@ -284,7 +320,7 @@
 
 /* Text-style action inside a table row or list: at least 24px tall so it is easy to hit. */
 @utility row-action {
-  @apply inline-flex min-h-6 items-center rounded px-1.5 font-sans text-xs font-semibold not-italic leading-snug text-pup-maroon hover:bg-maroon-50 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-500 disabled:opacity-50;
+  @apply inline-flex min-h-6 items-center rounded px-1.5 font-sans text-xs font-semibold not-italic leading-snug text-pup-maroon hover:bg-maroon-50 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-gold disabled:opacity-50;
 }
 
 /* Public home hero: layered maroon and gold glow, CSS only (no image files). */
@@ -443,7 +479,7 @@
     box-decoration-break: clone;
   }
   /* Report content (office name, period, generated date, summary counts, table text): Arial 11pt, the report
-     title bold. This overrides the app's own DM Sans (--font-sans) and the smaller table sizes used on screen -
+     title bold. This overrides the app's own Inter (--font-sans) and the smaller table sizes used on screen -
      printed output always reads as the one official report typeface regardless of what renders on screen. */
   .report-print-area,
   .doc-print-area {

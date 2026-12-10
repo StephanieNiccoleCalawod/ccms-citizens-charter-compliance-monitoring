@@ -1,6 +1,8 @@
-// Rules for the Start Transaction screen, as pure functions (no React, no network). The Operations service checks
+// Rules for the Add transaction screen, as pure functions (no React, no network). The Operations service checks
 // everything again and owns what matters: the tracking number, the standard copied onto the transaction, the
 // one-open-transaction rules and the audit entry. This only gives early feedback and explains the answers.
+
+import { TEXT_LIMITS } from 'ccms-shared/text-limits';
 
 export const CLIENT_TYPES = [
   { value: 'STUDENT', label: 'Student' },
@@ -28,7 +30,7 @@ export function allowedClientTypeOptions(standard, service) {
 
 export const REGISTRY_TYPES = Object.freeze({ STUDENT: 'STUDENT', ALUMNI: 'ALUMNI' });
 export const usesRegistry = (clientType) => Object.hasOwn(REGISTRY_TYPES, clientType);
-export const REGISTRY_NOTE_MAX = 200;
+export const REGISTRY_NOTE_MAX = TEXT_LIMITS.registryNote; // DEF-14: the shared server limit (ccms-shared/text-limits)
 export const REGISTRY_REASONS = [
   { value: 'OLDER_ALUMNI', label: 'Older alumni (graduated before the registry)' },
   { value: 'NEW_ENROLLEE', label: 'New enrollee' },
@@ -98,7 +100,7 @@ export const NO_DOCUMENTS_KEY = '__no_mandatory_documents__';
 
 export const MESSAGES = {
   service: 'Choose a service.',
-  standardMissing: 'The service standard has not loaded, so the transaction cannot be started.',
+  standardMissing: 'The service standard has not loaded, so the transaction cannot be added.',
   clientType: 'Choose the client type.',
   clientTypeNotAllowed: 'This service is not available to this client type.',
   // DEF-12: the same words as the Operations service, so a server answer and early feedback read alike.
@@ -107,12 +109,12 @@ export const MESSAGES = {
   email: 'Enter a valid email address',
   emailLong: `Email must be ${EMAIL_MAX} characters or fewer.`,
   reference: `Client reference must be ${REFERENCE_MAX} characters or fewer.`,
-  requirements: 'Confirm every required document before starting.',
+  requirements: 'Confirm every required document before adding the transaction.',
   counter: 'Choose your counter.',
-  forbidden: 'You do not have permission to start a transaction for this service.',
+  forbidden: 'You do not have permission to add a transaction for this service.',
   sessionEnded: 'Your session has ended. Please sign in again.',
   catalogueDown: 'The service catalogue cannot be reached right now. Please try again in a moment.',
-  serverError: 'The transaction could not be started right now. Please try again in a few minutes.',
+  serverError: 'The transaction could not be added right now. Please try again in a few minutes.',
 };
 
 // ---- Documents ----
@@ -250,6 +252,18 @@ export function startErrorResult(err) {
   if (code === 'NETWORK_ERROR') return result('network', err.message);
   if (status >= 500) return result('server', MESSAGES.serverError);
   return result('server', err?.message ?? MESSAGES.serverError);
+}
+
+/**
+ * DEF-03: the success dialog after Add transaction / Record past transaction, as { title, message }. The button says "Add"; the
+ * message says that the time count has started (not for a past transaction recorded with its end time: that one is finished).
+ */
+export function addedMessage(transaction) {
+  const tracking = transaction?.tracking_no ? ` Tracking number: ${transaction.tracking_no}.` : '';
+  if (transaction?.is_backdated === true) {
+    return { title: 'Past transaction recorded', message: transaction.ended_at ? `Past transaction recorded.${tracking}` : `Past transaction recorded. The time count has started.${tracking}` };
+  }
+  return { title: 'Transaction added', message: `Transaction added. The time count has started.${tracking}` };
 }
 
 /** The open transaction to name after a conflict: the person's own for OPEN_TRANSACTION_EXISTS, the counter's for COUNTER_BUSY. */

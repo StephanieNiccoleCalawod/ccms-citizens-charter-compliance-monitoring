@@ -1,3 +1,4 @@
+import { TEXT_LIMITS } from 'ccms-shared/text-limits';
 import { ROLES } from 'ccms-shared/roles';
 import { canRequestAccess, extraAccessKeys, hasExtraAccess } from './access.js';
 
@@ -12,7 +13,7 @@ import { canRequestAccess, extraAccessKeys, hasExtraAccess } from './access.js';
 // as "YYYY-MM-DDTHH:mm:ss+08:00", the ISO form with an offset that the service requires. Nothing is converted with the
 // browser's own time zone, and nothing is worked out beyond comparing two typed times.
 
-export const BACKDATE_REASON_MAX = 500;
+export const BACKDATE_REASON_MAX = TEXT_LIMITS.transactionReason; // DEF-14: the shared server limit (ccms-shared/text-limits)
 
 export const BACKDATE_MESSAGES = {
   startRequired: 'Enter when the transaction started (Philippine time).',

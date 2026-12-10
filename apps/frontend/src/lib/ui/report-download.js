@@ -8,7 +8,7 @@ import { buildReportDocument } from 'ccms-shared/report-docx';
 import { peopleReportAllOffices, peopleReportTable, transactionReportTable } from 'ccms-shared/report-tables';
 import { formatDateRange, formatDateTime } from './date-format.js';
 import { myLogNotedByTitle, myLogPreparedByText, myLogResultCounts, myLogShowNotedBy } from './my-log.js';
-import { peopleScopeText, SEED_NOTE, complaintsNote } from './people-report.js';
+import { peopleScopeText, SEED_NOTE, complaintsNote, COMPLAINT_SCOPE_NOTE } from './people-report.js';
 import { SIGNATURE_LINES } from './reports.js';
 import { serviceDetailMonthlyRows, serviceDetailRows } from './service-detail-report.js';
 
@@ -24,7 +24,7 @@ export function personExport(report, { officeName, personName, generatedBy, stat
     factPairs, facts: [peopleScopeText(report, officeName, personName), ...facts(factPairs), ...(draft ? ['Draft'] : [])],
     notices: [draft ? 'Draft: upload this report when it is ready.' : null],
     table, headings: table.detail.headings, rows: table.detail.rows.map((r) => r.cells),
-    notes: [seedNote, report.basis, complaintsNote(report)].filter(Boolean),
+    notes: [seedNote, report.basis, complaintsNote(report), COMPLAINT_SCOPE_NOTE].filter(Boolean),
     signature: { preparedBy: peopleReportAllOffices(report) ? SIGNATURE_LINES.preparedByAllOffices : SIGNATURE_LINES.preparedBy, notedBy: SIGNATURE_LINES.notedBy },
   };
 }
@@ -49,7 +49,7 @@ export function transactionExport(report, { officeName, status } = {}) {
 export function serviceDetailExport(report) {
   const h = report.header ?? {};
   return { title: 'Service Detail Report', facts: [`${h.office_name ?? ''} · ${h.service_name ?? ''}`, `Period: ${formatDateRange(h.from, h.to)}`, `Date created: ${formatDateTime(h.generated_at)}`],
-    headings: ['Transaction number', 'Time in', 'Time out', 'Working time', 'Result'],
+    headings: ['Tracking number', 'Time in', 'Time out', 'Working time', 'Result'],
     rows: serviceDetailRows(report).map((r) => [r.tracking_no, formatDateTime(r.started_at), formatDateTime(r.ended_at), r.duration, r.result_label]),
     extraTables: [{ title: 'Monthly average', headings: ['Month', 'Transactions', 'On time', 'Early', 'Late', 'Average'], rows: serviceDetailMonthlyRows(report).map((r) => [r.label, r.transactions, r.onTime, r.early, r.late, r.average]) }], notes: [h.time_basis].filter(Boolean) };
 }

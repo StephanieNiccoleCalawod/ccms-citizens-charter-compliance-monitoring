@@ -1,8 +1,11 @@
 'use client';
 
 import RecordOption from '../../components/forms/RecordOption.js';
-import { RequiredMark } from '../../components/forms/Field.js';
+import { RequiredLegend, RequiredMark } from '../../components/forms/Field.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { notify } from '../../lib/ui/notify.js';
+import { CONFIRM } from '../../lib/ui/tier1-confirm.js';
+import { saveFailureMessage, savedMessage } from '../../lib/ui/save-feedback.js';
 import { ROLES } from 'ccms-shared/roles';
 import ConfirmDialog from '../../components/dialogs/ConfirmDialog.js';
 import DiscardChangesDialog from '../../components/dialogs/DiscardChangesDialog.js';
@@ -150,10 +153,11 @@ export default function Counters({ user, canWrite }) {
     try {
       await (active ? reactivateCounter(counter.counter_id) : deactivateCounter(counter.counter_id));
       setConfirm(null);
+      notify.success(savedMessage('Counter', active ? 'reactivated' : 'deactivated'));
       await reload();
     } catch (err) {
       setConfirm(null);
-      setList((current) => ({ ...current, error: counterErrorResult(err).message }));
+      notify.error(saveFailureMessage(err, counterErrorResult(err).message));
     } finally {
       busyRef.current = false;
       setSaving(false);
@@ -253,7 +257,7 @@ export default function Counters({ user, canWrite }) {
                               { label: 'Edit', onSelect: () => openForm(counter) },
                               counter.is_active
                                 ? { label: 'Deactivate', danger: true, onSelect: () => setConfirm(counter) }
-                                : { label: 'Reactivate', disabled: saving, onSelect: () => setActive(counter, true) },
+                                : { label: 'Reactivate', disabled: saving, onSelect: () => notify.confirm({ ...CONFIRM.reactivateCounter(counter.label), onConfirm: () => setActive(counter, true) }) },
                             ]}
                           />
                         </div>
@@ -281,6 +285,7 @@ export default function Counters({ user, canWrite }) {
       >
         {form ? (
           <form id="counter-form" onSubmit={save} className="space-y-4" noValidate>
+            <RequiredLegend />
             <ErrorBanner message={formError} />
             <div>
               <label className="label" htmlFor="counter_label">
@@ -312,7 +317,7 @@ export default function Counters({ user, canWrite }) {
       <ConfirmDialog
         open={confirm !== null}
         title="Deactivate counter?"
-        message={confirm ? `"${confirm.label}" will no longer be offered when starting transactions. It is kept in the records and can be reactivated later.` : ''}
+        message={confirm ? `"${confirm.label}" will no longer be offered when adding transactions. It is kept in the records and can be reactivated later.` : ''}
         confirmLabel="Deactivate"
         danger
         busy={saving}

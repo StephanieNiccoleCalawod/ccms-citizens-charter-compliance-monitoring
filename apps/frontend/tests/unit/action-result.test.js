@@ -109,7 +109,7 @@ describe('the result dialog follows the reference design', () => {
 
 describe('every pictured action reports through the shared result (source checks)', () => {
   const cases = [
-    ['src/components/transactions/StartTransactionForm.js', "title: 'Transaction started'", "title: START_FAILED"],
+    ['src/components/transactions/StartTransactionForm.js', "...addedMessage(transaction)", "title: START_FAILED"],
     ['src/components/queue/QueuePanel.js', "title: 'Ticket issued'", "title: 'Unable to issue ticket'"],
     ['src/components/reports/ReportsPage.js', "title: 'Report generated'", "title: 'Unable to generate report'"],
     ['src/components/reports/PeopleReport.js', "title: 'Report generated'", "title: 'Unable to generate report'"],
@@ -135,9 +135,9 @@ describe('every pictured action reports through the shared result (source checks
     assert.doesNotMatch(page, /Report saved/);
     assert.match(read('src/components/reports/ReportView.js'), /async function save\(\)[\s\S]*title: 'Report saved'/);
   });
-  it('Start outside working hours still asks first; the result comes only after Start anyway finishes', () => {
+  it('Add outside working hours still asks first; the result comes only after Add anyway finishes', () => {
     const form = read('src/components/transactions/StartTransactionForm.js');
-    assert.match(form, /confirmLabel="Start anyway"/);
+    assert.match(form, /confirmLabel="Add anyway"/);
     assert.match(form, /OUTSIDE_WORKING_TIME' && body\.confirmOutsideHours !== true\) \{[\s\S]{0,300}setOutsideDraft\(\{ body, reason: err\.details\?\.reason \?\? null \}\);\s*return;/);
     assert.match(form, /return sendStart\(\{ \.\.\.outsideDraft\.body, confirmOutsideHours: true \}\);/);
   });

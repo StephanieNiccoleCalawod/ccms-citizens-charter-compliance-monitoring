@@ -11,7 +11,7 @@ export default function QueueSummary({ counts, called = [], queueDate, activeWin
             {/* Waiting Card */}
             <div className="card flex items-start justify-between p-5">
               <div>
-                <span className="block font-sans text-[11px] font-bold uppercase tracking-wider text-[#55637A]">
+                <span className="block font-sans text-xs font-semibold text-[#55637A]">
                   Waiting
                 </span>
                 <p
@@ -43,7 +43,7 @@ export default function QueueSummary({ counts, called = [], queueDate, activeWin
             {/* Called Card */}
             <div className="card flex items-start justify-between p-5">
               <div>
-                <span className="block font-sans text-[11px] font-bold uppercase tracking-wider text-[#55637A]">
+                <span className="block font-sans text-xs font-semibold text-[#55637A]">
                   {executive ? 'Currently served' : 'Called'}
                 </span>
                 <p
@@ -60,7 +60,7 @@ export default function QueueSummary({ counts, called = [], queueDate, activeWin
               </div>
               <div
                 aria-hidden="true"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#F3C5C5] bg-[#FDF2F2] text-pup-maroon"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-pup-maroon-subtle bg-pup-maroon-light text-pup-maroon"
               >
                 <svg viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M3 11V9a1 1 0 0 1 1-1h2.5L12 4.5v11L6.5 12H4a1 1 0 0 1-1-1Z" />
@@ -72,7 +72,7 @@ export default function QueueSummary({ counts, called = [], queueDate, activeWin
             {/* Served Card */}
             <div className="card flex items-start justify-between p-5">
               <div>
-                <span className="block font-sans text-[11px] font-bold uppercase tracking-wider text-[#55637A]">
+                <span className="block font-sans text-xs font-semibold text-[#55637A]">
                   {executive ? 'Served today' : 'Served'}
                 </span>
                 <p

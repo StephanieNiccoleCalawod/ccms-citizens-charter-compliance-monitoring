@@ -11,7 +11,7 @@ import { ackEmailNotice, acknowledgementSlip } from '../../lib/ui/acknowledgemen
 function Row({ label, children, testId }) {
   return (
     <div className="grid grid-cols-[13rem_1fr] border-b border-[#e2d3d3] last:border-b-0">
-      <dt className="bg-[#FBF2F2] px-3.5 py-3 text-sm font-bold uppercase tracking-wide text-[#4A0808]">{label}</dt>
+      <dt className="bg-pup-maroon-light px-3.5 py-3 text-sm font-bold uppercase tracking-wide text-pup-maroon-dark">{label}</dt>
       <dd className="px-3.5 py-3 text-base text-slate-900" data-testid={testId}>{children}</dd>
     </div>
   );
@@ -63,11 +63,11 @@ export default function AcknowledgementSlip({ id }) {
       </div>
       {mailNotice ? <div className="print:hidden" data-testid="ack-email-notice"><StatusBanner variant={mailNotice.tone} message={mailNotice.text} /></div> : null}
       <article className="ack-print-area doc-print-area card mx-auto max-w-2xl p-8" aria-labelledby="ack-title" data-testid="acknowledgement-slip">
-        <header className="bg-[#800000] px-4 py-2.5">
+        <header className="bg-pup-maroon px-4 py-2.5">
           <h1 id="ack-title" className="text-base font-bold uppercase tracking-wider !text-white">Acknowledgement slip</h1>
         </header>
         <dl className="border border-t-0 border-[#e2d3d3]">
-          <Row label="Tracking number" testId="ack-tracking"><span className="font-mono text-lg font-bold">{slip.trackingNo}</span></Row>
+          <Row label="Tracking number" testId="ack-tracking"><span className="font-code text-lg font-bold">{slip.trackingNo}</span></Row>
           <Row label="Office" testId="ack-office">{slip.office}</Row>
           <Row label="Service" testId="ack-service">{slip.service}</Row>
           <Row label="Received by" testId="ack-officer">{slip.officerName}</Row>
@@ -76,7 +76,7 @@ export default function AcknowledgementSlip({ id }) {
         </dl>
         <p className="mt-6 text-base font-semibold text-slate-900" data-testid="ack-quote">{slip.quoteLine}</p>
         <section className="mt-6 border-t border-slate-200 pt-4" aria-label="Service rating" data-testid="ack-rating-block">
-          <p className="text-sm font-bold uppercase tracking-wide text-[#4A0808]">Rate this service</p>
+          <p className="text-sm font-bold uppercase tracking-wide text-pup-maroon-dark">Rate this service</p>
           {state.tx?.status === 'COMPLETED' && rating.code ? (
             rating.used ? (
               <p className="mt-1 text-sm text-slate-600">This one-time rating code has already been used.</p>
@@ -88,7 +88,7 @@ export default function AcknowledgementSlip({ id }) {
                 <div className="min-w-0 text-sm text-slate-700">
                   <p>
                     One-time rating code:{' '}
-                    <span className="font-mono text-sm font-semibold tracking-widest text-slate-900" data-testid="ack-rating-code">
+                    <span className="font-code text-sm font-semibold tracking-widest text-slate-900" data-testid="ack-rating-code">
                       {showCode(rating.code)}
                     </span>
                   </p>

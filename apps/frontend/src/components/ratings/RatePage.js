@@ -68,7 +68,7 @@ export default function RatePage({ onComplaint }) {
             {problem ? <p className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800" role="alert" data-testid="rate-problem">{problem}</p> : null}
             <div>
               <label htmlFor="rate-code" className="label">Rating code</label>
-              <input id="rate-code" className="input font-mono tracking-widest" inputMode="text" autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="XXXX-XXXX-XXXX"
+              <input id="rate-code" className="input font-code tracking-widest" inputMode="text" autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="XXXX-XXXX-XXXX"
                 value={showCode(code)} onChange={(e) => setCode(e.target.value)} aria-invalid={Boolean(errors.code)} aria-describedby={errors.code ? 'rate-code-error' : undefined} />
               {errors.code ? <p id="rate-code-error" className="mt-1 text-xs text-red-700">{errors.code}</p> : null}
             </div>

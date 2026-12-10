@@ -8,6 +8,10 @@ export const BRAND = {
 // `pup-maroon` utility. Mirrors --color-pup-maroon in globals.css; keep the two in sync.
 export const BRAND_MAROON = '#800000';
 
+// The one CCCMS gold as a raw hex value, for canvas/SVG/chart contexts that cannot use the Tailwind `gold` utility.
+// Mirrors --color-gold in globals.css; keep the two in sync.
+export const BRAND_GOLD = '#E5B53A';
+
 // The other systems CCCMS connects to. Use the full name first; the short name only after it. "Audit" is only ever the Audit Logs of CCCMS.
 export const EXTERNAL_SYSTEMS = {
   SMS: { short: 'ACMS', fullName: 'Academic Compliance and Monitoring System', label: 'Academic Compliance and Monitoring System (ACMS)' },

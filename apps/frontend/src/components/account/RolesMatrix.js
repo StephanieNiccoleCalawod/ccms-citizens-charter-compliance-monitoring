@@ -218,7 +218,7 @@ export default function RolesMatrix({
             >
               <span>All</span>
               <span
-                className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums ${
+                className={`rounded-full px-1.5 py-0.2 text-xs font-bold tabular-nums ${
                   category === 'ALL' ? 'bg-white/20 text-white' : 'bg-[#F4F5F8] text-[#64748B]'
                 }`}
               >
@@ -245,7 +245,7 @@ export default function RolesMatrix({
                 >
                   <span>{cat.name}</span>
                   <span
-                    className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold tabular-nums ${
+                    className={`rounded-full px-1.5 py-0.2 text-xs font-bold tabular-nums ${
                       active ? 'bg-white/20 text-white' : 'bg-[#F4F5F8] text-[#64748B]'
                     }`}
                   >
@@ -330,7 +330,7 @@ export default function RolesMatrix({
               <Th className="w-[38%] align-middle">
                 <div>
                   <span className="block">CAPABILITY / ACTION</span>
-                  <span className="mt-0.5 block font-sans text-[11px] font-normal normal-case tracking-normal text-white/75">
+                  <span className="mt-0.5 block font-sans text-xs font-normal normal-case tracking-normal text-white/75">
                     Grouped by system module
                   </span>
                 </div>
@@ -350,12 +350,12 @@ export default function RolesMatrix({
                       <div className="inline-flex flex-wrap items-center justify-center gap-1.5">
                         <span>{r.label}</span>
                         {isStaff && switchCount > 0 ? (
-                          <span className="rounded bg-white/15 px-1.5 py-0.5 font-sans text-[10px] font-semibold normal-case tracking-normal text-gold-400">
+                          <span className="rounded bg-white/15 px-1.5 py-0.5 font-sans text-xs font-semibold normal-case tracking-normal text-gold">
                             {switchCount} switches
                           </span>
                         ) : null}
                       </div>
-                      <p className="mt-0.5 font-sans text-[11px] font-normal normal-case tracking-normal tabular-nums text-white/75">
+                      <p className="mt-0.5 font-sans text-xs font-normal normal-case tracking-normal tabular-nums text-white/75">
                         {meta.description}
                         {count !== null ? ` · ${count.toLocaleString('en-PH')} ${count === 1 ? 'user' : 'users'}` : ''}
                       </p>
@@ -388,10 +388,10 @@ export default function RolesMatrix({
                   <div className="flex items-center justify-between gap-3 normal-case tracking-normal">
                     <span className="inline-flex items-center gap-2">
                       <ModuleIcon group={group.name} />
-                      <span className="font-sans text-[11px] font-bold uppercase tracking-wider text-ink">
+                      <span className="font-sans text-xs font-semibold text-ink">
                         {group.name}
                       </span>
-                      <span className="rounded border border-[#E2E8F0] bg-white px-1.5 py-0.2 font-sans text-[10px] font-bold tabular-nums text-[#64748B]">
+                      <span className="rounded border border-[#E2E8F0] bg-white px-1.5 py-0.2 font-sans text-xs font-bold tabular-nums text-[#64748B]">
                         {group.rows.length}
                       </span>
                     </span>
@@ -458,7 +458,7 @@ export default function RolesMatrix({
                               {isSwitchRow ? (
                                 <span
                                   title={switchMeta?.description || 'Controlled by a configurable permission switch'}
-                                  className="inline-flex shrink-0 items-center gap-1 rounded border border-[#F0DDB0] bg-[#FFFBEB] px-1.5 py-0.5 font-sans text-[11px] font-semibold text-[#B45309]"
+                                  className="inline-flex shrink-0 items-center gap-1 rounded border border-[#F0DDB0] bg-[#FFFBEB] px-1.5 py-0.5 font-sans text-xs font-semibold text-[#B45309]"
                                 >
                                   <svg viewBox="0 0 20 20" className="h-3 w-3 shrink-0" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
                                     <path d="M4 7h6M14 7h2M4 13h2M10 13h6M12 5v4M8 11v4" />
@@ -490,7 +490,7 @@ export default function RolesMatrix({
                                       role="switch"
                                       aria-checked={isEnabled}
                                       aria-label={`Toggle ${row.label} for ${r.label} (${isEnabled ? 'On' : 'Off'})`}
-                                      title={isEnabled ? `On (Yes) — click to turn off for ${r.label}` : `Off — click to turn on for ${r.label}`}
+                                      title={isEnabled ? `On — click to turn off for ${r.label}` : `Off — click to turn on for ${r.label}`}
                                       data-testid={`roles-switch-${switchKey}`}
                                       disabled={isBusy}
                                       onClick={() => onToggleSwitch({ row, role: r, switchKey, nextEnabled: !isEnabled })}
@@ -505,7 +505,7 @@ export default function RolesMatrix({
                                         }`}
                                       />
                                       <span className="sr-only">
-                                        {isEnabled ? 'Yes (switch on)' : 'Off (switch off)'}
+                                        {isEnabled ? 'On' : 'Off'}
                                       </span>
                                     </button>
                                     {scopeBadge ? (
@@ -515,7 +515,7 @@ export default function RolesMatrix({
                                         data-testid={`roles-scope-${switchKey}`}
                                         title={scopeBadge.title}
                                         onClick={() => onToggleSwitch({ row, role: r, switchKey, nextEnabled: true })}
-                                        className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-sans text-[11px] font-medium text-slate-600 transition-colors hover:border-pup-maroon/40 hover:bg-maroon-50 hover:text-maroon-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon disabled:cursor-not-allowed disabled:opacity-60"
+                                        className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-sans text-xs font-medium text-slate-600 transition-colors hover:border-pup-maroon/40 hover:bg-maroon-50 hover:text-maroon-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon disabled:cursor-not-allowed disabled:opacity-60"
                                       >
                                         {scopeBadge.label}
                                       </button>

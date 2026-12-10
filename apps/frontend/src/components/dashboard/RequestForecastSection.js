@@ -16,7 +16,7 @@ import EmptyState from '../ui/EmptyState.js';
 import TableShell, { Table, Th } from '../ui/TableShell.js';
 import CalculationInfo from '../analytics/CalculationInfo.js';
 import RequestForecastChart from './RequestForecastChart.js';
-import { BRAND_MAROON } from '../../lib/constants/brand.js';
+import { BRAND_GOLD, BRAND_MAROON } from '../../lib/constants/brand.js';
 
 // CC038 — Expected request volume section. Embedded in DashboardAnalytics (or standalone).
 
@@ -44,7 +44,7 @@ function DayCards({ cards }) {
             <p className="mt-2 text-sm font-semibold text-ink-muted">Office closed</p>
           ) : (
             <>
-              <p className="mt-1 text-2xl font-bold tabular-nums text-ink">{n(c.expected)}</p>
+              <p className="mt-1 text-metric font-bold tabular-nums text-ink">{n(c.expected)}</p>
               <p className="whitespace-nowrap text-xs text-ink-muted">{c.lower != null && c.upper != null ? `likely ${n(c.lower)}–${n(c.upper)}` : 'estimate'}</p>
             </>
           )}
@@ -373,7 +373,7 @@ export default function RequestForecastSection({
                 <>
                   <ul className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-1" aria-label="Forecast legend">
                     <LegendItem color={BRAND_MAROON} label="Recorded" />
-                    <LegendItem color="#a37400" label="Estimate" dashed />
+                    <LegendItem color={BRAND_GOLD} label="Estimate" dashed />
                     <LegendItem color="#CBD5E1" label="Likely range (8 in 10 days)" shape="box" />
                   </ul>
                   <RequestForecastChart

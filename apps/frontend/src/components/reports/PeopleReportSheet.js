@@ -2,7 +2,7 @@
 
 import { peopleReportTable } from 'ccms-shared/report-tables';
 import { formatDateRange, formatDateTime } from '../../lib/ui/date-format.js';
-import { SEED_NOTE, complaintsNote, peopleScopeText } from '../../lib/ui/people-report.js';
+import { COMPLAINT_SCOPE_NOTE, SEED_NOTE, complaintsNote, peopleScopeText } from '../../lib/ui/people-report.js';
 import ReportTable from './ReportTable.js';
 import SignatureLines from './SignatureLines.js';
 
@@ -31,6 +31,7 @@ export default function PeopleReportSheet({ report, officeName, personName, gene
       <p className="text-xs text-ink-muted">{SEED_NOTE}{report.excluded_seed_count > 0 ? ` (${report.excluded_seed_count.toLocaleString('en-PH')} left out.)` : ''}</p>
       <p className="text-xs text-ink-muted">{report.basis}</p>
       <p className="text-xs text-ink-muted">{complaintsNote(report)}</p>
+      <p className="text-xs text-ink-muted" data-testid="complaint-scope-note">{COMPLAINT_SCOPE_NOTE}</p>
       <SignatureLines allOffices={report.office_id === null} />
     </article>
   );

@@ -36,16 +36,17 @@ describe('the shared design tokens', () => {
     assert.ok(shell.split(/\s+/).includes('shadow-card'));
   });
 
-  it('the header is the burgundy token with small bold uppercase white labels and no lines between the columns', () => {
+  it('the header is the burgundy token with 13px semibold sentence-case white labels and no lines between the columns', () => {
     assert.match(css, /@utility table-head \{\s*@apply bg-table-head;/);
     const th = /@utility th \{\s*@apply ([^;]+);/.exec(css)[1];
-    for (const token of ['text-[11px]', 'font-bold', 'uppercase', 'text-white']) assert.ok(th.split(/\s+/).includes(token), token);
+    for (const token of ['text-table-head', 'font-semibold', 'normal-case', 'text-white']) assert.ok(th.split(/\s+/).includes(token), token);
+    assert.match(css, /--text-table-head:\s*0\.8125rem;/);
     assert.doesNotMatch(th, /border/, 'header cells have no borders, so no white lines show between the columns');
   });
 
   it('rows are about 52px with the shared hover, and cells share one padding and text size', () => {
     assert.match(css, /@utility tr-row \{\s*@apply h-\[52px\][^;]*hover:bg-table-hover;/);
-    assert.match(css, /@utility td \{\s*@apply px-4 py-2\.5 align-middle text-xs/);
+    assert.match(css, /@utility td \{\s*@apply px-4 py-2\.5 align-middle text-sm/);
   });
 
   it('icon buttons in rows share one size, border and radius; the pagination uses the maroon page marker and muted arrows', () => {
@@ -211,7 +212,7 @@ describe('Phase 3 table, sorting, tabs and summary consistency', () => {
     assert.doesNotMatch(dt, /stone-/);
     assert.match(dt, /text-ink-muted/);
     assert.match(dt, /text-ink/);
-    assert.match(dt, /text-pup-gold/);
+    assert.match(dt, /text-gold/);
   });
 
   it('Pager item-size dropdown carries the custom chevron styling consistent with other selects', () => {

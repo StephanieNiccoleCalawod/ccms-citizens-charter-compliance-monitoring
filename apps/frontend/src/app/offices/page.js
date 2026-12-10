@@ -4,11 +4,12 @@ import { firstInvalidIn, resubmitForm, showActionFailure, showActionSuccess, sho
 import { sortNewestFirst } from '../../lib/ui/newest-first.js';
 import SubmitButton from '../../components/ui/SubmitButton.js';
 import { notify } from '../../lib/ui/notify.js';
+import { CONFIRM } from '../../lib/ui/tier1-confirm.js';
 import { saveFailureMessage, savedMessage } from '../../lib/ui/save-feedback.js';
 import SearchInput from '../../components/forms/SearchInput.js';
 import FilterBar from '../../components/forms/FilterBar.js';
 import Button from '../../components/ui/Button.js';
-import { RequiredMark } from '../../components/forms/Field.js';
+import { RequiredLegend, RequiredMark } from '../../components/forms/Field.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ROLES } from 'ccms-shared/roles';
 import AppShell from '../../components/layout/AppShell.js';
@@ -263,7 +264,7 @@ export function OfficesManager() {
                             { label: 'Ticket QR', disabled: !office.is_active, onSelect: () => setQrOffice(office) },
                             office.is_active
                               ? { label: 'Deactivate', danger: true, onSelect: () => setConfirm(office) }
-                              : { label: 'Reactivate', disabled: saving, onSelect: () => setActive(office, true) },
+                              : { label: 'Reactivate', disabled: saving, onSelect: () => notify.confirm({ ...CONFIRM.reactivateOffice(office.office_name), onConfirm: () => setActive(office, true) }) },
                           ]}
                         />
                       </div>
@@ -290,6 +291,7 @@ export function OfficesManager() {
       >
         {form ? (
           <form id="office-form" onSubmit={save} className="space-y-4">
+            <RequiredLegend />
             <OfficeCodeField
               prefix={prefix}
               currentCode={form.currentCode}
@@ -376,9 +378,9 @@ export function OfficesManager() {
           data-testid="office-qr-print-sheet"
         >
           <BrandMark size={72} />
-          <p className="mt-4 text-xs font-semibold uppercase tracking-widest text-slate-500">{BRAND.campus}</p>
+          <p className="mt-4 text-xs font-semibold text-slate-500">{BRAND.campus}</p>
           <h1 className="mt-2 text-2xl font-bold text-slate-900">{qrOffice.office_name}</h1>
-          <p className="mt-1 text-sm font-medium tabular-nums text-slate-600">{qrOffice.office_code}</p>
+          <p className="mt-1 text-sm text-slate-700 font-semibold tabular-nums">{qrOffice.office_code}</p>
           <p className="mt-4 max-w-md text-sm text-slate-700">
             Scan this at the counter to open the ticket-taking page with this office&rsquo;s services ready to search.
           </p>

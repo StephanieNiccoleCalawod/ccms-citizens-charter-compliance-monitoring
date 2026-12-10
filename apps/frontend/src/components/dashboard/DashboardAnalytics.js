@@ -21,6 +21,8 @@ import TermPeriodOptions, { useTerms } from '../forms/TermPeriodOptions.js';
 import SearchableSelect from '../forms/SearchableSelect.js';
 import { termPeriodText } from '../../lib/ui/term-period.js';
 import { useAnalytics } from '../../lib/ui/useAnalytics.js';
+import { exportRequestKey, withRequestKey } from '../../lib/ui/dashboard-export.js';
+import DashboardExportMenu from './DashboardExportMenu.js';
 import StatusBanner from '../feedback/StatusBanner.js';
 import Tabs, { tabPanelProps } from '../ui/Tabs.js';
 import AboutAnalyticsPanel from './AboutAnalyticsPanel.js';
@@ -159,6 +161,8 @@ function LiveDashboardAnalytics({ user }) {
     });
   }, []);
 
+  // DEF-15: the filters of the request; the response carries the same key, so Export never labels old figures as new.
+  const requestKey = exportRequestKey({ period, from: periodRange.from, to: periodRange.to, officeId: isCampusRole ? selectedOfficeId : '', serviceId: activeServiceId, scopeKind: scope.kind, scopeOfficeId: scope.officeId });
   const [{ status, data: overview, lastUpdated, refreshing, refreshError, error }] = useAnalytics({
     enabled: scope.ok,
     deps: [period, periodRange.from, periodRange.to, selectedOfficeId, selectedServiceId, scope.kind, scope.officeId],
@@ -169,7 +173,7 @@ function LiveDashboardAnalytics({ user }) {
       // The risk and forecast cards show "Choose an office" when Whole campus is active instead of defaulting to one office.
       const overviewRequest = getInsightsOverview({ period, ...periodRange, officeId: requestedOffice, serviceId: activeServiceId });
       loadModels(activeTarget, { background }).catch(() => {});
-      return overviewRequest;
+      return overviewRequest.then((data) => withRequestKey(data, requestKey));
     },
   });
 
@@ -290,6 +294,15 @@ function LiveDashboardAnalytics({ user }) {
         scopeLabel={effectiveScope.kind === 'office' ? (names.offices[effectiveScope.officeId] || 'your office only') : 'the whole campus'}
         lastUpdated={lastUpdated}
         refreshing={refreshing}
+        actions={(
+          <DashboardExportMenu
+            role={user.role}
+            overview={overview}
+            requestKey={requestKey}
+            names={names}
+            scopeLabel={effectiveScope.kind === 'office' ? (names.offices[effectiveScope.officeId] || '') : 'Whole campus'}
+          />
+        )}
       />
 
       <div

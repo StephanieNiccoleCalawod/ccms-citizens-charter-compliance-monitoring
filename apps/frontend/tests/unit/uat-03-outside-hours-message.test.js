@@ -8,7 +8,7 @@ import { DEFAULT_OUTSIDE_HOURS_MESSAGE, outsideHoursMessage } from '../../src/li
 // OUTSIDE_WORKING_TIME answer carries (Operations working-time.js / Core engine/working-time.js explainOf()).
 // Times on the wire are 24-hour HH:MM; the dialog must read in 12-hour time (Decision C32).
 const read = (path) => readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), 'utf8');
-const TAIL = ' The time count starts at the next opening. Start anyway?';
+const TAIL = ' The time count starts at the next opening. Add anyway?';
 
 describe('outsideHoursMessage (UAT-03)', () => {
   it('falls back to the old fixed sentence when there is no reason at all (an older Core deployment)', () => {
@@ -87,9 +87,9 @@ describe('outsideHoursMessage (UAT-03)', () => {
 describe('wiring: StartTransactionForm shows the server reason, not only the fixed sentence (UAT-03)', () => {
   const src = read('src/components/transactions/StartTransactionForm.js');
 
-  it('imports the helper and builds the dialog message from the kept reason', () => {
-    assert.match(src, /import \{ outsideHoursMessage \} from '\.\.\/\.\.\/lib\/ui\/working-time\.js';/);
-    assert.match(src, /message=\{outsideHoursMessage\(outsideDraft\?\.reason\)\}/);
+  it('builds the dialog message from the kept reason (DEF-08: through CONFIRM.addOutsideHours, which uses outsideHoursMessage)', () => {
+    assert.match(src, /message=\{CONFIRM\.addOutsideHours\(outsideDraft\?\.reason\)\.message\}/);
+    assert.match(read('src/lib/ui/tier1-confirm.js'), /message: outsideHoursMessage\(reason\)/);
   });
 
   it('keeps the 409 answer\'s details.reason alongside the draft body instead of discarding it', () => {

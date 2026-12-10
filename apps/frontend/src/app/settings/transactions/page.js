@@ -158,7 +158,7 @@ export function SettingsManager({ user }) {
           <hr className="border-slate-100" />
           <Switch
             label="Counters Enabled"
-            description="Lets staff pick a counter when they start a transaction. Counters are managed below once this is on."
+            description="Lets staff pick a counter when they add a transaction. Counters are managed below once this is on."
             checked={form.counters_enabled}
             onChange={(value) => edit({ counters_enabled: value })}
             disabled={readOnly}

@@ -1,6 +1,6 @@
 'use client';
 
-import { RequiredMark } from '../forms/Field.js';
+import { RequiredLegend, RequiredMark } from '../forms/Field.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ROLES } from 'ccms-shared/roles';
@@ -159,7 +159,7 @@ export default function QueuePanel({ user }) {
         origin: window.location.origin,
       });
     } catch {
-      notify.error('Could not download the Queue QR code right now. Please try again.');
+      notify.toast.error('Could not download the Queue QR code right now. Please try again.');
     } finally {
       setDownloadingQr(false);
     }
@@ -247,14 +247,14 @@ export default function QueuePanel({ user }) {
       const text = success(await action());
       // Issue Ticket is an explicit submit: one result dialog with the ticket number. Call next and Skip keep their toasts.
       if (text && kind === 'issue') showActionSuccess({ title: 'Ticket issued', message: text });
-      else if (text) notify.success(text);
+      else if (text) notify.toast.success(text);
     } catch (err) {
       const message = err?.code === 'SKIP_TOO_EARLY'
           ? 'Skip is available 3 minutes after the call.'
           : err?.message || 'That did not work. Please try again.';
       // An unclear failure may already have issued the ticket: the dialog asks to check the waiting list first (no resend).
       if (kind === 'issue') showActionFailure({ title: 'Unable to issue ticket', err, message, retry: () => retryRef.current?.(), focus: 'queue-issue-ticket' });
-      else notify.error(message);
+      else notify.toast.error(message);
     } finally {
       busyRef.current = null;
       setBusy(null);
@@ -331,7 +331,7 @@ export default function QueuePanel({ user }) {
         h.id === entry.id ? { ...h, action: 'REINSTATED' } : h
       )),
     }));
-    notify.success(`${entry.ticket_no} is active in the waiting queue.`);
+    notify.toast.success(`${entry.ticket_no} is active in the waiting queue.`);
     load();
   }
 
@@ -375,14 +375,14 @@ export default function QueuePanel({ user }) {
       setCancelExplanation('');
       setCancelTouched(false);
       setCancelServerError(null);
-      notify.success(`Ticket ${response?.ticket?.ticket_no ?? target.ticket_no} cancelled and removed from the waiting queue.`);
+      notify.toast.success(`Ticket ${response?.ticket?.ticket_no ?? target.ticket_no} cancelled and removed from the waiting queue.`);
       load();
     } catch (err) {
       if (err?.status === 400 && (err?.details?.reason_code || err?.details?.explanation || err?.details?.reason)) {
         setCancelServerError(err.details.explanation || err.details.reason_code || err.details.reason);
       } else {
         setConfirmCancelTarget(null);
-        notify.error(err?.message || 'That did not work. Please try again.');
+        notify.toast.error(err?.message || 'That did not work. Please try again.');
         load();
       }
     } finally {
@@ -433,7 +433,7 @@ function renderHistoryRow(item, showReinstate) {
         className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4"
       >
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
-          <span className="font-sans text-sm font-bold tabular-nums text-[#202938]">
+          <span className="font-code text-sm font-bold tabular-nums text-[#202938]">
             {item.ticket_no}
           </span>
           {item.lane ? (
@@ -492,7 +492,7 @@ function renderHistoryRow(item, showReinstate) {
           <div className="flex flex-wrap items-center gap-2">
             <span
               data-testid="queue-active-office-pill"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#F3C5C5] bg-[#FDF2F2] px-3 py-1 font-sans text-xs font-semibold text-pup-maroon"
+              className="inline-flex items-center gap-1.5 rounded-full border border-pup-maroon-subtle bg-pup-maroon-light px-3 py-1 font-sans text-xs font-semibold text-pup-maroon"
             >
               <span className="font-bold">{activeMeta.shortCode}</span>
               <span>&middot;</span>
@@ -534,7 +534,7 @@ function renderHistoryRow(item, showReinstate) {
           >
             Download Queue QR Code
           </Button>
-          <p className="w-full basis-full font-sans text-[11px] text-[#55637A]">
+          <p className="w-full basis-full font-sans text-xs text-[#55637A]">
             Open this on the waiting-area TV. It updates by itself.
           </p>
         </div>
@@ -550,7 +550,7 @@ function renderHistoryRow(item, showReinstate) {
           <div className="w-full lg:max-w-md">
             <label
               htmlFor={campus ? 'queue-office' : undefined}
-              className="block font-sans text-[11px] font-bold uppercase tracking-wider text-[#55637A]"
+              className="block font-sans text-xs font-semibold text-[#55637A]"
             >
               Active Service Counter Office
             </label>
@@ -561,7 +561,7 @@ function renderHistoryRow(item, showReinstate) {
               </div>
             ) : (
               <div className="mt-1.5 flex items-center gap-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2">
-                <span className="inline-flex items-center rounded border border-[#F3C5C5] bg-[#FDF2F2] px-2 py-0.5 font-sans text-xs font-bold text-pup-maroon">
+                <span className="inline-flex items-center rounded border border-pup-maroon-subtle bg-pup-maroon-light px-2 py-0.5 font-sans text-xs font-bold text-pup-maroon">
                   {activeMeta.shortCode}
                 </span>
                 <span className="font-sans text-sm font-semibold text-[#202938]">
@@ -577,7 +577,7 @@ function renderHistoryRow(item, showReinstate) {
             className="grid grid-cols-3 divide-x divide-[#E2E8F0] rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-2.5 text-left"
           >
             <div className="px-3">
-              <span className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#55637A]">
+              <span className="block font-sans text-xs font-semibold text-[#55637A]">
                 Ticket Prefix
               </span>
               <span className="mt-0.5 block font-sans text-xs font-bold tabular-nums text-[#202938] sm:text-sm">
@@ -586,7 +586,7 @@ function renderHistoryRow(item, showReinstate) {
             </div>
 
             <div className="px-3">
-              <span className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#55637A]">
+              <span className="block font-sans text-xs font-semibold text-[#55637A]">
                 Counter Window
               </span>
               {activeMeta.activeCounters.length > 1 ? (
@@ -610,7 +610,7 @@ function renderHistoryRow(item, showReinstate) {
             </div>
 
             <div className="px-3">
-              <span className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#55637A]">
+              <span className="block font-sans text-xs font-semibold text-[#55637A]">
                 Call order
               </span>
               <span className="mt-0.5 inline-flex items-center gap-1 font-sans text-xs font-bold text-[#B45309] sm:text-sm">
@@ -641,8 +641,8 @@ function renderHistoryRow(item, showReinstate) {
                   onClick={() => selectOffice(o.office_id)}
                   className={`cursor-pointer rounded-lg border px-2.5 py-1 font-sans text-xs transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon ${
                     selected
-                      ? 'border-pup-maroon bg-[#FDF2F2] font-semibold text-pup-maroon'
-                      : 'border-[#E2E8F0] bg-[#F8FAFC] font-medium text-[#202938] hover:border-pup-maroon hover:bg-[#FDF2F2]/50 hover:text-pup-maroon'
+                      ? 'border-pup-maroon bg-pup-maroon-light font-semibold text-pup-maroon'
+                      : 'border-[#E2E8F0] bg-[#F8FAFC] font-medium text-[#202938] hover:border-pup-maroon hover:bg-pup-maroon-light/50 hover:text-pup-maroon'
                   }`}
                 >
                   {o.office_name}
@@ -660,7 +660,7 @@ function renderHistoryRow(item, showReinstate) {
           data-testid="queue-landing-card"
           className="card p-6"
         >
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F3C5C5] bg-[#FDF2F2] px-3 py-1 font-sans text-xs font-semibold text-pup-maroon">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-pup-maroon-subtle bg-pup-maroon-light px-3 py-1 font-sans text-xs font-semibold text-pup-maroon">
             <span>Counter Console Ready</span>
           </span>
 
@@ -688,11 +688,11 @@ function renderHistoryRow(item, showReinstate) {
                   type="button"
                   data-testid={`queue-office-card-${meta.shortCode}`}
                   onClick={() => selectOffice(o.office_id)}
-                  className="group flex h-full cursor-pointer flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-4 text-left transition-colors hover:border-pup-maroon hover:bg-[#FDF2F2]/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon"
+                  className="group flex h-full cursor-pointer flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-4 text-left transition-colors hover:border-pup-maroon hover:bg-pup-maroon-light/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon"
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center rounded-md border border-[#F3C5C5] bg-[#FDF2F2] px-2 py-0.5 font-sans text-[11px] font-bold tracking-wide text-pup-maroon">
+                      <span className="inline-flex items-center rounded-md border border-pup-maroon-subtle bg-pup-maroon-light px-2 py-0.5 font-sans text-xs font-bold tracking-wide text-pup-maroon">
                         {meta.shortCode}
                       </span>
                       <StatusBadge variant={meta.ready ? 'ready' : 'inactive'}>
@@ -780,7 +780,7 @@ function renderHistoryRow(item, showReinstate) {
                   <div className="flex flex-col gap-3.5">
                     {/* Line Type Segmented Toggle */}
                     <div>
-                      <span className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#55637A]">
+                      <span className="block font-sans text-xs font-semibold text-[#55637A]">
                         Line Type
                       </span>
                       <div className="mt-1.5 grid w-full grid-cols-2 gap-1 rounded-lg border border-[#E2E8F0] bg-[#F4F5F8] p-1">
@@ -816,7 +816,7 @@ function renderHistoryRow(item, showReinstate) {
                       <div>
                         <label
                           htmlFor="queue-priority"
-                          className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#55637A]"
+                          className="block font-sans text-xs font-semibold text-[#55637A]"
                         >
                           Priority Category
                         </label>
@@ -840,7 +840,7 @@ function renderHistoryRow(item, showReinstate) {
                     <div>
                       <label
                         htmlFor="queue-visitor-note"
-                        className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#55637A]"
+                        className="block font-sans text-xs font-semibold text-[#55637A]"
                       >
                         Service / Visitor Note (Optional)
                       </label>
@@ -859,7 +859,7 @@ function renderHistoryRow(item, showReinstate) {
                     <Button
                       id="queue-issue-ticket"
                       data-testid="queue-issue-btn"
-                      variant="success"
+                      variant="primary"
                       onClick={issue}
                       disabled={busy === 'issue'}
                       loading={busy === 'issue'}
@@ -979,7 +979,7 @@ function renderHistoryRow(item, showReinstate) {
                         data.queue_empty ? 'bg-white' : 'bg-[#F8FAFC]'
                       } px-4 py-4 text-center`}
                     >
-                      <span className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#55637A]">
+                      <span className="block font-sans text-xs font-semibold text-[#55637A]">
                         Next Eligible Ticket
                       </span>
                       {data.waiting[0] ? (
@@ -1120,7 +1120,7 @@ function renderHistoryRow(item, showReinstate) {
                                     data-testid="queue-start-transaction-link"
                                     className="btn btn-primary btn-sm"
                                   >
-                                    Start Transaction
+                                    Add transaction
                                   </Link>
                                 </div>
                                 ) : null}
@@ -1167,7 +1167,7 @@ function renderHistoryRow(item, showReinstate) {
                       }`}
                     >
                       <span>{readOnly ? 'Recently served' : 'Served & Skipped'}</span>
-                      <span className="rounded-full bg-[#F4F5F8] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-[#55637A]">
+                      <span className="rounded-full bg-[#F4F5F8] px-1.5 py-0.5 text-xs font-bold tabular-nums text-[#55637A]">
                         {officeHistory.length}
                       </span>
                     </button>
@@ -1185,7 +1185,7 @@ function renderHistoryRow(item, showReinstate) {
                       }`}
                     >
                       <span>Cancelled</span>
-                      <span className="rounded-full bg-[#FDF2F2] px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-pup-maroon">
+                      <span className="rounded-full bg-pup-maroon-light px-1.5 py-0.5 text-xs font-bold tabular-nums text-pup-maroon">
                         {cancelledHistory.length}
                       </span>
                     </button>
@@ -1224,7 +1224,7 @@ function renderHistoryRow(item, showReinstate) {
                                     <StatusBadge variant="cancelled">
                                       Cancelled
                                     </StatusBadge>
-                                    <span className="inline-flex items-center rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 font-sans text-[11px] font-semibold text-[#55637A]">
+                                    <span className="inline-flex items-center rounded border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-0.5 font-sans text-xs font-semibold text-[#55637A]">
                                       {item.cancelled_via === 'CLIENT' ? 'Cancelled by client' : 'Removed by staff'}
                                     </span>
                                   </div>
@@ -1289,7 +1289,7 @@ function renderHistoryRow(item, showReinstate) {
                           data-testid="queue-history-panel"
                           className="mt-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 sm:p-4"
                         >
-                          <p className="mb-2.5 font-sans text-[11px] text-[#55637A]">
+                          <p className="mb-2.5 font-sans text-xs text-[#55637A]">
                             {readOnly ? 'Tickets served today.' : 'Reinstate skipped visitors if they return.'}
                           </p>
                           {officeHistory.length === 0 ? (
@@ -1356,7 +1356,7 @@ function renderHistoryRow(item, showReinstate) {
             <div className="space-y-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-[#55637A]">
+                  <span className="block text-xs font-semibold text-[#55637A]">
                     Ticket number
                   </span>
                   <span className="text-lg font-bold tabular-nums text-pup-maroon">
@@ -1372,14 +1372,14 @@ function renderHistoryRow(item, showReinstate) {
               </div>
 
               <div>
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-[#55637A]">
+                <span className="block text-xs font-semibold text-[#55637A]">
                   Office
                 </span>
                 <span className="font-semibold">{activeOffice?.office_name || 'Assigned Office'}</span>
               </div>
 
               <div>
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-[#55637A]">
+                <span className="block text-xs font-semibold text-[#55637A]">
                   Requested services
                 </span>
                 {Array.isArray(confirmCancelTarget.services) && confirmCancelTarget.services.length > 0 ? (
@@ -1400,10 +1400,11 @@ function renderHistoryRow(item, showReinstate) {
               Cancelling removes this ticket from the active waiting queue while preserving its historical record, selected services, and audit trail.
             </p>
 
+            <RequiredLegend />
             <div>
               <label
                 htmlFor="queue-cancel-reason"
-                className="block text-[11px] font-bold uppercase tracking-wider text-[#55637A]"
+                className="block text-xs font-semibold text-[#55637A]"
               >
                 Cancellation Reason<RequiredMark />
               </label>
@@ -1434,7 +1435,7 @@ function renderHistoryRow(item, showReinstate) {
               <div>
                 <label
                   htmlFor="queue-cancel-explanation"
-                  className="block text-[11px] font-bold uppercase tracking-wider text-[#55637A]"
+                  className="block text-xs font-semibold text-[#55637A]"
                 >
                   Explanation<RequiredMark />
                 </label>
@@ -1455,7 +1456,7 @@ function renderHistoryRow(item, showReinstate) {
                   aria-describedby={cancelReasonError ? 'queue-cancel-error' : undefined}
                   className="input mt-1.5 min-h-20 text-sm"
                 />
-                <p className="mt-1 text-[11px] text-[#55637A]">
+                <p className="mt-1 text-xs text-[#55637A]">
                   {cancelExplanation.trim().length}/480
                 </p>
               </div>

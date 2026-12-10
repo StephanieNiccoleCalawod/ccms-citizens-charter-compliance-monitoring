@@ -1,7 +1,7 @@
 import CalculationInfo from '../analytics/CalculationInfo.js';
 
 /**
- * One figure in a row of summary cards (Dashboard KPIs, Insights pulse, Late-risk counts): small uppercase label, large value,
+ * One figure in a row of summary cards (Dashboard KPIs, Insights pulse, Late-risk counts): small sentence-case label, large value (text-metric, 28px bold),
  * optional note or extra content (a change arrow) underneath. Lay several out with a grid (gap-4) in the page.
  * tone colours the value only for figures whose meaning is the colour's (e.g. 'danger' for high-risk counts); text says the same.
  */
@@ -26,18 +26,18 @@ export default function StatCard({ label, value, note, tone = 'default', icon = 
       {icon ? (
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
-            <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{label}</p>
-            <p className={`text-2xl font-bold leading-tight tabular-nums ${TONES[tone] ?? TONES.default}`}>{value}</p>
+            <p className="text-[13px] font-medium text-ink-muted">{label}</p>
+            <p className={`text-metric font-bold tabular-nums ${TONES[tone] ?? TONES.default}`}>{value}</p>
           </div>
           <div className="flex shrink-0 items-center gap-1">{info}{icon}</div>
         </div>
       ) : (
         <>
           <div className="flex items-start justify-between gap-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{label}</p>
+            <p className="text-[13px] font-medium text-ink-muted">{label}</p>
             {info}
           </div>
-          <p className={`text-2xl font-bold leading-tight tabular-nums ${TONES[tone] ?? TONES.default}`}>{value}</p>
+          <p className={`text-metric font-bold tabular-nums ${TONES[tone] ?? TONES.default}`}>{value}</p>
         </>
       )}
       {note ? <p className="text-xs text-ink-muted">{note}</p> : null}

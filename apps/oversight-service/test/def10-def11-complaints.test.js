@@ -6,7 +6,8 @@ import { randomUUID } from 'node:crypto';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { ROLES, TransportError, createDataSource, createMemoryStore, createRateLimiter, setDataSource } from 'ccms-shared';
 import { POST as recoverRoute } from '../src/app/api/complaints/recover/route.js';
-import { GET as statusGet, POST as statusPost } from '../src/app/api/complaints/status/route.js';
+import * as statusModule from '../src/app/api/complaints/status/route.js';
+const statusPost = statusModule.POST;
 import { entities } from '../src/lib/entities/index.js';
 import { composeEmail, emailKey, runComplaintEmailJob } from '../src/modules/complaints/emails.js';
 import { fileComplaint, isLegacyReference, isNewReference, isReference, makeReference, normalizeReference, setLimiters } from '../src/modules/complaints/complaints.js';
@@ -153,12 +154,9 @@ describe('complaints on a real database', () => {
       assert.deepEqual(r.body, { reference: 'CMP-20261113-ABCDEF', status: 'RESOLVED' });
     });
 
-    it('GET ?ref= still works for the old page but answers the status only, so a reference in a URL cannot be used to read a reply', async () => {
-      const made = await file();
-      const id = (await row(made.reference)).complaint_id;
-      await env.ds.query(`UPDATE complaints SET status = 'RESOLVED', acknowledged_at = now(), resolved_at = now(), reply = 'Private reply' WHERE complaint_id = $1`, [id]);
-      const r = await call(statusGet, req('GET', `/complaints/status?ref=${encodeURIComponent(made.reference)}`));
-      assert.deepEqual(r.body, { reference: made.reference, status: 'RESOLVED' });
+    it('the old GET ?ref= route is gone: the status is only read with POST, so a reference never sits in a URL', async () => {
+      assert.equal(statusModule.GET, undefined);
+      assert.equal(typeof statusModule.POST, 'function');
     });
 
     it('an unknown, malformed or missing reference gets the same 404 with no hint', async () => {

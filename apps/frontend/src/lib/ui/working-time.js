@@ -5,8 +5,8 @@
 // date-format.js) exactly where Decision C32 says that happens: at the moment of showing it, never before.
 import { formatTimeRange } from './date-format.js';
 
-export const DEFAULT_OUTSIDE_HOURS_MESSAGE = 'It is outside working hours. The time count starts at the next opening. Start anyway?';
-const TAIL = ' The time count starts at the next opening. Start anyway?';
+export const DEFAULT_OUTSIDE_HOURS_MESSAGE = 'It is outside working hours. The time count starts at the next opening. Add anyway?';
+const TAIL = ' The time count starts at the next opening. Add anyway?';
 
 const clean = (value) => (typeof value === 'string' ? value.trim().slice(0, 200) : '');
 
@@ -43,4 +43,28 @@ export function outsideHoursMessage(reason) {
     default:
       return DEFAULT_OUTSIDE_HOURS_MESSAGE;
   }
+}
+
+// DEF-08: the form asks about working time before it sends, so outside hours is one dialog, not a confirm and then a 409.
+// These mirror Operations' checkWorkingTime(): Manila date and minute, Core's working intervals (lunch and part-day
+// suspensions already cut out), opening minute counts, closing minute does not. The server still checks on the POST.
+const MANILA_OFFSET_MS = 8 * 60 * 60 * 1000;
+const minutesOf = (hhmm) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+
+/** now (ms) -> { date: 'YYYY-MM-DD', time: 'HH:MM' } in Asia/Manila. */
+export function manilaClock(now = Date.now()) {
+  const iso = new Date(now + MANILA_OFFSET_MS).toISOString();
+  return { date: iso.slice(0, 10), time: iso.slice(11, 16) };
+}
+
+/** Core's is-working-day answer + 'HH:MM' -> { inside, reason }. Throws on an answer it cannot read. */
+export function workingTimeAt(day, time) {
+  if (!day || typeof day.is_working_day !== 'boolean') throw new Error('Unreadable working-day answer');
+  const reason = day.reason && typeof day.reason.code === 'string' ? day.reason : null;
+  if (!day.is_working_day) return { inside: false, reason };
+  const intervals = Array.isArray(day.working_intervals) ? day.working_intervals : [day.window];
+  const minute = minutesOf(time);
+  const inside = intervals.some((w) => w && typeof w.opening_time === 'string' && typeof w.closing_time === 'string'
+    && minute >= minutesOf(w.opening_time) && minute < minutesOf(w.closing_time));
+  return { inside, reason };
 }
