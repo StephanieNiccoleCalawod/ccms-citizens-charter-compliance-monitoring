@@ -17,9 +17,10 @@ import { hasSatisfaction, lowRatingRows, withSatisfactionTab } from '../../lib/u
 import { canViewInsights, insightsScope, updatedLabel } from '../../lib/ui/analytics.js';
 import { PERIODS, buildDashboardTabs, currentHalfYearRange, dashboardAuditCounts } from '../../lib/ui/insights.js';
 import { reconcileServiceSelection, serviceFilterOptions } from '../../lib/ui/service-performance.js';
-import TermPeriodOptions, { useTerms } from '../forms/TermPeriodOptions.js';
+import { useTerms } from '../forms/TermPeriodOptions.js';
+import DashboardFilterPanel, { FIELD, PERIOD_FIELD, PeriodSelect } from './DashboardFilters.js';
 import SearchableSelect from '../forms/SearchableSelect.js';
-import { termPeriodText } from '../../lib/ui/term-period.js';
+import { periodSummary, termPeriodText } from '../../lib/ui/term-period.js';
 import { useAnalytics } from '../../lib/ui/useAnalytics.js';
 import { exportRequestKey, withRequestKey } from '../../lib/ui/dashboard-export.js';
 import DashboardExportMenu from './DashboardExportMenu.js';
@@ -56,7 +57,7 @@ export const TWO_COLUMNS = 'grid items-start gap-4 lg:grid-cols-2';
 function Loading() {
   return (
     <div className="space-y-4" role="status" aria-label="Loading analytics">
-      <div className="grid gap-4 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => <div key={i} className="card h-24 animate-pulse bg-slate-100" />)}
       </div>
       <div className={TWO_COLUMNS}>
@@ -276,8 +277,10 @@ function LiveDashboardAnalytics({ user }) {
   const forecastScopeNote = activeModelOfficeName;
   // Half-year has concrete Manila bounds immediately, before the first analytics answer returns. Other selections
   // use the answer's resolved range; a term has its own source-of-truth range from SMS.
+  const periodInfo = periodSummary(period, { terms: termState.terms, presets: PERIODS });
   const periodRangeText = termText
-    ?? (periodRange.from && periodRange.to ? formatDateRange(periodRange.from, periodRange.to) : formatDateRange(overview?.from, overview?.to));
+    ? periodInfo.range
+    : (periodRange.from && periodRange.to ? formatDateRange(periodRange.from, periodRange.to) : formatDateRange(overview?.from, overview?.to));
 
   return (
     <div
@@ -305,14 +308,13 @@ function LiveDashboardAnalytics({ user }) {
         )}
       />
 
-      <div
-        role="group"
-        aria-label="Dashboard analytics filters"
-        className="flex flex-wrap items-start gap-3"
+      <DashboardFilterPanel
         data-testid="dashboard-filter-area"
+        rangeTestId="dashboard-period-range"
+        summary={{ ...periodInfo, range: periodRangeText }}
       >
         {isCampusRole ? (
-          <div className="w-[200px] max-w-full shrink-0">
+          <div className={FIELD}>
             <label htmlFor="dashboard-office" className="label">Office scope</label>
             <SearchableSelect
               id="dashboard-office"
@@ -325,22 +327,11 @@ function LiveDashboardAnalytics({ user }) {
             />
           </div>
         ) : null}
-
-        <div className="w-[170px] max-w-full shrink-0">
+        <div className={PERIOD_FIELD}>
           <label htmlFor="dashboard-period" className="label">Period</label>
-          <select
-            id="dashboard-period"
-            className="input select-chevron"
-            value={period}
-            onChange={(e) => setPeriod(e.target.value)}
-            data-testid="dashboard-period"
-          >
-            {PERIODS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            <TermPeriodOptions terms={termState.terms} />
-          </select>
-          {periodRangeText ? <p className="mt-1 text-xs text-slate-500" data-testid="dashboard-period-range">{periodRangeText}</p> : null}
+          <PeriodSelect id="dashboard-period" value={period} onChange={setPeriod} presets={PERIODS} terms={termState.terms} summary={periodInfo} data-testid="dashboard-period" />
         </div>
-        <div className="w-[220px] max-w-full shrink-0">
+        <div className={FIELD}>
           <label htmlFor="dashboard-service" className="label">Service</label>
           <SearchableSelect
             id="dashboard-service"
@@ -353,7 +344,7 @@ function LiveDashboardAnalytics({ user }) {
             data-testid="dashboard-service"
           />
         </div>
-      </div>
+      </DashboardFilterPanel>
 
       {refreshError ? (
         <StatusBanner

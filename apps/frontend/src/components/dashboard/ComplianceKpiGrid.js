@@ -98,7 +98,7 @@ export default function ComplianceKpiGrid({ kpis }) {
     );
   }
   return (
-    <div className="grid gap-4 lg:grid-cols-4" data-testid="kpi-grid">
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-testid="kpi-grid">
       {kpis.slice(0, 4).map((k) => (
         <Kpi key={k.key} k={k} />
       ))}

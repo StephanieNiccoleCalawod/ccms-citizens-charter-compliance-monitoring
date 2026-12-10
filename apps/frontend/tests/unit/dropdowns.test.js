@@ -73,6 +73,8 @@ describe('long-label dropdown integrations', () => {
     const css = read('src/app/globals.css');
     assert.match(css, /@utility select-chevron \{\s*@apply min-w-0 appearance-none text-ellipsis/s);
     assert.match(read('src/components/reports/ReportsPage.js'), /id="rf-period" className="input select-chevron"/);
-    assert.match(read('src/components/dashboard/DashboardAnalytics.js'), /id="dashboard-period"[\s\S]{0,120}className="input select-chevron"/);
+    // The Dashboard's Period is the shared PeriodSelect, which draws the same native select.
+    assert.match(read('src/components/dashboard/DashboardAnalytics.js'), /<PeriodSelect id="dashboard-period"/);
+    assert.match(read('src/components/dashboard/DashboardFilters.js'), /className="input select-chevron/);
   });
 });

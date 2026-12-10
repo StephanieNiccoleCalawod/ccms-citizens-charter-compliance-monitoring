@@ -477,7 +477,7 @@ describe('chart quality: responsive, accessible, labelled', () => {
     assert.match(read('src/components/ui/TableShell.js'), /overflow-x-auto/);
     assert.match(read('src/components/charts/Heatmap.js'), /<Table\s/);
     const view = dashboardSource();
-    assert.match(view, /grid gap-4 lg:grid-cols-4/);
+    assert.match(view, /grid gap-4 sm:grid-cols-2 lg:grid-cols-4/);
     assert.match(view, /lg:grid-cols-2/);
   });
 

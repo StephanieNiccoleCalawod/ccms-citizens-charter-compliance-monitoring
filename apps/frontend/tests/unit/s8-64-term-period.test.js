@@ -34,3 +34,20 @@ describe('S8-64 academic-term choices', () => {
     assert.equal(periodSentence(r), '1st Semester, School Year 2026–2027 (August 17 – December 2, 2026)');
   });
 });
+
+describe('dashboard period labels (from the term data, nothing hard-coded)', async () => {
+  const { periodSummary, termShortLabel, termFullLabel } = await import('../../src/lib/ui/term-period.js');
+  const sms = { code: '2026-1S', name: 'A.Y. 2026-2027 First Semester', schoolYear: '2026-2027', from: '2026-08-17', to: '2026-12-22' };
+  it('short for the closed control, full in the list, dates on their own', () => {
+    assert.equal(termShortLabel(sms), 'A.Y. 2026–2027 · 1st Sem');
+    assert.equal(termFullLabel(sms), 'A.Y. 2026–2027 First Semester');
+    assert.deepEqual(periodSummary('term:2026-1S', { terms: [sms] }), { short: 'A.Y. 2026–2027 · 1st Sem', full: 'A.Y. 2026–2027 First Semester', range: 'August 17 – December 22, 2026' });
+  });
+  it('other term names and presets', () => {
+    assert.equal(termShortLabel({ name: '2nd Semester', schoolYear: '2026-2027' }), 'A.Y. 2026–2027 · 2nd Sem');
+    assert.equal(termShortLabel({ name: 'Summer Term', schoolYear: '2026-2027' }), 'A.Y. 2026–2027 · Summer');
+    assert.equal(termShortLabel({ name: 'Special Session', schoolYear: null }), 'Special Session');
+    assert.equal(termFullLabel({ name: '1st Semester', schoolYear: '2026-2027' }), '1st Semester (School Year 2026–2027)');
+    assert.deepEqual(periodSummary('half_year', { presets: [['half_year', 'This half-year']], range: { from: '2026-07-01', to: '2026-12-31' } }), { short: 'This half-year', full: 'This half-year', range: 'July 1 – December 31, 2026' });
+  });
+});

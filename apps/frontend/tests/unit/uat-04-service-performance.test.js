@@ -221,7 +221,7 @@ describe('wiring: the Dashboard gets a Service filter and a per-service performa
     assert.match(dashboard, /currentHalfYearRange\(\)/);
     assert.match(dashboard, /getInsightsOverview\(\{ period, \.\.\.periodRange,/);
     assert.match(dashboard, /formatDateRange\(periodRange\.from, periodRange\.to\)/);
-    assert.match(dashboard, /data-testid="dashboard-period-range"/);
+    assert.match(dashboard, /rangeTestId="dashboard-period-range"/);
   });
 });
 
@@ -301,6 +301,6 @@ describe('wiring: OfficeHeadDashboard gets the Service filter and ServicePerform
     assert.match(ohd, /getInsightsOverview\(\{ period, \.\.\.periodRange,/);
     assert.match(ohd, /getKpis\(\{ period, \.\.\.periodRange,/);
     assert.match(ohd, /formatDateRange\(periodRange\.from, periodRange\.to\)/);
-    assert.match(ohd, /data-testid="office-head-period-range"/);
+    assert.match(ohd, /rangeTestId="office-head-period-range"/);
   });
 });

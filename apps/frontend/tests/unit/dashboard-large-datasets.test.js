@@ -53,9 +53,14 @@ describe('Dashboard filters and compact insight list', () => {
     const filters = dashboard.indexOf('data-testid="dashboard-filter-area"');
     assert.ok(filters > dashboard.indexOf('<DashboardHeader'));
     assert.ok(filters < dashboard.indexOf('<ComplianceKpiGrid'));
-    assert.match(dashboard, /flex flex-wrap items-start gap-3/);
-    assert.match(dashboard, /w-\[200px\][\s\S]*w-\[170px\][\s\S]*w-\[220px\]/);
-    assert.match(dashboard, /data-testid="dashboard-period-range"/);
+    // One filter card (DashboardFilters.js): Office scope, the wider Period, Service; the dates sit in the card's own row.
+    assert.match(dashboard, /<DashboardFilterPanel[\s\S]*dashboard-office[\s\S]*PERIOD_FIELD[\s\S]*dashboard-period[\s\S]*dashboard-service[\s\S]*<\/DashboardFilterPanel>/);
+    assert.match(dashboard, /rangeTestId="dashboard-period-range"/);
+    const panel = read('src/components/dashboard/DashboardFilters.js');
+    assert.match(panel, /aria-label="Dashboard analytics filters"/);
+    assert.doesNotMatch(panel, /Dashboard filters</);
+    assert.match(panel, /flex flex-wrap items-start gap-3/);
+    assert.match(panel, /data-testid=\{rangeTestId\}/);
   });
 
   it('shows the first three ordered insights, keeps the full warning count, and exposes the complete current-filter list in an accessible modal', () => {

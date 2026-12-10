@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { loadTerms, loadTermsResult } from '../../lib/api/terms.js';
-import { termChoices } from '../../lib/ui/term-period.js';
+import { TERM_PREFIX, termChoices, termFullLabel } from '../../lib/ui/term-period.js';
 
 /** The terms for a period selector, read once. `loaded` is false until the answer arrives. */
 export function useTerms() {
@@ -32,8 +32,12 @@ export function useTermsResult() {
  * TERMS_NOT_AVAILABLE, shown by the screen under the selector). Used as-is by ServiceDetailReport.js; the Office
  * Report and Transaction Report forms use the separate, two-dropdown AcademicTermField.js instead.
  */
-export default function TermPeriodOptions({ terms }) {
-  const { terms: termList } = useMemo(() => termChoices(terms), [terms]);
+export default function TermPeriodOptions({ terms, full = false }) {
+  // full: the dashboards list each term by its whole name (without repeating the school year when the name has it).
+  const { terms: termList } = useMemo(
+    () => (full ? { terms: terms.map((t) => ({ value: `${TERM_PREFIX}${t.code}`, label: termFullLabel(t) })) } : termChoices(terms)),
+    [terms, full],
+  );
   return (
     <optgroup label="Academic term" disabled={termList.length === 0}>
       {termList.length ? termList.map((o) => <option key={o.value} value={o.value}>{o.label}</option>) : <option disabled>Not available yet</option>}

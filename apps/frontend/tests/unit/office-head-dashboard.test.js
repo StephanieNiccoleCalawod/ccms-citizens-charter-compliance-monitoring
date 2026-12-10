@@ -174,8 +174,8 @@ describe('CCMS design system alignment across Office Head Dashboard', () => {
     const tabsIdx = dashboard.indexOf('<Tabs');
     const aboutIdx = dashboard.indexOf('<AboutAnalyticsPanel');
     assert.ok(headerIdx >= 0 && filterIdx > headerIdx && kpiIdx > filterIdx && tabsIdx > kpiIdx && aboutIdx > tabsIdx);
-    assert.match(dashboard, /flex flex-wrap items-start gap-3/);
-    assert.match(dashboard, /data-testid="office-head-period-range"/);
+    assert.match(dashboard, /<DashboardFilterPanel/);
+    assert.match(dashboard, /rangeTestId="office-head-period-range"/);
   });
 
   it('uses DM Sans + tabular-nums with zero font-mono across custom Office Head panels', () => {
