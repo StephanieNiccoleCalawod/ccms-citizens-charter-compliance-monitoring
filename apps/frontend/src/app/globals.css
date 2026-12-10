@@ -256,7 +256,9 @@
   @apply px-3 py-2 align-middle text-left font-sans font-semibold not-italic normal-case tracking-normal text-white;
   font-size: 13px;
   line-height: 18px;
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
+  word-break: normal;
+  hyphens: none;
 }
 @utility td {
   @apply px-4 py-2.5 align-middle text-sm font-sans font-normal not-italic leading-snug text-ink;

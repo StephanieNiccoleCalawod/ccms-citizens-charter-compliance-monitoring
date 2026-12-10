@@ -1,12 +1,12 @@
 import StatusBanner from '../../components/feedback/StatusBanner.js';
 import DataTable from '../../components/ui/DataTable.js';
+import DateTimeCell from '../../components/ui/DateTimeCell.js';
 import StatusBadge from '../../components/ui/StatusBadge.js';
-import { formatDateTime } from '../../lib/ui/date-format.js';
 
 const n = (value) => Number(value).toLocaleString('en-PH');
 
 const COLUMNS = [
-  { key: 'at', header: 'Date & time', className: 'tabular-nums', render: (row) => formatDateTime(row.at) || '-' },
+  { key: 'at', header: 'Date & time', render: (row) => <DateTimeCell value={row.at} /> },
   { key: 'processed', header: 'Processed', align: 'right', className: 'tabular-nums font-semibold', render: (row) => n(row.processed) },
   { key: 'added', header: 'Added', align: 'right', className: 'tabular-nums', render: (row) => n(row.added) },
   { key: 'updated', header: 'Updated', align: 'right', className: 'tabular-nums', render: (row) => n(row.updated) },

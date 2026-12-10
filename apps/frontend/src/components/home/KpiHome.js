@@ -4,10 +4,10 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 import { ROLES } from 'ccms-shared/roles';
 import { getAccountNames, getComplaintSummary, getKpis, getOfficeNames, getOfficePendingTransactions } from '../../lib/api/kpis.js';
-import { formatDateTime } from '../../lib/ui/date-format.js';
 import { DEFAULT_PERIOD, HOME_MESSAGES, PERIOD_OPTIONS, failureMessage, groupByFor, officeRows, periodLabel, sortOfficeRows, staffRows, tilesFor } from '../../lib/ui/kpi-home.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
 import DataTable from '../ui/DataTable.js';
+import DateTimeCell from '../ui/DateTimeCell.js';
 import StatCard, { KpiValueSkeleton } from '../ui/StatCard.js';
 import StatusBadge from '../ui/StatusBadge.js';
 import TermPeriodOptions, { useTerms } from '../forms/TermPeriodOptions.js';
@@ -133,7 +133,7 @@ export default function KpiHome({ user }) {
         </StatusBadge>
       ),
     },
-    { key: 'started_at', header: 'Started', className: 'tabular-nums', render: (row) => formatDateTime(row.started_at) },
+    { key: 'started_at', header: 'Started', render: (row) => <DateTimeCell value={row.started_at} /> },
   ];
 
   return (

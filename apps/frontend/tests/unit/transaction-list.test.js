@@ -91,7 +91,8 @@ describe('transaction filters', () => {
     const list = strip(read('src/app/transactions/page.js'));
     // started and ended go through one cell that uses the shared formatter and shows the date over the time
     assert.ok(list.includes('<DateTimeCell value={t.started_at} />') && list.includes('<DateTimeCell value={t.ended_at} />'));
-    assert.ok(list.includes("splitDateTime(formatDateTime(value) || '-')"));
+    assert.ok(list.includes("import DateTimeCell from '../../components/ui/DateTimeCell.js'"));
+    assert.ok(strip(read('src/components/ui/DateTimeCell.js')).includes('formatDateTime(value)'));
     assert.ok(!/toLocale|new Date\(|getTimezoneOffset|Intl\./.test(list));
   });
 });

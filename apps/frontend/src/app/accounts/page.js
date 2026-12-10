@@ -436,7 +436,7 @@ function AccountsManager() {
               <Th>Role</Th>
               <Th>Office</Th>
               <Th>Status</Th>
-              <Th align="right">Actions</Th>
+              <Th align="right" className="whitespace-nowrap">Actions</Th>
             </tr>
           }
         >
@@ -488,6 +488,7 @@ function AccountsManager() {
                     <td className="td">
                       <div className="flex justify-end">
                         <RowActionMenu
+                          vertical
                           label={`Actions for ${account.full_name}`}
                           items={
                             account.is_active

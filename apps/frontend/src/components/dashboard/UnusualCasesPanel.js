@@ -3,12 +3,12 @@
 import CalculationInfo from '../analytics/CalculationInfo.js';
 import { useMemo } from 'react';
 import Link from 'next/link';
-import { formatDateTime } from '../../lib/ui/date-format.js';
 import { buildUnusualEmptyState, filterScopedUnusual, minutesText } from '../../lib/ui/insights.js';
 import { useDashboardTablePagination } from '../../lib/ui/use-dashboard-table-pagination.js';
 import StatusBanner from '../feedback/StatusBanner.js';
 import Card from '../ui/Card.js';
 import DataTable from '../ui/DataTable.js';
+import DateTimeCell from '../ui/DateTimeCell.js';
 import EmptyState from '../ui/EmptyState.js';
 import LoadingState from '../ui/LoadingState.js';
 
@@ -107,7 +107,7 @@ export default function UnusualCasesPanel({
     { key: 'service', header: 'Service', render: (r) => <span className="td-medium">{label(r.service_id, names.services, r.service_code)}</span> },
     { key: 'elapsed', header: 'Took (working time)', align: 'right', render: (r) => <span className="td-num font-semibold">{minutesText(r.elapsed_minutes)}</span> },
     { key: 'limit', header: 'Charter time limit', align: 'right', className: 'tabular-nums', render: (r) => minutesText(r.limit_minutes) },
-    { key: 'ended', header: 'Finished', className: 'tabular-nums', render: (r) => formatDateTime(r.ended_at) },
+    { key: 'ended', header: 'Finished', render: (r) => <DateTimeCell value={r.ended_at} /> },
   ];
 
   const description = (

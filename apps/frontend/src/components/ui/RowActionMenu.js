@@ -11,7 +11,7 @@ const ITEM_CLASS =
   'flex min-h-10 w-full items-center gap-2 px-4 py-2 text-left text-sm hover:bg-slate-50 focus:bg-maroon-50 focus:text-maroon-900 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50';
 
 /**
- * Horizontal three-dot (⋯) menu for table rows, shared by every CCMS table (and, with `vertical`, the kebab
+ * Vertical three-dot (⋮) menu for table rows, shared by every CCMS table (and the kebab
  * menu on a page header, e.g. the Registry page's "History").
  * items: [{ label, onSelect?, href?, icon?, danger?, active?, disabled? }] - an item with `href` renders as a link
  * (for example View), any other item renders as a button that calls `onSelect`. `icon` is an optional small
@@ -19,12 +19,12 @@ const ITEM_CLASS =
  * (for example Settings while the user is on it): it gets `aria-current="page"` and the brand tint.
  * The menu is positioned with `fixed` so the table's overflow clipping never cuts it off.
  * Callers decide which items a user may see; pass an empty list to render nothing.
- * `vertical` draws the dots top to bottom.
+ * `vertical` (default true) draws the dots top to bottom; pass `vertical={false}` for horizontal dots.
  * `trigger` replaces the dots with custom content (with `triggerClassName` for the button), and
  * `buttonRef` lets the caller keep a ref to the trigger, for example to return focus to it.
  * `disabled` disables the trigger itself (for example while a menu action it starts is still running).
  */
-export default function RowActionMenu({ items, label = 'Row actions', vertical = false, trigger = null, triggerClassName = null, buttonRef: externalRef = null, disabled = false, ...triggerProps }) {
+export default function RowActionMenu({ items, label = 'Row actions', vertical = true, trigger = null, triggerClassName = null, buttonRef: externalRef = null, disabled = false, ...triggerProps }) {
   const [pos, setPos] = useState(null); // { top, left } when open
   const ownRef = useRef(null);
   const buttonRef = externalRef ?? ownRef;

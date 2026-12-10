@@ -4,9 +4,9 @@ import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { listComplaintsForStaff } from '../../../lib/api/complaint-handling.js';
 import { STATUS_LABEL } from '../../../lib/ui/complaint-handling.js';
-import { formatDateTime } from '../../../lib/ui/date-format.js';
 import { COMPLAINT_SCOPE_NOTE } from '../../../lib/ui/people-report.js';
 import DataTable from '../../ui/DataTable.js';
+import DateTimeCell from '../../ui/DateTimeCell.js';
 import StatCard, { KpiValueSkeleton } from '../../ui/StatCard.js';
 import StatusBadge from '../../ui/StatusBadge.js';
 
@@ -116,7 +116,7 @@ export default function ComplaintsTab({ complaintsState }) {
                 </div>
               ),
             },
-            { key: 'filed', header: 'Filed', className: 'tabular-nums', render: (row) => formatDateTime(row.created_at) },
+            { key: 'filed', header: 'Filed', render: (row) => <DateTimeCell value={row.created_at} /> },
             { key: 'status', header: 'Status', render: (row) => <StatusCell row={row} /> },
             {
               key: 'action',

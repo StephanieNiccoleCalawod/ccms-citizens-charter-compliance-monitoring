@@ -22,8 +22,7 @@ import { getCachedOffices } from '../../lib/api/catalogue.js';
 import { listCounters } from '../../lib/api/operations.js';
 import { listSelectableServices, listTransactionPage } from '../../lib/api/transactions.js';
 import { NOT_RECORDED_LABEL, outcomeLabel, transactionStatusBadge } from '../../lib/ui/complete-transaction.js';
-import { formatDateTime } from '../../lib/ui/date-format.js';
-import { splitDateTime } from '../../lib/ui/audit-log.js';
+import DateTimeCell from '../../components/ui/DateTimeCell.js';
 import { EMPTY_TX_FILTERS, STATUS_OPTIONS, TRACKING_MAX, emptyMessage, filterErrors, filtersToSearch, hasFilters, listErrorResult, readOnlyFilters, searchToFilters } from '../../lib/ui/transaction-list.js';
 import { TRANSACTION_PAGE_ROLES, isTransactionReadOnly } from '../../lib/auth/permissions.js';
 import { statusLabel } from '../../lib/ui/start-transaction.js';
@@ -35,16 +34,6 @@ const COLUMNS = 8; // DEF-04: no Result column; compliance shows on the detail a
 const READ_ONLY_COLUMNS = COLUMNS - 1; // no Counter column (CC027 / K14)
 const EMPTY_PAGE = { items: [], total: 0, page: 1 };
 
-/** A date and time from the API as two lines (MM/DD/YYYY over the 12-hour time), like the Audit Logs table; "-" when there is none. */
-function DateTimeCell({ value }) {
-  const { date, time } = splitDateTime(formatDateTime(value) || '-');
-  return (
-    <>
-      <span className="block tabular-nums text-ink">{date}</span>
-      {time ? <span className="td-secondary tabular-nums">{time}</span> : null}
-    </>
-  );
-}
 
 /**
  * Role-scoped list: the service decides which rows this person may see; filters, order and paging are all the service's.

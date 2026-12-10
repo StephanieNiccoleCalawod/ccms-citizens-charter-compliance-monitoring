@@ -113,6 +113,23 @@ function SortIcon({ direction }) {
 }
 
 /** Placeholder rows while the first page loads: the same row height and cells as real rows, so nothing jumps when data arrives. */
+// A column without its own width is given this much room (rem) when the table works out how wide it must be.
+const DEFAULT_COLUMN_REM = 9;
+
+/** rem of a column width such as '13rem' or '200px'; anything else (a percentage, none) falls back to the default. */
+function columnRem(width) {
+  const match = typeof width === 'string' ? /^(\d+(?:\.\d+)?)(rem|px)$/.exec(width.trim()) : null;
+  if (!match) return DEFAULT_COLUMN_REM;
+  return match[2] === 'px' ? Number(match[1]) / 16 : Number(match[1]);
+}
+
+/** The narrowest the table may get: its columns' own widths added up (or 35rem). Narrower screens scroll the table sideways instead of squeezing columns into each other. */
+export function tableMinWidth(columns, minWidth = '35rem') {
+  const wanted = columns.reduce((sum, col) => sum + columnRem(col.width), 0);
+  const given = columnRem(minWidth);
+  return `${Math.max(wanted, given)}rem`;
+}
+
 function SkeletonRows({ columns, rows = 4 }) {
   return Array.from({ length: rows }, (_, r) => (
     <tr key={`skeleton-${r}`} className="tr-row" aria-hidden="true">
@@ -205,7 +222,8 @@ export default function DataTable({
 
       <Table
         className="table-fixed"
-        minWidth={minWidth}
+        minWidth={tableMinWidth(columns, minWidth)}
+        colGroup={<colgroup>{columns.map((col) => <col key={col.key || col.header} style={col.width ? { width: col.width } : undefined} />)}</colgroup>}
         busy={loading}
         label={label}
         head={

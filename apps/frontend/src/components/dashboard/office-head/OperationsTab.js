@@ -3,10 +3,10 @@
 import Link from 'next/link';
 import { useCallback, useMemo, useState } from 'react';
 import { deriveLateRiskItemMetrics, minutesText } from '../../../lib/ui/insights.js';
-import { formatDateTime } from '../../../lib/ui/date-format.js';
 import { starterLabels } from '../../../lib/ui/account-position.js';
 import { HOME_MESSAGES, tilesFor } from '../../../lib/ui/kpi-home.js';
 import DataTable from '../../ui/DataTable.js';
+import DateTimeCell from '../../ui/DateTimeCell.js';
 import { KpiValueSkeleton } from '../../ui/StatCard.js';
 import SearchInput from '../../forms/SearchInput.js';
 import StatusBadge from '../../ui/StatusBadge.js';
@@ -116,7 +116,7 @@ export default function OperationsTab({ officeName, pendingState, pendingPage, p
         );
       },
     },
-    { key: 'started_at', header: 'Started', className: 'tabular-nums', render: (row) => formatDateTime(row.started_at) },
+    { key: 'started_at', header: 'Started', render: (row) => <DateTimeCell value={row.started_at} /> },
     { key: 'time_left', header: 'Time Left', align: 'right', render: (row) => <TimeLeftCell risk={riskByTransaction.get(row.transaction_id)} /> },
     { key: 'risk', header: 'Risk Level', render: (row) => <RiskPill risk={riskByTransaction.get(row.transaction_id)} /> },
     { key: 'status', header: 'Status', render: (row) => <StatusPill row={row} risk={riskByTransaction.get(row.transaction_id)} /> },

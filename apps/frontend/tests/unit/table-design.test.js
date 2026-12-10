@@ -40,7 +40,7 @@ describe('the shared design tokens', () => {
     assert.match(css, /@utility table-head \{\s*@apply bg-table-head;/);
     const th = /@utility th \{\s*@apply ([^;]+);/.exec(css)[1];
     for (const token of ['px-3', 'py-2', 'align-middle', 'font-sans', 'font-semibold', 'normal-case', 'text-white']) assert.ok(th.split(/\s+/).includes(token), token);
-    assert.match(css, /@utility th \{[^}]*font-size:\s*13px;[^}]*line-height:\s*18px;[^}]*overflow-wrap:\s*anywhere;/);
+    assert.match(css, /@utility th \{[^}]*font-size:\s*13px;[^}]*line-height:\s*18px;[^}]*overflow-wrap:\s*normal;/);
     assert.match(css, /--text-table-head:\s*0\.8125rem;/);
     assert.doesNotMatch(th, /border/, 'header cells have no borders, so no white lines show between the columns');
   });
@@ -300,8 +300,9 @@ describe('System-wide table typography standardization', () => {
 
   it('keeps timestamps regular + tabular and emphasizes primary row identifiers consistently', () => {
     const tx = read('src/app/transactions/page.js');
-    assert.match(tx, /<span className="block tabular-nums text-ink">\{date\}<\/span>/);
-    assert.match(tx, /<span className="td-secondary tabular-nums">\{time\}<\/span>/);
+    const cell = read('src/components/ui/DateTimeCell.js');
+    assert.match(cell, /text-sm font-normal tabular-nums text-ink">\{date\}<\/span>/);
+    assert.match(cell, /td-secondary block whitespace-nowrap tabular-nums">\{time\}<\/span>/);
     assert.doesNotMatch(tx, /<span className="block font-semibold text-slate-900">\{officeName\(t\)\}/);
 
     const logs = read('src/app/logs/page.js');

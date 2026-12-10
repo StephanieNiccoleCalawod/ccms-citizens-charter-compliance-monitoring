@@ -207,7 +207,7 @@ describe('reports menu and screens', () => {
     assert.match(page, /label: 'Delete', danger: true/);
     assert.match(page, /<ConfirmDialog/);
     assert.match(page, /header: 'Generated'/);
-    assert.match(page, /formatDateTime\(r\.generated_at\)/);
+    assert.match(page, /<DateTimeCell value=\{r\.generated_at\} \/>/);
     assert.match(page, /resetListToFirstPage\(\)/);
     assert.match(read('src\/components\/reports\/ReportView.js'), /resetReportsListToFirstPage\(true\)/);
     assert.match(read('src\/components\/reports\/ReportView.js'), /resetReportsListToFirstPage\(\);/);

@@ -17,6 +17,7 @@ import { FieldError, RequiredMark } from '../forms/Field.js';
 import FilterBar from '../forms/FilterBar.js';
 import Button from '../ui/Button.js';
 import Checkbox from '../ui/Checkbox.js';
+import DateTimeCell from '../ui/DateTimeCell.js';
 import DataTable from '../ui/DataTable.js';
 import StatusBadge from '../ui/StatusBadge.js';
 
@@ -163,10 +164,10 @@ export default function ComplaintsPage({ user, setPageBack }) {
     { key: 'reference', header: 'Reference', width: '13rem', render: (c) => <DataTable.TruncatedCell text={c.reference} className="tabular-nums" /> },
     ...(ownOffice ? [] : [{ key: 'office', header: 'Office', width: '13rem', className: 'break-words', render: (c) => officeName.get(c.office_id) ?? '-' }]),
     { key: 'category', header: 'Category', width: '13rem', className: 'break-words', render: (c) => c.category_label },
-    { key: 'filed', header: 'Filed', width: '10rem', className: 'tabular-nums', render: (c) => formatDateTime(c.created_at) },
-    { key: 'due', header: 'Due', width: '10rem', className: 'tabular-nums', render: (c) => <span className={c.overdue ? 'font-semibold text-red-700' : ''}>{dueText(c)}</span> },
+    { key: 'filed', header: 'Filed', width: '9rem', render: (c) => <DateTimeCell value={c.created_at} /> },
+    { key: 'due', header: 'Due', width: '9rem', render: (c) => <DateTimeCell text={dueText(c)} className={c.overdue ? 'font-semibold text-red-700' : ''} /> },
     { key: 'status', header: 'Status', width: '12rem', render: (c) => <span className="inline-flex flex-wrap items-center gap-y-1"><Status status={c.status} /><Overdue show={c.overdue} /></span> },
-    { key: 'open', header: <span className="sr-only">Actions</span>, width: '5rem', align: 'right', render: (c) => <button type="button" className="row-action" onClick={() => open(c)} disabled={opening} aria-label={`Open complaint ${c.reference}`}>Open</button> },
+    { key: 'open', header: <span className="sr-only">Actions</span>, width: '5rem', align: 'right', render: (c) => <button type="button" className="row-action" onClick={() => open(c)} disabled={opening} aria-label={`View complaint ${c.reference}`}>View</button> },
   ];
   const filtered = Boolean(filters.officeId || filters.status || filters.overdue);
 
