@@ -18,14 +18,15 @@ describe('DEF-08 Tier 1 confirms that were missing', () => {
   });
   it('each action goes through notify.confirm', () => {
     const uses = {
-      'src/components/transactions/StartTransactionForm.js': 'notify.confirm({ ...CONFIRM.addTransaction(past.enabled), onConfirm: () => sendStart(body) })',
+      'src/components/transactions/StartTransactionForm.js': 'notify.confirm({ ...CONFIRM.addTransaction(false), onConfirm: () => sendStart(body) })',
+      'src/components/transactions/StartTransactionForm.js#past': 'notify.confirm({ ...CONFIRM.addTransaction(true), onConfirm: () => sendStart(body) })',
       'src/components/transactions/TransactionDetail.js': 'notify.confirm({ ...CONFIRM.resume(), onConfirm: confirmResume })',
       'src/components/reports/ReportView.js': 'notify.confirm({ ...CONFIRM.publish(), onConfirm: publish })',
       'src/app/accounts/page.js': 'notify.confirm({ ...CONFIRM.reactivateAccount(account.full_name), onConfirm: () => reactivate(account) })',
       'src/app/offices/page.js': 'notify.confirm({ ...CONFIRM.reactivateOffice(office.office_name), onConfirm: () => setActive(office, true) })',
       'src/app/settings/Counters.js': 'notify.confirm({ ...CONFIRM.reactivateCounter(counter.label), onConfirm: () => setActive(counter, true) })',
     };
-    for (const [file, call] of Object.entries(uses)) assert.ok(read(file).includes(call), file);
+    for (const [file, call] of Object.entries(uses)) assert.ok(read(file.split('#')[0]).includes(call), file);
     assert.equal(read('src/components/reports/ReportView.js').split('notify.confirm({ ...CONFIRM.publish()').length - 1, 2, 'both Publish buttons ask');
   });
   it('counters report the result in the dialog', () => {

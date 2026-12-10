@@ -21,10 +21,13 @@ const SERVICE = { service_id: SVC, service_code: 'CLR-001', service_name: 'Issua
 const STANDARD = { standard_id: 's1', duration_days: 0, duration_hours: 1, duration_minutes: 0, service_code: 'CLR-001', service_name: 'Issuance of Clearance', office_id: OFFICE, office_code: 'CAMP-ADMIN', office_name: 'Admin', classification: 'SIMPLE', allowed_client_types: ['STUDENT', 'ALUMNI', 'EMPLOYEE', 'EXTERNAL'] };
 const created = (body) => ({ transaction_id: TID, tracking_no: 'CAMP-ADMIN-20261210-0001', status: 'IN_PROGRESS', service_name: 'Issuance of Clearance', office_name: 'Admin', client_type: body.client_type, started_at: '2026-12-10T01:00:00.000Z', standard_duration_days: 0, standard_duration_hours: 1, standard_duration_minutes: 0, client_has_email: !body.client_has_no_email, client_email: body.client_email ?? null });
 
-async function open(browser, { answer, path: start = '/transactions/new' } = {}) {
+const IN_HOURS = { is_working_day: true, window: { opening_time: '00:00', closing_time: '23:59' }, working_intervals: [{ opening_time: '00:00', closing_time: '23:59' }] };
+const HOLIDAY = { is_working_day: false, window: null, working_intervals: [], reason: { code: 'HOLIDAY', description: 'Rizal Day' } };
+
+async function open(browser, { answer, hours = () => [200, IN_HOURS], path: start = '/transactions/new' } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1200, height: 1500 } });
   const page = await ctx.newPage();
-  const log = { posts: [], unmocked: [] };
+  const log = { posts: [], unmocked: [], hourChecks: [] };
   await page.route('**/api/**', async (r) => {
     const req = r.request();
     const p = new URL(req.url()).pathname;
@@ -33,6 +36,7 @@ async function open(browser, { answer, path: start = '/transactions/new' } = {})
     if (p === `/api/catalogue/services/${SVC}/standard`) return json(r, 200, STANDARD);
     if (p === `/api/catalogue/services/${SVC}`) return json(r, 200, { service: SERVICE, standards: [STANDARD], documents: [] });
     if (p === '/api/operations/transactions' && req.method() === 'GET') return json(r, 200, { items: [], page: 1, page_size: 20, total: 0 });
+    if (p === '/api/calendar/is-working-day') { log.hourChecks.push(new URL(req.url()).searchParams.get('officeId')); const [st, body] = hours(); return json(r, st, body); }
     if (p === '/api/operations/settings') return json(r, 200, { hold_enabled: true, counters_enabled: false, version: 1 });
     if (p === '/api/operations/transactions' && req.method() === 'POST') {
       const body = JSON.parse(req.postData() || '{}');
@@ -112,6 +116,41 @@ async function submitAdd(page) {
       ok('DEF-08 modal over modal: Esc closes only the confirm; the form stays open with what was typed', (await page.locator('#start-service').count()) === 1 && (await page.locator('#start-email-none').isChecked()) && log.posts.length === 0);
       await page.waitForTimeout(200);
       ok('DEF-08 modal over modal: focus is back inside the Add transaction modal', await page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]'))));
+      await ctx.close();
+    }
+    // DEF-08 (PM 12/10): outside working hours is ONE dialog, "Add transaction outside working hours?" with "Add anyway".
+    {
+      const { ctx, page, log } = await open(browser, { hours: () => [200, HOLIDAY] });
+      await fillBasics(page);
+      await page.locator('#start-email-none').check();
+      await page.getByRole('button', { name: 'Add transaction', exact: true }).click();
+      await page.getByTestId('result-confirm').waitFor({ timeout: 10000 });
+      const title = (await page.getByTestId('result-title').innerText()).trim();
+      const body = await page.getByTestId('result-modal').innerText();
+      ok('DEF-08 outside hours: Core is asked about the service office', log.hourChecks.length === 1 && log.hourChecks[0] === OFFICE);
+      ok('DEF-08 outside hours: one dialog titled "Add transaction outside working hours?"', title === 'Add transaction outside working hours?' && log.posts.length === 0);
+      ok('DEF-08 outside hours: it says why (holiday) and offers Add anyway', body.includes('Today is a holiday (Rizal Day).') && (await page.getByTestId('result-confirm').innerText()).trim() === 'Add anyway');
+      await shot(page, 'def08-outside-hours-one-dialog');
+      await page.getByTestId('result-confirm').dblclick();
+      await page.getByTestId('result-action').waitFor({ timeout: 30000 });
+      ok('DEF-08 outside hours: one POST, sent with confirmOutsideHours, and no second warning', log.posts.length === 1 && log.posts[0].confirmOutsideHours === true && /Transaction added/.test(await page.getByTestId('result-modal').innerText()));
+      await ctx.close();
+    }
+    // Core cannot answer: the plain confirm, then the server's 409 still brings up the warning (the old two-step, as a fallback only).
+    {
+      const answer = (r, body) => (body.confirmOutsideHours === true ? json(r, 201, created(body)) : json(r, 409, { error: { code: 'OUTSIDE_WORKING_TIME', message: 'Outside', details: { reason: { code: 'NON_WORKING_DAY' } } } }));
+      const { ctx, page, log } = await open(browser, { answer, hours: () => [503, { error: { code: 'CALENDAR_UNAVAILABLE', message: 'down' } }] });
+      await fillBasics(page);
+      await page.locator('#start-email-none').check();
+      await page.getByRole('button', { name: 'Add transaction', exact: true }).click();
+      await page.getByTestId('result-confirm').waitFor({ timeout: 10000 });
+      ok('DEF-08 Core down: falls back to "Add transaction?"', (await page.getByTestId('result-title').innerText()).trim() === 'Add transaction?');
+      await page.getByTestId('result-confirm').click();
+      const warn = page.getByRole('alertdialog', { name: 'Add transaction outside working hours?' });
+      await warn.waitFor({ timeout: 10000 });
+      await warn.getByRole('button', { name: 'Add anyway' }).click();
+      await page.getByTestId('result-action').waitFor({ timeout: 30000 });
+      ok('DEF-08 Core down: the 409 warning has the same title and the retry is one more POST with confirmOutsideHours', log.posts.length === 2 && log.posts[1].confirmOutsideHours === true);
       await ctx.close();
     }
   } finally {

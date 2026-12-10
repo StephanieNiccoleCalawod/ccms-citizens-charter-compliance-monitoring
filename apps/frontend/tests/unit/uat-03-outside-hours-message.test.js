@@ -87,9 +87,9 @@ describe('outsideHoursMessage (UAT-03)', () => {
 describe('wiring: StartTransactionForm shows the server reason, not only the fixed sentence (UAT-03)', () => {
   const src = read('src/components/transactions/StartTransactionForm.js');
 
-  it('imports the helper and builds the dialog message from the kept reason', () => {
-    assert.match(src, /import \{ outsideHoursMessage \} from '\.\.\/\.\.\/lib\/ui\/working-time\.js';/);
-    assert.match(src, /message=\{outsideHoursMessage\(outsideDraft\?\.reason\)\}/);
+  it('builds the dialog message from the kept reason (DEF-08: through CONFIRM.addOutsideHours, which uses outsideHoursMessage)', () => {
+    assert.match(src, /message=\{CONFIRM\.addOutsideHours\(outsideDraft\?\.reason\)\.message\}/);
+    assert.match(read('src/lib/ui/tier1-confirm.js'), /message: outsideHoursMessage\(reason\)/);
   });
 
   it('keeps the 409 answer\'s details.reason alongside the draft body instead of discarding it', () => {

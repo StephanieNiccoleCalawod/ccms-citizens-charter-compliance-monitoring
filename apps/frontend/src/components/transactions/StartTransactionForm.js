@@ -17,6 +17,7 @@ import ConfirmDialog from '../dialogs/ConfirmDialog.js';
 import { classificationLabel } from '../../lib/api/catalogue.js';
 import { getServiceStandardAsOf, listRecordsOnDate } from '../../lib/api/backdate.js';
 import { getSettings, listCounters } from '../../lib/api/operations.js';
+import { checkWorkingNow } from '../../lib/api/working-time.js';
 import { getServiceDetail, getServiceStandard, listOpenTransactions, listSelectableServices, postTransaction } from '../../lib/api/transactions.js';
 import { getCachedMe } from '../../lib/api/account.js';
 import { extraAccessKeys, hasExtraAccess } from '../../lib/ui/access.js';
@@ -31,7 +32,6 @@ import { getQueueBoard } from '../../lib/api/queue.js';
 import { queueWaitText, ticketPickerOptions } from '../../lib/ui/queue.js';
 import { formatDate, formatDateTime } from '../../lib/ui/date-format.js';
 import { officeName } from '../../lib/ui/names.js';
-import { outsideHoursMessage } from '../../lib/ui/working-time.js';
 import {
   EMAIL_CHOICES,
   EMAIL_MAX,
@@ -432,7 +432,29 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
     }
     const body = withBackdate({ ...buildStartBody({ form, countersEnabled }), ...registryBody(form.client_type, registry) }, past);
     // DEF-08 Tier 1: ask first. The body is fixed now; the confirm runs once, and sendStart keeps its own in-flight guard.
-    notify.confirm({ ...CONFIRM.addTransaction(past.enabled), onConfirm: () => sendStart(body) });
+    // A past transaction is never checked against working time (the server skips it too), so it goes straight to its confirm.
+    if (past.enabled) {
+      notify.confirm({ ...CONFIRM.addTransaction(true), onConfirm: () => sendStart(body) });
+      return;
+    }
+    // Outside working hours is one dialog ("Add anyway"), not "Add transaction?" and then a second warning. Core answers
+    // for the office now; if it cannot, the plain confirm is shown and the server's 409 still brings up the warning.
+    // Only the ref guards the short check: disabling the button would drop its focus, and the confirm returns focus there.
+    submittingRef.current = true;
+    let hours = null;
+    try {
+      const officeId = selected?.office_id ?? standard.data?.office_id ?? null;
+      hours = officeId ? await checkWorkingNow(officeId) : null;
+    } catch {
+      hours = null;
+    } finally {
+      submittingRef.current = false;
+    }
+    if (hours && !hours.inside) {
+      notify.confirm({ ...CONFIRM.addOutsideHours(hours.reason), onConfirm: () => sendStart({ ...body, confirmOutsideHours: true }) });
+      return;
+    }
+    notify.confirm({ ...CONFIRM.addTransaction(false), onConfirm: () => sendStart(body) });
   }
 
   async function sendStart(body) {
@@ -1023,8 +1045,8 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
       </div>
       <ConfirmDialog
         open={outsideDraft !== null}
-        title="Add outside working hours"
-        message={outsideHoursMessage(outsideDraft?.reason)}
+        title="Add transaction outside working hours?"
+        message={CONFIRM.addOutsideHours(outsideDraft?.reason).message}
         confirmLabel="Add anyway"
         busyLabel="Adding…"
         busy={submitting}
