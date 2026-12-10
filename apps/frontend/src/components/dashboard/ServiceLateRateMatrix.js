@@ -141,7 +141,7 @@ export default function ServiceLateRateMatrix({
             {filterButtons.map((opt) => {
               const selected = filter === opt.value;
               const unselectedStyle = opt.flagged && model.counts.flagged > 0
-                ? 'border-[#F3C5C5] bg-[#FDF2F2] text-pup-maroon hover:border-pup-maroon hover:bg-[#F8EEEE]'
+                ? 'border-pup-maroon-subtle bg-pup-maroon-light text-pup-maroon hover:border-pup-maroon hover:bg-pup-maroon-light'
                 : 'border-[#E2E8F0] bg-[#F4F5F8] text-[#55637A] hover:border-slate-300 hover:bg-white hover:text-[#202938]';
               return (
                 <button
@@ -166,7 +166,7 @@ export default function ServiceLateRateMatrix({
           <ul className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-label="Risk legend" data-testid="service-risk-legend">
             {SERVICE_RISK_LEGEND.map((item) => (
               <li key={item.key} className="inline-flex items-center gap-2 font-sans text-xs text-[#55637A]">
-                <span aria-hidden="true" className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-xs border text-[10px] font-bold ${item.swatch}`}>
+                <span aria-hidden="true" className={`inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-xs border text-xs font-bold ${item.swatch}`}>
                   {item.mark}
                 </span>
                 <span>{item.label}</span>
@@ -213,7 +213,7 @@ export default function ServiceLateRateMatrix({
                   key={row.office_id}
                   data-testid="service-office-row"
                   data-flagged={hasFlagged ? 'true' : 'false'}
-                  className={`flex flex-col rounded-xl border p-4 transition-colors ${hasFlagged ? 'border-[#F3C5C5] bg-[#FFFDFD]' : 'border-[#E2E8F0] bg-white'
+                  className={`flex flex-col rounded-xl border p-4 transition-colors ${hasFlagged ? 'border-pup-maroon-subtle bg-[#FFFDFD]' : 'border-[#E2E8F0] bg-white'
                     }`}
                 >
                   <div className="flex items-start justify-between gap-2 pb-3">
@@ -221,21 +221,21 @@ export default function ServiceLateRateMatrix({
                     {hasFlagged ? (
                       <span
                         data-testid="office-status-badge"
-                        className="inline-flex shrink-0 items-center rounded-md border border-[#F3C5C5] bg-[#F8EEEE] px-2 py-0.5 font-sans text-[11px] font-semibold text-pup-maroon"
+                        className="inline-flex shrink-0 items-center rounded-md border border-pup-maroon-subtle bg-pup-maroon-light px-2 py-0.5 font-sans text-xs font-semibold text-pup-maroon"
                       >
                         {row.flagged_count} flagged
                       </span>
                     ) : row.low_volume ? (
                       <span
                         data-testid="office-status-badge"
-                        className="inline-flex shrink-0 items-center rounded-md border border-[#E2E8F0] bg-[#F4F5F8] px-2 py-0.5 font-sans text-[11px] font-semibold text-[#55637A]"
+                        className="inline-flex shrink-0 items-center rounded-md border border-[#E2E8F0] bg-[#F4F5F8] px-2 py-0.5 font-sans text-xs font-semibold text-[#55637A]"
                       >
                         Low volume
                       </span>
                     ) : (
                       <span
                         data-testid="office-status-badge"
-                        className="inline-flex shrink-0 items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-sans text-[11px] font-semibold text-emerald-700"
+                        className="inline-flex shrink-0 items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 font-sans text-xs font-semibold text-emerald-700"
                       >
                         On track
                       </span>
@@ -255,7 +255,7 @@ export default function ServiceLateRateMatrix({
                           data-risk={card.risk}
                           title={`${card.service_name} (${card.completed} completed, ${card.late} late)`}
                           aria-label={`${card.service_name}: ${card.label}, ${card.completed} completed`}
-                          className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon focus-visible:ring-offset-1 ${style.card} ${isSelected ? 'border-pup-maroon ring-2 ring-[#FFDF00] ring-offset-1' : ''
+                          className={`flex w-full cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-left transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon focus-visible:ring-offset-1 ${style.card} ${isSelected ? 'border-pup-maroon ring-2 ring-gold ring-offset-1' : ''
                             }`}
                         >
                           <span className={`min-w-0 font-sans text-xs font-medium leading-snug ${style.codeText}`}>

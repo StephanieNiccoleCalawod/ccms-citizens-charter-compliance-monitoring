@@ -229,7 +229,7 @@ export default function OperationsTab({ officeName, pendingState, pendingPage, p
           {additionalTiles.map((tile) => (
             <div key={tile.key} className="flex flex-col justify-between gap-1 rounded-xl border border-line bg-surface-muted/60 p-4">
               <div className="flex items-start justify-between gap-2">
-                <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{tile.label}</p>
+                <p className="text-xs font-semibold text-ink-muted">{tile.label}</p>
                 {METRIC_INFO[tile.key] ? (
                   <span
                     title={METRIC_INFO[tile.key]}

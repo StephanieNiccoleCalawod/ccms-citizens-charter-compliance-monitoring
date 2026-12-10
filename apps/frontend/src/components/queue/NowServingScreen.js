@@ -244,7 +244,7 @@ export default function NowServingScreen() {
             <BrandMark size={48} />
           </div>
           <ConnectionBadge status="unavailable" />
-          <h1 className="mt-4 font-serif text-2xl text-[#242424]">Unable to load queue display</h1>
+          <h1 className="mt-4 text-2xl font-semibold text-[#242424]">Unable to load queue display</h1>
           <p className="mt-2 text-sm text-neutral-600">
             Queue synchronization is temporarily unavailable. Reconnecting automatically…
           </p>
@@ -295,11 +295,11 @@ export default function NowServingScreen() {
                 <span className="text-[10px] xl:text-[11px] font-bold uppercase tracking-wider text-neutral-600">
                   PUP Quezon City · Public Queue Display
                 </span>
-                <span className="inline-flex items-center rounded-md border border-[#F3C5C5] bg-[#FDF2F2] px-2 py-0.5 text-[10px] font-bold tracking-wide text-pup-maroon">
+                <span className="inline-flex items-center rounded-md border border-pup-maroon-subtle bg-pup-maroon-light px-2 py-0.5 text-[10px] font-bold tracking-wide text-pup-maroon">
                   {currentCode}
                 </span>
               </div>
-              <h1 className="truncate font-serif text-xl uppercase leading-tight tracking-tight text-pup-maroon sm:text-2xl xl:text-[28px]">
+              <h1 className="truncate text-xl font-bold uppercase leading-tight tracking-tight text-pup-maroon sm:text-2xl xl:text-[28px]">
                 {officeName}
               </h1>
             </div>

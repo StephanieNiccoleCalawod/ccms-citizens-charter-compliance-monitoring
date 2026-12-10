@@ -10,6 +10,9 @@ export const BUTTON_VARIANTS = Object.freeze({
   outline: 'btn-outline',
   ghost: 'btn-ghost',
   danger: 'btn-danger',
+  // Save is the one green button (the intentional exception to the maroon brand): use it for every action that saves or
+  // persists a change. `success` is kept as an alias so older call sites still render the same green.
+  save: 'btn-save',
   success: 'btn-success',
   link: 'btn-link',
 });
@@ -27,9 +30,9 @@ export function buttonClasses({ variant = 'primary', size = 'md', className = ''
  * The one CCMS button.
  *   <Button onClick={save}>Save</Button>
  *   <Button variant="secondary" size="sm" leadingIcon={<PlusIcon />}>Add step</Button>
- *   <Button type="submit" form="office-form" variant="success" loading={busy} loadingLabel="Saving…">Save</Button>
+ *   <Button type="submit" form="office-form" variant="save" loading={busy} loadingLabel="Saving…">Save</Button>
  *   <Button href="/transactions/new">Add transaction</Button>
- * `variant` is one of primary, secondary, outline, ghost, danger, success, link; `size` is sm, md (default), lg or icon.
+ * `variant` is one of primary, secondary, outline, ghost, danger, save (green, saves only), success (alias of save), link; `size` is sm, md (default), lg or icon.
  * Pass `variant={null}` with a className only to keep an existing class (SubmitButton's className prop).
  */
 export default function Button({

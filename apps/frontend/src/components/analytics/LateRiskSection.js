@@ -68,18 +68,18 @@ export function LateRiskModelSummary({ model }) {
           <div className="grid grid-cols-3 gap-2 text-center">
             <div className="rounded-lg border border-emerald-300 bg-emerald-50/70 px-2 py-2">
               <span className="block font-sans text-xs font-bold text-emerald-800">✓ Low</span>
-              <span className="mt-0.5 block font-sans text-[11px] tabular-nums text-emerald-800">&lt; {medPct}%</span>
+              <span className="mt-0.5 block font-sans text-xs tabular-nums text-emerald-800">&lt; {medPct}%</span>
             </div>
-            <div className="rounded-lg border border-[#E5B53A] bg-[#FFFBEB] px-2 py-2">
+            <div className="rounded-lg border border-gold bg-[#FFFBEB] px-2 py-2">
               <span className="block font-sans text-xs font-bold text-[#92400E]">! Medium</span>
-              <span className="mt-0.5 block font-sans text-[11px] tabular-nums text-[#92400E]">
+              <span className="mt-0.5 block font-sans text-xs tabular-nums text-[#92400E]">
                 {medPct}%&ndash;{Math.max(medPct, highPct - 1)}%
               </span>
               <span className="sr-only">Medium from {percent(model.thresholds.medium)}</span>
             </div>
             <div className="rounded-lg border border-red-300 bg-red-50 px-2 py-2">
               <span className="block font-sans text-xs font-bold text-red-800">▲ High</span>
-              <span className="mt-0.5 block font-sans text-[11px] tabular-nums text-red-800">&ge; {highPct}%</span>
+              <span className="mt-0.5 block font-sans text-xs tabular-nums text-red-800">&ge; {highPct}%</span>
               <span className="sr-only">High from {percent(model.thresholds.high)}</span>
             </div>
           </div>
@@ -153,7 +153,7 @@ function RiskScorePill({ row, showProbability }) {
       <StatusBadge variant={lvl.toLowerCase()} className="tabular-nums">
         {LEVEL_LABEL[lvl] ?? lvl}{prob}
       </StatusBadge>
-      {row.rule_based ? <span className="text-[11px] text-[#55637A]">Based on Charter limit</span> : null}
+      {row.rule_based ? <span className="text-xs text-[#55637A]">Based on Charter limit</span> : null}
     </span>
   );
 }
@@ -259,7 +259,7 @@ export function LateRiskDetailDrawer({
               data-testid="late-risk-drawer-service"
               className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4"
             >
-              <span className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+              <span className="block font-sans text-xs font-semibold text-[#64748B]">
                 Citizen&rsquo;s Charter Service
               </span>
               <p className="mt-1 break-words font-sans text-sm font-bold leading-snug text-[#202938]">
@@ -268,11 +268,11 @@ export function LateRiskDetailDrawer({
 
               <div className="mt-3 grid grid-cols-1 gap-3 border-t border-[#E2E8F0] pt-3 text-xs sm:grid-cols-2">
                 <div>
-                  <span className="block font-sans text-[11px] text-[#64748B]">Assigned Processor</span>
+                  <span className="block font-sans text-xs text-[#64748B]">Assigned Processor</span>
                   <span className="mt-0.5 block font-sans font-semibold text-[#202938]">{processorLabel}</span>
                 </div>
                 <div>
-                  <span className="block font-sans text-[11px] text-[#64748B]">Submitted</span>
+                  <span className="block font-sans text-xs text-[#64748B]">Submitted</span>
                   <span className="mt-0.5 block tabular-nums font-semibold text-[#202938]">{submittedLabel}</span>
                 </div>
               </div>
@@ -283,7 +283,7 @@ export function LateRiskDetailDrawer({
               aria-label="Deadline summary"
               data-testid="late-risk-drawer-sla"
               className={`rounded-xl border p-4 ${isOverdue
-                ? 'border-[#F3C5C5] bg-[#FDF2F2]/75'
+                ? 'border-pup-maroon-subtle bg-pup-maroon-light/75'
                 : 'border-[#E2E8F0] bg-white'
                 }`}
             >
@@ -328,31 +328,31 @@ export function LateRiskDetailDrawer({
 
               <div className="mt-3.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                 <div className="rounded-lg border border-[#E2E8F0] bg-white p-2.5">
-                  <span className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                  <span className="block font-sans text-xs font-semibold text-[#64748B]">
                     Charter Limit
                   </span>
                   <span className="mt-1 block tabular-nums text-xs font-bold text-[#202938] sm:text-sm">
                     {m.limitText}
                   </span>
-                  <span className="mt-0.5 block tabular-nums text-[10px] text-[#64748B]">
+                  <span className="mt-0.5 block tabular-nums text-xs text-[#64748B]">
                     {m.limitMinutes ? `(${m.limitMinutes.toLocaleString('en-PH')} min)` : `(${m.limitSubtext})`}
                   </span>
                 </div>
 
                 <div className="rounded-lg border border-[#E2E8F0] bg-white p-2.5">
-                  <span className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                  <span className="block font-sans text-xs font-semibold text-[#64748B]">
                     Working time elapsed
                   </span>
                   <span className="mt-1 block tabular-nums text-xs font-bold text-[#202938] sm:text-sm">
                     {m.elapsedText}
                   </span>
-                  <span className="mt-0.5 block tabular-nums text-[10px] text-[#64748B]">
+                  <span className="mt-0.5 block tabular-nums text-xs text-[#64748B]">
                     {m.elapsedMinutes != null ? `(${m.elapsedMinutes.toLocaleString('en-PH')} min)` : m.elapsedSubtext}
                   </span>
                 </div>
 
                 <div className="rounded-lg border border-[#E2E8F0] bg-white p-2.5">
-                  <span className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#55637A]">
+                  <span className="block font-sans text-xs font-semibold text-[#55637A]">
                     Working time left
                   </span>
                   <span
@@ -361,7 +361,7 @@ export function LateRiskDetailDrawer({
                   >
                     {minsLeft === null ? '—' : minutesText(minsLeft)}
                   </span>
-                  <span className="mt-0.5 block font-sans text-[10px] text-[#55637A]">
+                  <span className="mt-0.5 block font-sans text-xs text-[#55637A]">
                     {isOverdue ? 'Past time limit' : minsLeft === 0 ? 'Time limit reached' : minsLeft === null ? 'Not available' : 'Within time limit'}
                   </span>
                 </div>
@@ -370,7 +370,7 @@ export function LateRiskDetailDrawer({
 
             {/* 4. Processing Milestones */}
             <section aria-label="Processing milestones" data-testid="late-risk-drawer-milestones">
-              <h3 className="font-sans text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+              <h3 className="font-sans text-xs font-semibold text-[#64748B]">
                 Processing Milestones
               </h3>
 
@@ -411,8 +411,8 @@ export function LateRiskDetailDrawer({
                         <p className={`font-sans text-xs font-bold leading-snug ${titleClass}`}>
                           {step.title}
                         </p>
-                        <p className="mt-0.5 text-[11px] font-semibold text-[#55637A]">{stateLabel}</p>
-                        <p className={`mt-0.5 tabular-nums text-[11px] ${subClass}`}>
+                        <p className="mt-0.5 text-xs font-semibold text-[#55637A]">{stateLabel}</p>
+                        <p className={`mt-0.5 tabular-nums text-xs ${subClass}`}>
                           {step.subtitle}
                         </p>
                       </div>
@@ -508,7 +508,7 @@ export function LateRiskTable({
                   Overdue
                 </StatusBadge>
               ) : (
-                <span className="font-sans text-[11px] text-[#55637A]">Within time limit</span>
+                <span className="font-sans text-xs text-[#55637A]">Within time limit</span>
               )}
             </div>
             <div
@@ -539,7 +539,7 @@ export function LateRiskTable({
             <span className={`block td-num font-semibold ${breached ? 'text-red-700' : 'text-ink'}`}>
               {mins.toLocaleString('en-PH')} min
             </span>
-            <span className={`block font-sans text-[11px] ${breached ? 'font-semibold text-red-700' : 'text-[#55637A]'}`}>
+            <span className={`block font-sans text-xs ${breached ? 'font-semibold text-red-700' : 'text-[#55637A]'}`}>
               {breached ? 'Past time limit' : `${minutesText(mins)} left`}
             </span>
           </div>
@@ -553,7 +553,7 @@ export function LateRiskTable({
       align: 'right',
       render: (row) => {
         if (!row.can_open) {
-          return <span className="font-sans text-[11px] text-[#64748B]">View only</span>;
+          return <span className="font-sans text-xs text-[#64748B]">View only</span>;
         }
         const isHigh = row.level === 'HIGH';
         const actionMode = isHigh ? 'escalate' : 'inspect';
@@ -563,7 +563,7 @@ export function LateRiskTable({
             data-testid={`late-risk-action-${actionMode}`}
             onClick={() => onSelectAction?.(row, actionMode)}
             className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 font-sans text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon ${isHigh
-              ? 'border-[#F3C5C5] bg-[#FDF2F2] text-pup-maroon hover:bg-[#F8EEEE]'
+              ? 'border-pup-maroon-subtle bg-pup-maroon-light text-pup-maroon hover:bg-pup-maroon-light'
               : 'border-[#E2E8F0] bg-white text-[#202938] hover:bg-[#F8FAFC]'
               }`}
           >

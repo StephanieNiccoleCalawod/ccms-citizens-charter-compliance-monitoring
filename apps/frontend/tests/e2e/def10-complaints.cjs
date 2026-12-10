@@ -121,11 +121,18 @@ async function fileOne(page) {
       ok('C: too many tries shows a calm wait message', true);
 
       // DEF-10 D: recovery.
-      ok('D: the form says a citizen without an email cannot recover', /did not give an email when you filed/.test(await page.getByTestId('complaint-recover-no-email').innerText()));
+      ok('D: the status page no longer shows the recovery form', (await page.getByTestId('complaint-recover-form').count()) === 0);
+      await page.getByRole('link', { name: 'Forgot your reference number?' }).click();
+      await page.getByTestId('complaint-recover-form').waitFor();
+      ok('D: the link opens the recovery page', new URL(page.url()).pathname === '/complaint/recover');
+      ok('D: the page says a citizen without an email cannot recover', /did not provide an email address when filing/.test(await page.getByTestId('complaint-recover-no-email').innerText()));
+      ok('D: no error is shown before the person types', (await page.locator('#r-email-error').count()) === 0 && (await page.locator('#r-email').getAttribute('aria-invalid')) === 'false');
+      await page.getByRole('button', { name: 'Send reference number' }).click();
+      ok('D: an empty send shows the email error and sends nothing', (await page.locator('#r-email-error').count()) === 1 && !log.posts.some((b) => 'email' in b));
       await page.locator('#r-email').fill('  ana@example.com ');
-      await page.getByRole('button', { name: 'Send reference numbers' }).click();
+      await page.getByRole('button', { name: 'Send reference number' }).click();
       await page.getByTestId('complaint-recover-sent').waitFor();
-      ok('D: the server message shows as it is', (await page.getByTestId('complaint-recover-sent').innerText()) === 'If any complaints were filed with this email, we have sent the reference numbers.');
+      ok('D: the same generic sentence shows, never the server text', (await page.getByTestId('complaint-recover-sent').innerText()).trim() === 'If your email address is associated with a complaint, your reference number will be sent to your inbox.');
       ok('D: only the trimmed email is sent', log.posts.some((b) => b.email === 'ana@example.com' && Object.keys(b).length === 1));
       await shot(page, 'def10d-recovery');
       ok('no unmocked API call', log.unmocked.length === 0);

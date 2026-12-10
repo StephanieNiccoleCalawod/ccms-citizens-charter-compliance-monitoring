@@ -50,7 +50,7 @@ export function buildRatingSlipHtml({ formattedCode, plainLink, qrDataUrl }) {
         width: 100%;
         background: #ffffff;
         color: #0f172a;
-        font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+        font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
       }

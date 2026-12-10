@@ -39,7 +39,7 @@ function CalendarContent() {
     <AppShell
       title={active.label}
       subtitle={active.subtitle}
-      eyebrow={<span className="text-xs font-bold uppercase tracking-wider text-slate-500">Calendar</span>}
+      eyebrow={<span className="text-xs font-semibold text-slate-500">Calendar</span>}
     >
       {(user) => <CalendarManager user={user} tab={tab} setTab={setTab} />}
     </AppShell>

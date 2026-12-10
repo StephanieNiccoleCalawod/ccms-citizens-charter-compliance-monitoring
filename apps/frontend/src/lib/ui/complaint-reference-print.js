@@ -13,7 +13,7 @@ export function buildReferenceSheetHtml({ reference, filedOn = '', statusUrl = '
     <title>Complaint reference ${escapeHtml(reference)}</title>
     <style>
       @page { size: portrait; margin: 18mm; }
-      body { font-family: 'DM Sans', Arial, sans-serif; color: #111827; margin: 0; }
+      body { font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #111827; margin: 0; }
       h1 { font-size: 20px; margin: 0 0 4px; }
       .sub { font-size: 13px; color: #374151; margin: 0 0 20px; }
       .box { border: 2px solid #92400e; border-radius: 8px; padding: 16px 20px; }

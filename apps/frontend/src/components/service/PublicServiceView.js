@@ -23,21 +23,28 @@ export default function PublicServiceView({ service, embedded = false, onClose }
   const hasNoFee = !service.fees || /^(none|no fee)$/i.test(service.fees.trim());
   const headerChip = 'rounded-full bg-slate-100 px-3.5 py-1.5 text-sm font-medium text-slate-700';
   return (
-    <div className="space-y-6">
-    <header className="relative border-y-2 border-[#971121] bg-white px-6 py-6 sm:px-8">
-      {onClose ? (
+    <div className="relative">
+    {onClose ? (
+      // Sticky, zero-height strip: the close button stays pinned to the top-right of the modal while the details scroll under it.
+      <div className="sticky top-0 z-20 flex h-0 justify-end">
         <button
           type="button"
           onClick={onClose}
           aria-label="Close service requirements"
-          className="absolute right-5 top-5 inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 bg-white text-2xl font-semibold leading-none text-[#971121] transition hover:border-[#971121]/30 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#971121]"
+          title="Close"
+          className="mr-4 mt-4 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-control border border-line bg-surface text-pup-maroon shadow-md transition hover:border-pup-maroon/30 hover:bg-maroon-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon focus-visible:ring-offset-2 sm:mr-5 sm:mt-5"
         >
-          <span aria-hidden="true">×</span>
+          <svg aria-hidden="true" viewBox="0 0 20 20" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="m5 5 10 10M15 5 5 15" />
+          </svg>
         </button>
-      ) : null}
+      </div>
+    ) : null}
+    <div className="space-y-6">
+    <header className="relative border-y-2 border-[#971121] bg-white px-6 py-6 sm:px-8">
       <div className={onClose ? 'pr-12' : ''}>
         <p className="text-base font-medium text-slate-600">{service.office_name}</p>
-        <Title className="mt-1 break-words font-serif text-2xl font-bold leading-tight text-[#86111C] sm:text-3xl">{service.service_name}</Title>
+        <Title className="mt-1 break-words text-2xl font-semibold leading-tight tracking-tight text-[#86111C] sm:text-3xl">{service.service_name}</Title>
         <div className="mt-4 flex flex-wrap gap-2.5">
           <StatusBadge variant={service.classification}>{classificationLabel(service.classification)} transaction</StatusBadge>
           <span className={hasNoFee ? 'badge-success' : headerChip}>{hasNoFee ? 'No fee' : service.fees}</span>
@@ -112,6 +119,7 @@ export default function PublicServiceView({ service, embedded = false, onClose }
           </div>
         </dl>
       </section>
+    </div>
     </div>
     </div>
   );

@@ -6,9 +6,9 @@ import PublicHeader from '../layout/PublicHeader.js';
 import PageBack from '../ui/PageBack.js';
 import ErrorBanner from '../feedback/ErrorBanner.js';
 import StatusBadge from '../ui/StatusBadge.js';
-import { getComplaintStatus, recoverReferences } from '../../lib/api/complaints.js';
+import { getComplaintStatus } from '../../lib/api/complaints.js';
 import { formatDateTime } from '../../lib/ui/date-format.js';
-import { RECOVERY_NO_EMAIL, REFERENCE_PLACEHOLDER, STATUS_WAIT, normalizeReference, referenceError, referenceFromHash, statusLabel } from '../../lib/ui/complaints.js';
+import { RECOVER_PATH, REFERENCE_PLACEHOLDER, STATUS_WAIT, normalizeReference, referenceError, referenceFromHash, statusLabel } from '../../lib/ui/complaints.js';
 
 const NOT_FOUND = 'We could not find a complaint with that reference number. Check the number and try again.';
 const FAILED = 'Something went wrong. Please try again in a few minutes.';
@@ -62,12 +62,18 @@ export default function ComplaintStatus() {
           <PageBack href="/complaint" data-testid="complaint-status-back-link">Back to complaint</PageBack>
         </div>
         <form className="card space-y-4 p-6" onSubmit={(event) => { event.preventDefault(); check(ref); }} noValidate data-testid="complaint-status-form">
-          <h1 className="text-xl font-bold text-maroon-950">Check the status of a complaint</h1>
+          <h1 className="title-section text-pup-maroon">Check the status of a complaint</h1>
           <div>
             <label htmlFor="s-ref" className="label">Reference number</label>
-            <input id="s-ref" className="input font-code" value={ref} onChange={(event) => setRef(event.target.value)} placeholder={REFERENCE_PLACEHOLDER} autoComplete="off" spellCheck={false} aria-invalid={Boolean(problem)} aria-describedby={problem ? 's-ref-error' : 's-ref-help'} />
-            <p id="s-ref-help" className="mt-1 text-xs text-slate-500">Capital or small letters, with or without hyphens.</p>
-            {problem ? <p id="s-ref-error" className="mt-1 text-xs text-red-700">{problem}</p> : null}
+            {/* The error (and red border) appear only after a check was tried; typing a valid reference clears it. */}
+            <input id="s-ref" className="input font-code" value={ref} onChange={(event) => { setRef(event.target.value); if (problem && !referenceError(event.target.value)) setProblem(''); }} placeholder={REFERENCE_PLACEHOLDER} autoComplete="off" spellCheck={false} aria-invalid={Boolean(problem)} aria-describedby={problem ? 's-ref-error s-ref-help' : 's-ref-help'} />
+            <p id="s-ref-help" className="mt-1.5 text-[13px] text-ink-muted">Capital or small letters, with or without hyphens.</p>
+            {problem ? <p id="s-ref-error" role="alert" className="mt-1 text-[13px] font-medium text-red-700">{problem}</p> : null}
+            <p className="mt-2 text-right">
+              <Link href={RECOVER_PATH} className="rounded-sm text-[13px] font-medium text-pup-maroon underline-offset-2 hover:underline focus:outline-none focus-visible:underline focus-visible:ring-2 focus-visible:ring-pup-maroon focus-visible:ring-offset-2" data-testid="complaint-forgot-reference-link">
+                Forgot your reference number?
+              </Link>
+            </p>
           </div>
           <button type="submit" className="btn-primary" disabled={state.kind === 'loading'} aria-busy={state.kind === 'loading' || undefined}>{state.kind === 'loading' ? 'Checking…' : 'Check status'}</button>
           {found ? (
@@ -79,18 +85,18 @@ export default function ComplaintStatus() {
               {detailed ? (
                 <dl className="grid gap-3 text-sm sm:grid-cols-2">
                   <div>
-                    <dt className="text-xs font-semibold uppercase tracking-wide text-slate-600">Filed</dt>
+                    <dt className="text-xs font-semibold text-slate-600">Filed</dt>
                     <dd className="text-ink" data-testid="complaint-status-filed">{formatDateTime(found.filed_at) || '-'}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs font-semibold uppercase tracking-wide text-slate-600">Due</dt>
+                    <dt className="text-xs font-semibold text-slate-600">Due</dt>
                     <dd className="text-ink" data-testid="complaint-status-due">{found.due_at ? formatDateTime(found.due_at) : 'Not set yet'}</dd>
                   </div>
                 </dl>
               ) : null}
               {detailed && found.reply ? (
                 <section aria-labelledby="complaint-reply-heading" className="rounded-lg border border-line bg-white p-4" data-testid="complaint-status-reply">
-                  <h2 id="complaint-reply-heading" className="text-sm font-bold text-ink">Reply from the office</h2>
+                  <h2 id="complaint-reply-heading" className="text-sm font-semibold text-ink">Reply from the office</h2>
                   <p className="mt-2 whitespace-pre-line break-words text-sm text-ink">{found.reply}</p>
                 </section>
               ) : null}
@@ -100,52 +106,8 @@ export default function ComplaintStatus() {
           {state.kind === 'error' ? <ErrorBanner message={state.message} /> : null}
           <p className="text-sm"><Link href="/complaint" className="btn-link">File a complaint</Link></p>
         </form>
-        <RecoveryForm />
       </main>
     </div>
   );
 }
 
-// DEF-10 D: "Send my reference number again". The answer is always the server's same sentence, whether or not anything was found.
-function RecoveryForm() {
-  const [email, setEmail] = useState('');
-  const [state, setState] = useState({ kind: 'idle' }); // idle | sending | sent | invalid | error
-  const busy = useRef(false);
-
-  async function submit(event) {
-    event.preventDefault();
-    if (busy.current) return;
-    if (!email.trim()) { setState({ kind: 'invalid', message: 'Enter a valid email.' }); return; }
-    busy.current = true;
-    setState({ kind: 'sending' });
-    try {
-      const answer = await recoverReferences(email);
-      setState({ kind: 'sent', message: answer?.message ?? '' });
-    } catch (failure) {
-      if (failure?.status === 400) setState({ kind: 'invalid', message: failure.details?.email ?? 'Enter a valid email.' });
-      else if (failure?.status === 429) setState({ kind: 'error', message: STATUS_WAIT });
-      else setState({ kind: 'error', message: failure?.message || FAILED });
-    } finally {
-      busy.current = false;
-    }
-  }
-
-  return (
-    <form className="card space-y-4 p-6" onSubmit={submit} noValidate data-testid="complaint-recover-form" aria-labelledby="recover-heading">
-      <div>
-        <h2 id="recover-heading" className="text-lg font-bold text-maroon-950">Send my reference number again</h2>
-        <p className="mt-1 text-sm text-slate-700">Enter the email you gave when you filed the complaint.</p>
-        <p className="mt-1 text-sm text-slate-700" data-testid="complaint-recover-no-email">{RECOVERY_NO_EMAIL}</p>
-      </div>
-      <div>
-        <label htmlFor="r-email" className="label">Email</label>
-        <input id="r-email" type="email" className="input" maxLength={254} autoComplete="email" value={email} onChange={(event) => { setEmail(event.target.value); if (state.kind === 'invalid') setState({ kind: 'idle' }); }}
-          aria-invalid={state.kind === 'invalid'} aria-describedby={state.kind === 'invalid' ? 'r-email-error' : undefined} />
-        {state.kind === 'invalid' ? <p id="r-email-error" className="mt-1 text-xs text-red-700">{state.message}</p> : null}
-      </div>
-      <button type="submit" className="btn-secondary" disabled={state.kind === 'sending'} aria-busy={state.kind === 'sending' || undefined}>{state.kind === 'sending' ? 'Sending…' : 'Send reference numbers'}</button>
-      {state.kind === 'sent' ? <p className="text-sm text-slate-800" role="status" data-testid="complaint-recover-sent">{state.message}</p> : null}
-      {state.kind === 'error' ? <ErrorBanner message={state.message} /> : null}
-    </form>
-  );
-}

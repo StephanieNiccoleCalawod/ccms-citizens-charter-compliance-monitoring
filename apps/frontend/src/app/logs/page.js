@@ -296,7 +296,7 @@ function AuditLog() {
                           {ROLE_LABELS[event.actor_role] ? <span className="mt-1 block"><RoleBadge role={event.actor_role} /></span> : roleLabel ? <span className="td-secondary">{roleLabel}</span> : null}
                         </td>
                         <td className="td">
-                          <span className="badge-tag max-w-full text-[11px] tracking-wide">{event.action || '-'}</span>
+                          <span className="badge-tag max-w-full text-xs tracking-wide">{event.action || '-'}</span>
                         </td>
                         <td className="td">
                           {subject ? (
@@ -360,11 +360,11 @@ function AuditLog() {
                             </dl>
                             <div className="grid gap-4 md:grid-cols-2">
                               <section aria-label="Before" className="rounded-lg border border-line bg-white p-4">
-                                <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-ink-muted">Before</h3>
+                                <h3 className="mb-2 text-xs font-semibold text-ink-muted">Before</h3>
                                 <AuditValue node={auditValueTree(event.before_value)} />
                               </section>
                               <section aria-label="After" className="rounded-lg border border-line bg-white p-4">
-                                <h3 className="mb-2 text-[11px] font-bold uppercase tracking-wider text-ink-muted">After</h3>
+                                <h3 className="mb-2 text-xs font-semibold text-ink-muted">After</h3>
                                 <AuditValue node={auditValueTree(event.after_value)} />
                               </section>
                             </div>

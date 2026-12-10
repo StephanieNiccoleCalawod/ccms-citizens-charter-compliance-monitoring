@@ -160,8 +160,26 @@ describe('complaint pages', () => {
     assert.doesNotMatch(page, /useSearchParams|status\?ref=|toQuery/);
     assert.match(page, /history\.replaceState/);
     assert.match(page, /REFERENCE_PLACEHOLDER/);
-    assert.match(page, /Send my reference number again/);
+    assert.match(page, /Forgot your reference number\?/);
+    assert.match(page, /href=\{RECOVER_PATH\}/);
+    assert.doesNotMatch(page, /RecoveryForm|recoverReferences/, 'the recovery form is no longer on the status page');
+  });
+  it('DEF-10 D: the recovery page has the back link, mail icon, copy, one generic answer, and no duplicate sends', () => {
+    const page = read('components/complaints/ComplaintRecover.js') + read('app/complaint/recover/page.js');
+    const ui = read('lib/ui/complaints.js');
+    assert.match(ui, /RECOVER_PATH = '\/complaint\/recover'/);
+    assert.match(page, /href=\{STATUS_PATH\}[^>]*>Back to check status</);
+    assert.match(page, /Recover your reference number/);
+    assert.match(page, /We&apos;ll send your reference number to that email\./);
+    assert.match(page, /placeholder="Enter your email address"/);
+    assert.match(page, /btn-primary[^>]*>[\s\S]*'Send reference number'/);
     assert.match(page, /RECOVERY_NO_EMAIL/);
+    assert.match(page, /\{RECOVERY_SENT\}/, 'the same sentence for every accepted request');
+    assert.doesNotMatch(page, /answer\?\.message|state\.message\}<\/p>\s*\) : null\}\s*\{state\.kind === 'sent'/, 'the server text is not echoed');
+    assert.match(page, /if \(busy\.current\) return;/, 'a second click while sending does nothing');
+    assert.match(page, /status === 429/, 'the rate limit answer is kept');
+    assert.match(page, /touched \? recoveryEmailError\(email\) : ''/, 'no error before the person interacts');
+    assert.match(ui, /RECOVERY_SENT = 'If your email address is associated with a complaint, your reference number will be sent to your inbox\.'/);
     for (const p of ['components/complaints/ComplaintForm.js', 'components/complaints/ReferenceNotice.js', 'lib/api/complaints.js']) assert.doesNotMatch(read(p), /status\?ref=|toQuery\(\{ ref/, p);
     assert.doesNotMatch(read('lib/api/complaints.js') + page, /console\.(log|info|warn|error)/, 'DEF-10 F: the reference is never logged by the page');
   });

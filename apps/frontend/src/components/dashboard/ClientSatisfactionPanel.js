@@ -24,7 +24,7 @@ export default function ClientSatisfactionPanel({ ratings = [], loading = false,
             <span className="font-semibold">{starsText(r.average)}</span>
             {r.low ? (
               <span
-                className="inline-flex items-center gap-1 rounded-full border border-[#CBD5E1] bg-[#F8FAFC] px-2 py-0.5 font-sans text-[11px] font-medium text-[#55637A]"
+                className="inline-flex items-center gap-1 rounded-full border border-[#CBD5E1] bg-[#F8FAFC] px-2 py-0.5 font-sans text-xs font-medium text-[#55637A]"
                 data-testid="satisfaction-low-pill"
               >
                 <span aria-hidden="true">☆</span>

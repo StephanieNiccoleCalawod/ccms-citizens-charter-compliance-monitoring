@@ -129,7 +129,7 @@ export default function ServiceForm({ id, form, setForm, errors, offices, isNew,
 
   const describe = (name) => (fieldError(name) ? `${id}-${name}-error` : undefined);
   const invalid = (name) => (fieldError(name) ? true : undefined);
-  const legendClass = 'mb-1 block text-xs font-semibold uppercase tracking-wide text-slate-500';
+  const legendClass = 'mb-1 block text-xs font-semibold text-slate-500';
 
   return (
     <form id={id} ref={formRef} onSubmit={submit} noValidate className="space-y-5">
@@ -196,7 +196,7 @@ export default function ServiceForm({ id, form, setForm, errors, offices, isNew,
               Service abbreviation
               <RequiredMark />
               {suggested ? (
-                <span className="ml-2 rounded bg-gold-400/30 px-1.5 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-maroon-800" data-testid="abbr-suggested">
+                <span className="ml-2 rounded bg-gold/30 px-1.5 py-0.5 text-xs font-semibold normal-case tracking-normal text-maroon-800" data-testid="abbr-suggested">
                   Suggested
                 </span>
               ) : null}

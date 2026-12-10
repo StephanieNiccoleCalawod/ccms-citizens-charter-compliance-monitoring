@@ -55,7 +55,7 @@ function Counts({ added, updated, invalid }) {
     <dl className="grid grid-cols-3 gap-3">
       {items.map(([label, value, tone]) => (
         <div key={label} className="rounded-card border border-line bg-white px-4 py-3">
-          <dt className="text-xs font-bold uppercase tracking-wide text-slate-500">{label}</dt>
+          <dt className="text-xs font-semibold text-slate-500">{label}</dt>
           <dd className={`mt-1 text-2xl font-bold tabular-nums ${tone}`}>{n(value)}</dd>
         </div>
       ))}
@@ -276,7 +276,7 @@ export default function ImportPanel({ open, onClose, demo, onImported }) {
             <UploadIcon className="mx-auto h-10 w-10 text-slate-400" />
             <p className="mt-3 font-semibold text-slate-900">Upload your file</p>
             <p className="mt-1 text-sm text-slate-600">Drag and drop your file here</p>
-            <p className="my-2 text-xs font-semibold uppercase tracking-wide text-slate-400">or</p>
+            <p className="my-2 text-xs font-semibold text-slate-400">or</p>
             <Button variant="secondary" onClick={() => inputRef.current?.click()} disabled={busy}>Browse Files</Button>
             <p className="mt-3 text-xs text-slate-500">CSV or XLSX &bull; Maximum {formatBytes(MAX_FILE_BYTES)} &bull; Up to {n(MAX_RECORDS)} records</p>
           </div>

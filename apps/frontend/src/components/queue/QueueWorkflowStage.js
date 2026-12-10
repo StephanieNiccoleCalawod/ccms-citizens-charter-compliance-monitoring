@@ -23,14 +23,14 @@ export default function QueueWorkflowStage({
         <div className="flex min-w-0 items-start gap-2.5">
           <span
             aria-hidden="true"
-            className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-pup-maroon font-sans text-[11px] font-bold text-white"
+            className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-pup-maroon font-sans text-xs font-bold text-white"
           >
             {stage}
           </span>
           {icon}
           <div className="min-w-0 flex-1">
             {eyebrow ? (
-              <span className="block font-sans text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+              <span className="block font-sans text-xs font-semibold text-[#64748B]">
                 {eyebrow}
               </span>
             ) : null}

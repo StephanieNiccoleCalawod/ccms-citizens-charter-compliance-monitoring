@@ -378,7 +378,7 @@ export function OfficesManager() {
           data-testid="office-qr-print-sheet"
         >
           <BrandMark size={72} />
-          <p className="mt-4 text-xs font-semibold uppercase tracking-widest text-slate-500">{BRAND.campus}</p>
+          <p className="mt-4 text-xs font-semibold text-slate-500">{BRAND.campus}</p>
           <h1 className="mt-2 text-2xl font-bold text-slate-900">{qrOffice.office_name}</h1>
           <p className="mt-1 text-sm text-slate-700 font-semibold tabular-nums">{qrOffice.office_code}</p>
           <p className="mt-4 max-w-md text-sm text-slate-700">

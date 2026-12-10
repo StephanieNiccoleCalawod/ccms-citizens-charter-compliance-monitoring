@@ -75,7 +75,21 @@ export const NO_EMAIL_CAUTION = 'If you leave your email blank, we cannot send y
 export const OTHERS_GUIDANCE = 'Do not include personal details of other people.';
 export const NO_EMAIL_WARNING = 'No email was given, so we cannot send you updates. Your reference number is the only way to check this complaint online. Save it now. It usually cannot be recovered.';
 export const EMAIL_FAILED = 'We could not send the email. Write this number down.';
-export const RECOVERY_NO_EMAIL = 'If you did not give an email when you filed, we cannot send the reference number again.';
+export const RECOVERY_NO_EMAIL = 'If you did not provide an email address when filing your complaint, email recovery will not be available.';
+
+// DEF-10 D: reference number recovery has its own page, reached from "Forgot your reference number?" on the status page.
+export const RECOVER_PATH = '/complaint/recover';
+export const STATUS_PATH = '/complaint/status';
+// Shown after every accepted request, whatever the server found, so the page never reveals whether an email is on file.
+export const RECOVERY_SENT = 'If your email address is associated with a complaint, your reference number will be sent to your inbox.';
+export const EMAIL_INVALID = 'Enter a valid email address.';
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** '' when the email looks like an address, otherwise the message to show (the server still decides). */
+export function recoveryEmailError(text) {
+  const value = String(text ?? '').trim();
+  return value && value.length <= 254 && EMAIL_SHAPE.test(value) ? '' : EMAIL_INVALID;
+}
 export const STATUS_WAIT = 'Please wait and try again.';
 
 /**

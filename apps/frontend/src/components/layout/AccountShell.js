@@ -167,12 +167,12 @@ export default function AccountShell({ title, subtitle, eyebrow, breadcrumb, hea
 
   function renderNavItem(item) {
     const active = item.href === activeHref;
-    const itemClassName = `group relative flex h-[38px] w-full items-center rounded-lg px-3.5 text-sm font-medium transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:ring-offset-2 focus-visible:ring-offset-maroon-900 ${
+    const itemClassName = `group relative flex h-[38px] w-full items-center rounded-lg px-3.5 text-sm font-medium transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-pup-maroon ${
       active ? 'bg-pup-maroon-active font-semibold text-white shadow-sm' : 'text-white/90 hover:bg-pup-maroon-active/60 hover:text-white'
     }`;
     return (
       <Link href={item.href} aria-current={active ? 'page' : undefined} onClick={() => setMenuOpen(false)} className={itemClassName}>
-        {active && <span className="absolute left-1 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-gold-400" aria-hidden="true" />}
+        {active && <span className="absolute left-1 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-full bg-gold" aria-hidden="true" />}
         <span className="truncate">{item.label}</span>
       </Link>
     );
@@ -186,15 +186,15 @@ export default function AccountShell({ title, subtitle, eyebrow, breadcrumb, hea
         id="account-sidebar"
         aria-label="Account settings sidebar"
         onScroll={(e) => { activeSidebarScrollTop = e.currentTarget.scrollTop; }}
-        className={`font-sans fixed inset-y-0 left-0 z-40 w-72 shrink-0 overflow-y-auto bg-maroon-900 text-white transition-transform duration-200 md:transition-none motion-reduce:transition-none md:sticky md:top-0 md:z-auto md:h-screen md:translate-x-0 md:visible md:self-start ${
+        className={`font-sans fixed inset-y-0 left-0 z-40 w-72 shrink-0 overflow-y-auto bg-pup-maroon text-white transition-transform duration-200 md:transition-none motion-reduce:transition-none md:sticky md:top-0 md:z-auto md:h-screen md:translate-x-0 md:visible md:self-start ${
           menuOpen ? 'visible translate-x-0' : 'invisible -translate-x-full'
         }`}
       >
-        <div className="flex h-16 shrink-0 items-center gap-3 border-b border-white/10 bg-maroon-900 px-4">
+        <div className="flex h-16 shrink-0 items-center gap-3 border-b border-white/10 bg-pup-maroon px-4">
           <BrandMark size={36} />
           <div className="min-w-0">
             <p className="truncate text-xs font-bold leading-tight tracking-tight text-white">{BRAND.campus}</p>
-            <p className="truncate text-[10px] font-semibold leading-tight text-[#E5B53A] mt-0.5">Account Settings</p>
+            <p className="truncate text-xs font-semibold leading-tight text-gold mt-0.5">Account Settings</p>
           </div>
         </div>
 
@@ -210,7 +210,7 @@ export default function AccountShell({ title, subtitle, eyebrow, breadcrumb, hea
                     onClick={() => setSettingsOpen((v) => !v)}
                     aria-expanded={open}
                     aria-controls={`account-group-${group.id}`}
-                    className="mb-2 flex w-full items-center justify-between rounded-md px-3.5 py-1 text-[10px] font-bold uppercase leading-4 tracking-[0.12em] text-[#E5B53A] hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:ring-offset-2 focus-visible:ring-offset-maroon-900"
+                    className="mb-2 flex w-full items-center justify-between rounded-md px-3.5 py-1 text-xs font-semibold leading-4 text-gold hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-pup-maroon"
                   >
                     {group.title.toUpperCase()}
                     <svg aria-hidden="true" viewBox="0 0 20 20" className={`h-3.5 w-3.5 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -218,7 +218,7 @@ export default function AccountShell({ title, subtitle, eyebrow, breadcrumb, hea
                     </svg>
                   </button>
                 ) : (
-                  <p className="mb-2 px-3.5 text-[10px] font-bold uppercase leading-4 tracking-[0.12em] text-[#E5B53A]">{group.title.toUpperCase()}</p>
+                  <p className="mb-2 px-3.5 text-xs font-semibold leading-4 text-gold">{group.title.toUpperCase()}</p>
                 )}
                 {open ? (
                   <ul id={`account-group-${group.id}`} className="space-y-0.5">
@@ -238,7 +238,7 @@ export default function AccountShell({ title, subtitle, eyebrow, breadcrumb, hea
                             onClick={() => setOpenSubgroups((prev) => ({ ...prev, [segment.groupKey]: !subOpen }))}
                             aria-expanded={subOpen}
                             aria-controls={panelId}
-                            className="flex h-[38px] w-full items-center justify-between rounded-lg px-3.5 text-left text-sm font-medium text-white/90 transition-all duration-150 hover:bg-pup-maroon-active/60 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:ring-offset-2 focus-visible:ring-offset-maroon-900"
+                            className="flex h-[38px] w-full items-center justify-between rounded-lg px-3.5 text-left text-sm font-medium text-white/90 transition-all duration-150 hover:bg-pup-maroon-active/60 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-pup-maroon"
                           >
                             <span className="truncate">{segment.label}</span>
                             <svg aria-hidden="true" viewBox="0 0 20 20" className={`h-3.5 w-3.5 shrink-0 transition-transform duration-200 motion-reduce:transition-none ${subOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -260,7 +260,7 @@ export default function AccountShell({ title, subtitle, eyebrow, breadcrumb, hea
           })}
 
           <div>
-            <p className="mb-2 px-3.5 text-[10px] font-bold uppercase leading-4 tracking-[0.12em] text-[#E5B53A]">ACCOUNT ACTIONS</p>
+            <p className="mb-2 px-3.5 text-xs font-semibold leading-4 text-gold">ACCOUNT ACTIONS</p>
             <ul className="space-y-0.5">
               <li>
                 <button
@@ -271,7 +271,7 @@ export default function AccountShell({ title, subtitle, eyebrow, breadcrumb, hea
                     signOutControl.request();
                   }}
                   disabled={signOutControl.busy}
-                  className="flex h-[38px] w-full items-center rounded-lg px-3.5 text-left text-sm font-medium text-white/90 transition-all duration-150 hover:bg-pup-maroon-active/60 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-gold-400 focus-visible:ring-offset-2 focus-visible:ring-offset-maroon-900 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="flex h-[38px] w-full items-center rounded-lg px-3.5 text-left text-sm font-medium text-white/90 transition-all duration-150 hover:bg-pup-maroon-active/60 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-pup-maroon disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {signOutControl.busy ? 'Signing out…' : 'Sign out'}
                 </button>

@@ -24,7 +24,7 @@ const CARD_TONE = Object.freeze({
     count: 'text-[#78350F]',
   },
   high: {
-    card: 'border-[#F3C5C5] bg-[#FDF2F2]',
+    card: 'border-pup-maroon-subtle bg-pup-maroon-light',
     dot: 'bg-red-700',
     bar: 'bg-red-600',
     title: 'text-[#991B1B]',
@@ -33,7 +33,7 @@ const CARD_TONE = Object.freeze({
 });
 
 const FALLBACK_TONE = Object.freeze({
-  card: 'border-[#F3C5C5] bg-[#F8EEEE]',
+  card: 'border-pup-maroon-subtle bg-pup-maroon-light',
   dot: 'bg-pup-maroon',
   bar: 'bg-pup-maroon',
   title: 'text-pup-maroon-dark',
@@ -166,7 +166,7 @@ export default function LateRiskPanel({ lateRisk, loading = false, actionHref = 
                       <span>{c.label} chance</span>
                     </span>
                     <div className="mt-1.5 flex items-baseline gap-1.5">
-                      <span className={`font-sans text-2xl font-bold tabular-nums ${tone.count}`}>
+                      <span className={`font-sans text-metric font-bold tabular-nums ${tone.count}`}>
                         {n(c.count)}
                       </span>
                       <span className="font-sans text-xs text-[#55637A]">

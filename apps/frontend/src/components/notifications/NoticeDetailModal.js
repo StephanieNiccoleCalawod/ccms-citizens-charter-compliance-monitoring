@@ -37,8 +37,8 @@ export default function NoticeDetailModal({ item, onClose, onDelete }) {
           </span>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="rounded-full px-2 py-0.5 text-[0.65rem] font-bold uppercase tracking-wide" style={{ backgroundColor: `${look.color}1A`, color: look.text }}>{KIND_LABEL[item.kind] ?? item.kind}</span>
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[0.65rem] font-bold uppercase tracking-wide text-slate-600">Read</span>
+              <span className="rounded-full px-2 py-0.5 text-[0.65rem] font-semibold" style={{ backgroundColor: `${look.color}1A`, color: look.text }}>{KIND_LABEL[item.kind] ?? item.kind}</span>
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[0.65rem] font-semibold text-slate-600">Read</span>
             </div>
             <h2 className="mt-1 text-lg font-bold text-slate-900">{look.label}</h2>
             {when ? <p className="mt-0.5 text-xs text-slate-500">{when}</p> : null}
@@ -49,7 +49,7 @@ export default function NoticeDetailModal({ item, onClose, onDelete }) {
         </div>
         <div className="p-5">
         <p className="rounded-xl border border-line bg-slate-50 px-4 py-3 text-sm text-slate-800">{item.text}</p>
-        <h3 className="mb-2 mt-5 text-xs font-semibold uppercase tracking-wide text-slate-500">Details</h3>
+        <h3 className="mb-2 mt-5 text-xs font-semibold text-slate-500">Details</h3>
         <dl className="divide-y divide-line rounded-xl border border-line px-4">
           {noticeDetails(item).map((row) => (
             <div key={row.label} className="flex items-center justify-between gap-4 py-2.5 text-sm">

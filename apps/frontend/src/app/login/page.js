@@ -106,7 +106,7 @@ export default function LoginPage() {
   }
 
   const field =
-    'h-12 w-full rounded-xl xl:h-[52px] xl:rounded-[14px] xl:text-base border border-[#D9D2C5] bg-white text-[15px] text-[#2B2724] placeholder:text-[#837C71] transition-colors hover:border-[#B9AFA0] focus:border-[#520909] focus:outline-none focus:ring-2 focus:ring-[#520909]/20';
+    'h-12 w-full rounded-xl xl:h-[52px] xl:rounded-[14px] xl:text-base border border-[#D9D2C5] bg-white text-[15px] text-[#2B2724] placeholder:text-[#837C71] transition-colors hover:border-[#B9AFA0] focus:border-pup-maroon focus:outline-none focus:ring-2 focus:ring-pup-maroon/20';
   const icon = { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true };
 
   return (
@@ -121,7 +121,7 @@ export default function LoginPage() {
           <div className="mb-8 flex flex-col items-center text-center xl:mb-8 [@media(max-height:760px)]:mb-4">
             <BrandMark size={64} />
             <p className="mt-3 text-lg font-bold leading-tight tracking-tight text-[#2B2724] xl:mt-3 xl:text-xl">{BRAND.campus}</p>
-            <p className="mt-1 text-sm font-medium uppercase tracking-[0.35em] text-[#6F685D] xl:text-base">{BRAND.system}</p>
+            <p className="mt-1 text-sm font-medium text-[#6F685D] xl:text-base">{BRAND.system}</p>
           </div>
           <form onSubmit={onSubmit} className="space-y-5 [@media(max-height:760px)]:space-y-3" noValidate>
             {notice ? (
@@ -147,7 +147,7 @@ export default function LoginPage() {
             ) : null}
 
             <header className="pb-1">
-              <h2 className="font-sans text-[34px] font-bold leading-tight tracking-tight text-[#3D0606] xl:text-[40px] [@media(max-height:760px)]:text-[32px]">Welcome back</h2>
+              <h2 className="font-sans text-[34px] font-bold leading-tight tracking-tight text-pup-maroon xl:text-[40px] [@media(max-height:760px)]:text-[32px]">Welcome back</h2>
               <p className="mt-2 text-[15px] text-[#5F5950] xl:mt-2 xl:text-base">Sign in with your CCCMS staff account.</p>
             </header>
 
@@ -200,7 +200,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword((prev) => !prev)}
-                  className="absolute right-2 flex h-9 w-9 items-center justify-center rounded-lg text-[#520909] transition-colors hover:bg-[#520909]/5 hover:text-[#6B0F0F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E5B52B]"
+                  className="absolute right-2 flex h-9 w-9 items-center justify-center rounded-lg text-pup-maroon transition-colors hover:bg-pup-maroon/5 hover:text-pup-maroon-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   aria-pressed={showPassword}
                 >
@@ -225,7 +225,7 @@ export default function LoginPage() {
 
             <button
               type="submit"
-              className="flex h-12 w-full items-center justify-center rounded-xl bg-[#520909] text-[15px] font-semibold text-white xl:h-[52px] xl:rounded-[14px] xl:text-base shadow-sm transition-colors duration-150 hover:bg-[#6B0F0F] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#E5B52B] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F7F4EF] disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex h-12 w-full items-center justify-center rounded-xl bg-pup-maroon active:bg-pup-maroon-pressed text-[15px] font-semibold text-white xl:h-[52px] xl:rounded-[14px] xl:text-base shadow-sm transition-colors duration-150 hover:bg-pup-maroon-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-[#F7F4EF] disabled:cursor-not-allowed disabled:opacity-60"
               disabled={busy}
             >
               {busy ? 'Signing in…' : 'Sign in'}

@@ -10,7 +10,7 @@ import { getServiceDetail } from '../../lib/api/transactions.js';
 import { formatDate, formatDateTime } from '../../lib/ui/date-format.js';
 import { EMPTY_RECEIPT_FORM, RECEIPT_ACCEPT, formatAmount, receiptFailure, receiptFormErrors } from '../../lib/ui/receipts.js';
 
-const LABEL = 'text-xs font-semibold uppercase tracking-wide text-slate-500';
+const LABEL = 'text-xs font-semibold text-slate-500';
 
 /** Wait for the fee lookup before offering Complete; an old Core may omit the field. The server remains authoritative. */
 function useServiceHasFee(serviceId) {

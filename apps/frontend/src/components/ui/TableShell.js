@@ -20,7 +20,7 @@ export default function TableShell({ children, footer = null, className = '' }) 
   );
 }
 
-/** One header cell: uppercase white label on the shared burgundy header, with a thin separator. */
+/** One header cell: white 13px semibold label (sentence case) on the shared maroon header, with a thin separator. */
 export function Th({ align = 'left', className = '', children, ...props }) {
   const alignClass = align === 'right' ? 'text-right' : align === 'center' ? 'text-center' : '';
   return (
@@ -43,7 +43,7 @@ export function RowHeader({ className = '', children, ...props }) {
 export function GroupRow({ colSpan, children, className = '' }) {
   return (
     <tr className="bg-surface-muted">
-      <th scope="colgroup" colSpan={colSpan} className={`td py-2 text-left font-sans text-[11px] font-bold not-italic uppercase tracking-wider text-ink-muted ${className}`.trim()}>
+      <th scope="colgroup" colSpan={colSpan} className={`td py-2 text-left font-sans text-xs font-semibold not-italic text-ink-muted ${className}`.trim()}>
         {children}
       </th>
     </tr>

@@ -29,7 +29,7 @@ import ReceiptPanel from './ReceiptPanel.js';
 import RatingCodePanel from '../ratings/RatingCodePanel.js';
 import { completionPaymentMessage } from '../../lib/ui/complete-transaction.js';
 
-const LABEL = 'text-xs font-semibold uppercase tracking-wide text-slate-500';
+const LABEL = 'text-xs font-semibold text-slate-500';
 const VALUE = 'text-sm text-slate-800';
 
 const Item = ({ label, children, testId }) => (
@@ -580,7 +580,7 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
         footer={
           <>
             <button type="button" className="btn-secondary" onClick={() => setDialog(false)} disabled={busy !== null}>Cancel</button>
-            <button type="submit" form="hold-form" className="btn-save" disabled={busy !== null || Boolean(reasonCheck.error)} aria-busy={busy === 'hold' || undefined}>
+            <button type="submit" form="hold-form" className="btn-primary"disabled={busy !== null || Boolean(reasonCheck.error)} aria-busy={busy === 'hold' || undefined}>
               {busy === 'hold' ? 'Putting on hold…' : 'Put on hold'}
             </button>
           </>

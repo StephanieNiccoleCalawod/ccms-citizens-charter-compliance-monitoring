@@ -504,12 +504,12 @@ export default function TakeTicketForm() {
                     key={t.ticket_no}
                     data-testid="active-ticket-card"
                     className={`rounded-xl border p-4 text-left ${
-                      locked ? 'border-[#F3C5C5] bg-[#FDF2F2]/35' : 'border-[#E2E8F0] bg-white'
+                      locked ? 'border-pup-maroon-subtle bg-pup-maroon-light/35' : 'border-[#E2E8F0] bg-white'
                     }`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
-                        <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                        <p className="text-xs font-semibold text-slate-500">
                           {t.office_name}
                         </p>
                         <p
@@ -538,13 +538,13 @@ export default function TakeTicketForm() {
                           ? 'Your number has been called. Please proceed to the office counter.'
                           : 'Your request is currently being processed by counter staff.'}
                     </p>
-                    <p className="mt-1 text-[11px] text-slate-500">
+                    <p className="mt-1 text-xs text-slate-500">
                       Issued {formatDateTime(t.issued_at) || '-'} (Philippine time)
                     </p>
 
                     {Array.isArray(t.services) && t.services.length > 0 ? (
                       <div className="mt-3 border-t border-[#E2E8F0] pt-2.5">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                        <p className="text-xs font-semibold text-[#64748B]">
                           Selected services ({t.services.length})
                         </p>
                         <ul className="mt-1.5 space-y-1">
@@ -631,7 +631,7 @@ export default function TakeTicketForm() {
               )}
 
               {visitId && visitTickets.length > 1 ? (
-                <span className="text-[11px] text-slate-500">
+                <span className="text-xs text-slate-500">
                   All {visitTickets.length} office tickets are linked under one visit. Cancelling one office ticket does not cancel the others.
                 </span>
               ) : null}
@@ -691,12 +691,12 @@ export default function TakeTicketForm() {
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <h2 id="selected-services-heading" className="text-xs font-bold uppercase tracking-wider text-[#202938]">
+                  <h2 id="selected-services-heading" className="text-xs font-semibold text-[#202938]">
                     Selected Services
                   </h2>
                   <span
                     data-testid="selected-services-count"
-                    className="inline-flex items-center rounded-full border border-[#F3C5C5] bg-[#FDF2F2] px-2.5 py-0.5 text-xs font-bold tabular-nums text-pup-maroon"
+                    className="inline-flex items-center rounded-full border border-pup-maroon-subtle bg-pup-maroon-light px-2.5 py-0.5 text-xs font-bold tabular-nums text-pup-maroon"
                   >
                     {summary.totalServices} selected
                   </span>
@@ -738,15 +738,15 @@ export default function TakeTicketForm() {
                             {group.officeName}
                           </span>
                           {group.action === 'UPDATE' && group.existingTicket ? (
-                            <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700">
+                            <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">
                               Updates {group.existingTicket.ticket_no}
                             </span>
                           ) : group.action === 'LOCKED' && group.existingTicket ? (
-                            <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                            <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800">
                               Locked ({group.existingTicket.ticket_no})
                             </span>
                           ) : (
-                            <span className="rounded-full border border-[#F3C5C5] bg-[#FDF2F2] px-2 py-0.5 text-[11px] font-semibold text-pup-maroon">
+                            <span className="rounded-full border border-pup-maroon-subtle bg-pup-maroon-light px-2 py-0.5 text-xs font-semibold text-pup-maroon">
                               1 ticket ({group.services.length} {group.services.length === 1 ? 'service' : 'services'})
                             </span>
                           )}
@@ -757,11 +757,11 @@ export default function TakeTicketForm() {
                             <li
                               key={svc.service_id}
                               data-testid="selected-service-item"
-                              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-[#FDF2F2]/35 px-3 py-2.5"
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-pup-maroon-light/35 px-3 py-2.5"
                             >
                               <div className="min-w-0 flex-1">
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
+                                  <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-xs font-bold text-emerald-700">
                                     <span aria-hidden="true">&#10003;</span>
                                     Selected
                                   </span>
@@ -879,7 +879,7 @@ export default function TakeTicketForm() {
                             className={`flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left focus:outline-none ${
                               disabledOption
                                 ? 'cursor-not-allowed bg-slate-50/70 opacity-70'
-                                : 'cursor-pointer hover:bg-[#FDF2F2]/40 focus-visible:bg-[#FDF2F2]/60'
+                                : 'cursor-pointer hover:bg-pup-maroon-light/40 focus-visible:bg-pup-maroon-light/60'
                             }`}
                             onClick={() => handleSelectOption(s)}
                           >
@@ -888,11 +888,11 @@ export default function TakeTicketForm() {
                               <span className="block text-xs text-[#64748B]">{s.office_name}</span>
                             </div>
                             {alreadySelected ? (
-                              <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
+                              <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
                                 Selected
                               </span>
                             ) : lockedOfficeMismatch ? (
-                              <span className="shrink-0 text-[11px] text-slate-500">
+                              <span className="shrink-0 text-xs text-slate-500">
                                 Different office
                               </span>
                             ) : null}
@@ -929,9 +929,9 @@ export default function TakeTicketForm() {
               <section
                 aria-label="Ticket issuance summary"
                 data-testid="ticket-summary-box"
-                className="rounded-xl border border-[#F3C5C5] bg-[#FDF2F2]/40 p-4 text-xs text-[#202938]"
+                className="rounded-xl border border-pup-maroon-subtle bg-pup-maroon-light/40 p-4 text-xs text-[#202938]"
               >
-                <p className="font-bold uppercase tracking-wider text-pup-maroon">Summary</p>
+                <p className="font-semibold text-pup-maroon">Summary</p>
                 <dl className="mt-2 grid gap-1.5 sm:grid-cols-2">
                   <div>
                     <dt className="text-[#64748B]">Selected services</dt>
@@ -1020,7 +1020,7 @@ export default function TakeTicketForm() {
           <div className="space-y-3 text-xs text-slate-700" data-testid="client-cancel-modal-details">
             {waitingTickets.length > 1 ? (
               <fieldset className="space-y-1.5">
-                <legend className="text-[11px] font-bold uppercase tracking-wider text-[#55637A]">
+                <legend className="text-xs font-semibold text-[#55637A]">
                   Waiting ticket to cancel
                 </legend>
                 <div className="space-y-1.5">
@@ -1029,7 +1029,7 @@ export default function TakeTicketForm() {
                       key={wt.ticket_no}
                       className={`flex cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-2 ${
                         cancelTargetTicket.ticket_no === wt.ticket_no
-                          ? 'border-pup-maroon bg-[#FDF2F2]/40'
+                          ? 'border-pup-maroon bg-pup-maroon-light/40'
                           : 'border-[#E2E8F0] bg-white'
                       }`}
                     >
@@ -1043,7 +1043,7 @@ export default function TakeTicketForm() {
                         />
                         <span className="font-code tabular-nums">{wt.ticket_no}</span>
                       </span>
-                      <span className="text-[11px] text-[#55637A]">{wt.office_name}</span>
+                      <span className="text-xs text-[#55637A]">{wt.office_name}</span>
                     </label>
                   ))}
                 </div>
@@ -1053,7 +1053,7 @@ export default function TakeTicketForm() {
             <div className="space-y-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-[#55637A]">
+                  <span className="block text-xs font-semibold text-[#55637A]">
                     Ticket number
                   </span>
                   <span className="font-sans text-lg font-bold tabular-nums text-pup-maroon">
@@ -1066,7 +1066,7 @@ export default function TakeTicketForm() {
               </div>
 
               <div>
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-[#55637A]">
+                <span className="block text-xs font-semibold text-[#55637A]">
                   Assigned office
                 </span>
                 <span className="font-semibold text-[#202938]">
@@ -1075,7 +1075,7 @@ export default function TakeTicketForm() {
               </div>
 
               <div>
-                <span className="block text-[10px] font-bold uppercase tracking-wider text-[#55637A]">
+                <span className="block text-xs font-semibold text-[#55637A]">
                   Selected services
                 </span>
                 {Array.isArray(cancelTargetTicket.services) && cancelTargetTicket.services.length > 0 ? (

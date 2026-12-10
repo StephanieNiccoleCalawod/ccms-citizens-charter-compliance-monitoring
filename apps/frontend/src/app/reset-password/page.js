@@ -83,7 +83,7 @@ export default function ResetPasswordPage() {
       <div className="card w-full max-w-md space-y-5 p-8">
         <PageBack href="/login">Back to sign in</PageBack>
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-maroon-800">{BRAND.system} · {BRAND.campus}</p>
+          <p className="text-xs font-semibold text-maroon-800">{BRAND.system} · {BRAND.campus}</p>
           <h1 className="mt-1 text-2xl">Reset your password</h1>
         </div>
         <Suspense fallback={<p className="text-sm text-slate-500">Loading…</p>}>

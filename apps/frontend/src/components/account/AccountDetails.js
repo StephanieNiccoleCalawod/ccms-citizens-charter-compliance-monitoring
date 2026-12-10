@@ -35,7 +35,7 @@ export default function AccountDetails({ account, officeName, officeError, signI
       <dl className="mt-6 grid gap-x-8 gap-y-4 border-t border-line pt-5 sm:grid-cols-5">
         {rows.map(([label, value]) => (
           <div key={label}>
-            <dt className="text-xs font-bold uppercase tracking-wide text-slate-500">{label}</dt>
+            <dt className="text-xs font-semibold text-slate-500">{label}</dt>
             <dd className="mt-0.5 break-words text-sm text-slate-900">{value}</dd>
           </div>
         ))}

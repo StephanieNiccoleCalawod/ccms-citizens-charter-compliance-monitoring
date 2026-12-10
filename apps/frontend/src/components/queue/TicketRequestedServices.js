@@ -22,13 +22,13 @@ export default function TicketRequestedServices({ ticket, variant = 'called' }) 
       }
     >
       <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <span className="font-sans text-[10px] font-bold uppercase tracking-wider text-[#55637A]">
+        <span className="font-sans text-xs font-semibold text-[#55637A]">
           {info.heading}
         </span>
         {info.isMultiple ? (
           <span
             data-testid="ticket-service-count"
-            className="inline-flex items-center rounded-full border border-[#F3C5C5] bg-[#FDF2F2] px-2 py-0.5 font-sans text-[10px] font-bold tabular-nums text-[#800000]"
+            className="inline-flex items-center rounded-full border border-pup-maroon-subtle bg-pup-maroon-light px-2 py-0.5 font-sans text-xs font-bold tabular-nums text-pup-maroon"
           >
             {info.count} services
           </span>
@@ -56,7 +56,7 @@ export default function TicketRequestedServices({ ticket, variant = 'called' }) 
                 key={svc.service_id || `${svc.service_name}-${idx}`}
                 className="flex items-start gap-2 font-sans text-[#202938]"
               >
-                <span aria-hidden="true" className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#800000]" />
+                <span aria-hidden="true" className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-pup-maroon" />
                 <span
                   data-testid="ticket-service-name"
                   className={`min-w-0 leading-snug break-words ${
@@ -74,7 +74,7 @@ export default function TicketRequestedServices({ ticket, variant = 'called' }) 
               data-testid="ticket-services-toggle"
               aria-expanded={expanded}
               onClick={() => setExpanded((prev) => !prev)}
-              className="mt-1.5 inline-flex cursor-pointer items-center gap-1 rounded font-sans text-[11px] font-semibold text-[#800000] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#800000]"
+              className="mt-1.5 inline-flex cursor-pointer items-center gap-1 rounded font-sans text-xs font-semibold text-pup-maroon hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-pup-maroon"
             >
               {expanded
                 ? 'Show fewer services'

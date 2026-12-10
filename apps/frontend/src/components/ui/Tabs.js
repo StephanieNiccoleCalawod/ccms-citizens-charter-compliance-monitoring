@@ -13,7 +13,7 @@ export function tabPanelProps(idPrefix, value) {
 }
 
 function badgeClass(tone) {
-  if (tone === 'gold') return 'border border-[#F0DDB0] bg-[#FEF3C7] text-pup-maroon';
+  if (tone === 'gold') return 'border border-tag-border bg-tag-bg text-pup-maroon';
   return 'border border-[#E2E8F0] bg-[#F4F5F8] text-[#55637A]';
 }
 
@@ -84,7 +84,7 @@ export default function Tabs({
                   {t.badge !== undefined && t.badge !== null ? (
                     <span
                       data-testid={`${idPrefix}-tab-badge-${t.id}`}
-                      className={`inline-flex items-center rounded-full px-1.5 py-0.5 font-sans text-[10px] font-semibold leading-none tabular-nums ${badgeClass(t.badgeTone)}`}
+                      className={`inline-flex items-center rounded-full px-1.5 py-0.5 font-sans text-xs font-semibold leading-none tabular-nums ${badgeClass(t.badgeTone)}`}
                     >
                       {t.badge}
                     </span>
@@ -136,7 +136,7 @@ export default function Tabs({
             <span>{t.label}</span>
             {t.badge !== undefined && t.badge !== null ? (
               <span
-                className={`inline-flex items-center rounded-full px-1.5 py-0.5 font-sans text-[10px] font-semibold leading-none tabular-nums ${badgeClass(t.badgeTone)}`}
+                className={`inline-flex items-center rounded-full px-1.5 py-0.5 font-sans text-xs font-semibold leading-none tabular-nums ${badgeClass(t.badgeTone)}`}
               >
                 {t.badge}
               </span>

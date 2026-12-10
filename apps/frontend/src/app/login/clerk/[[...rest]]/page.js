@@ -89,7 +89,7 @@ export default function ClerkSignInPage() {
           <div className="mb-8 flex flex-col items-center text-center [@media(max-height:760px)]:mb-4">
             <BrandMark size={64} />
             <p className="mt-3 text-lg font-bold leading-tight tracking-tight text-[#2B2724] xl:text-xl">{BRAND.campus}</p>
-            <p className="mt-1 text-sm font-medium uppercase tracking-[0.35em] text-[#6F685D]">{BRAND.system}</p>
+            <p className="mt-1 text-sm font-medium text-[#6F685D]">{BRAND.system}</p>
           </div>
 
           {enabled ? (

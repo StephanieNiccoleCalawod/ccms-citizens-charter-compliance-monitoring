@@ -41,7 +41,7 @@ export default function WhatICanDo({ items }) {
       <div className="columns-1 gap-x-8 lg:columns-2">
         {groups.map((group) => (
           <section key={group.name} className="mb-5 break-inside-avoid-column" aria-labelledby={`wicd-${group.name}`}>
-            <h3 id={`wicd-${group.name}`} className="text-xs font-bold uppercase tracking-wide text-maroon-800">
+            <h3 id={`wicd-${group.name}`} className="text-xs font-semibold text-maroon-800">
               {group.name}
             </h3>
             <ul className="mt-2 divide-y divide-line">

@@ -49,7 +49,7 @@ function PillTabs({ tabs, value, onChange }) {
           >
             <span>{t.label}</span>
             {t.badge !== undefined && t.badge !== null ? (
-              <span className="inline-flex items-center rounded-full border border-tag-border bg-tag-bg px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums text-pup-maroon">
+              <span className="inline-flex items-center rounded-full border border-tag-border bg-tag-bg px-1.5 py-0.5 text-xs font-bold leading-none tabular-nums text-pup-maroon">
                 {t.badge}
               </span>
             ) : null}
@@ -156,19 +156,19 @@ export default function ComplianceServiceTab({
                 </div>
                 <div className="mt-3 grid gap-3 sm:grid-cols-3">
                   <div className="rounded-xl border border-line bg-surface-muted/60 p-4">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">Charter time limit</p>
+                    <p className="text-xs font-semibold text-ink-muted">Charter time limit</p>
                     <p className="mt-1 font-sans text-xl font-bold leading-tight tabular-nums text-ink">
                       {Number(selected.limit_minutes) > 0 ? minutesText(selected.limit_minutes) : '—'}
                     </p>
                   </div>
                   <div className="rounded-xl border border-line bg-surface-muted/60 p-4">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">9 in 10 finish within</p>
+                    <p className="text-xs font-semibold text-ink-muted">9 in 10 finish within</p>
                     <p className={`mt-1 font-sans text-xl font-bold leading-tight tabular-nums ${!isCharterLowSample(selected, minReliable) && cmp === 'over' ? 'text-red-700' : 'text-ink'}`}>
                       {!isCharterLowSample(selected, minReliable) && Number(selected.p90_minutes) > 0 ? minutesText(selected.p90_minutes) : '—'}
                     </p>
                   </div>
                   <div className="rounded-xl border border-line bg-surface-muted/60 p-4">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">On-time rate</p>
+                    <p className="text-xs font-semibold text-ink-muted">On-time rate</p>
                     <p className="mt-1 font-sans text-xl font-bold leading-tight tabular-nums text-ink">{complianceRate !== null ? `${complianceRate}%` : '-'}</p>
                   </div>
                 </div>

@@ -67,7 +67,7 @@ function Detail({ complaint, role, onChanged }) {
       <ErrorBanner message={error} onDismiss={() => setError('')} />
       <article className={`card space-y-4 p-6 ${complaint.overdue ? 'border-red-400' : ''}`} data-testid="complaint-sheet">
         <header className="border-b border-slate-200 pb-3">
-          <p className="text-xs font-bold uppercase tracking-wide text-slate-500">Complaint</p>
+          <p className="text-xs font-semibold text-slate-500">Complaint</p>
           <h2 className="title-section">{complaint.reference}</h2>
         </header>
         <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">

@@ -553,40 +553,40 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
           </p>
           <dl className="mt-5 grid gap-4 sm:grid-cols-2">
             <div>
-              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Service</dt>
+              <dt className="text-xs font-semibold text-slate-500">Service</dt>
               <dd className="text-sm text-slate-800">{result.service_name}</dd>
             </div>
             <div>
-              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Office</dt>
+              <dt className="text-xs font-semibold text-slate-500">Office</dt>
               <dd className="text-sm text-slate-800">{officeName(result)}</dd>
             </div>
             <div>
-              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Standard saved with it</dt>
+              <dt className="text-xs font-semibold text-slate-500">Standard saved with it</dt>
               <dd className="text-sm text-slate-800">{formatStandardDuration({ duration_days: result.standard_duration_days, duration_hours: result.standard_duration_hours, duration_minutes: result.standard_duration_minutes })}</dd>
             </div>
             <div>
-              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Started</dt>
+              <dt className="text-xs font-semibold text-slate-500">Started</dt>
               <dd className="text-sm text-slate-800">{formatDateTime(result.started_at) || '-'} (Philippine time)</dd>
             </div>
             <div>
-              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Client type</dt>
+              <dt className="text-xs font-semibold text-slate-500">Client type</dt>
               <dd className="text-sm text-slate-800">{clientTypeLabel(result.client_type)}</dd>
             </div>
             {result.ended_at ? (
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Ended</dt>
+                <dt className="text-xs font-semibold text-slate-500">Ended</dt>
                 <dd className="text-sm text-slate-800" data-testid="ended-at">{formatDateTime(result.ended_at) || '-'} (Philippine time)</dd>
               </div>
             ) : null}
             {result.is_backdated === true ? (
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Late entry</dt>
+                <dt className="text-xs font-semibold text-slate-500">Late entry</dt>
                 <dd className="text-sm text-slate-800" data-testid="backdated">Yes{result.backdate_reason ? <span className="block whitespace-pre-line text-xs text-slate-600" data-testid="backdate-reason">{result.backdate_reason}</span> : null}</dd>
               </div>
             ) : null}
             {result.registry_status && result.registry_status !== 'NONE' ? (
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Registry</dt>
+                <dt className="text-xs font-semibold text-slate-500">Registry</dt>
                 <dd className="text-sm text-slate-800" data-testid="registry-status">
                   {REGISTRY_STATUS_LABELS[result.registry_status] ?? result.registry_status}
                   {result.registry_miss_reason ? <span className="block text-xs text-slate-600">{registryReasonLabel(result.registry_miss_reason)}</span> : null}
@@ -595,19 +595,19 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
             ) : null}
             {result.started_outside_hours === true ? (
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Started outside working hours</dt>
+                <dt className="text-xs font-semibold text-slate-500">Started outside working hours</dt>
                 <dd className="text-sm text-slate-800">Yes</dd>
               </div>
             ) : null}
             {result.queue_ticket_no ? (
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Queue ticket</dt>
+                <dt className="text-xs font-semibold text-slate-500">Queue ticket</dt>
                 <dd className="text-sm text-slate-800" data-testid="queue-ticket">{result.queue_ticket_no} Â· waited {queueWaitText(result.queue_wait_minutes)}</dd>
               </div>
             ) : null}
             {result.counter_label ? (
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Counter</dt>
+                <dt className="text-xs font-semibold text-slate-500">Counter</dt>
                 <dd className="text-sm text-slate-800">{result.counter_label}</dd>
               </div>
             ) : null}
@@ -685,7 +685,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
           <FieldError id="start-service-error">{fieldErrors.service}</FieldError>
           {ticketRequestedServices.length > 1 ? (
             <div className="mt-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3" data-testid="linked-ticket-services">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-[#55637A]">
+              <p className="text-xs font-semibold text-[#55637A]">
                 Requested on linked ticket ({ticketRequestedServices.length})
               </p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -698,8 +698,8 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
                       onClick={() => chooseService(svc.service_id)}
                       className={`cursor-pointer rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
                         active
-                          ? 'border-[#800000] bg-[#FDF2F2] text-[#800000]'
-                          : 'border-[#E2E8F0] bg-white text-[#202938] hover:border-[#800000]'
+                          ? 'border-pup-maroon bg-pup-maroon-light text-pup-maroon'
+                          : 'border-[#E2E8F0] bg-white text-[#202938] hover:border-pup-maroon'
                       }`}
                     >
                       {svc.service_name}
@@ -743,15 +743,15 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
               {pastStandard.state === 'ready' && pastStandard.data ? (
                 <dl className={`grid gap-4 ${embedded ? 'sm:grid-cols-2' : 'md:grid-cols-3'}`}>
                   <div>
-                    <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Standard time</dt>
+                    <dt className="text-xs font-semibold text-slate-500">Standard time</dt>
                     <dd className="text-sm font-semibold text-slate-900" data-testid="past-standard-duration">{formatStandardDuration(pastStandard.data)}</dd>
                   </div>
                   <div>
-                    <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Classification</dt>
+                    <dt className="text-xs font-semibold text-slate-500">Classification</dt>
                     <dd className="mt-1"><StatusBadge variant={pastStandard.data.classification}>{classificationLabel(pastStandard.data.classification)}</StatusBadge></dd>
                   </div>
                   <div>
-                    <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Office</dt>
+                    <dt className="text-xs font-semibold text-slate-500">Office</dt>
                     <dd className="text-sm text-slate-800">{officeName(pastStandard.data)}</dd>
                   </div>
                 </dl>
@@ -775,15 +775,15 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
             {standard.state === 'ready' && std ? (
               <dl className={`grid gap-4 ${embedded ? 'sm:grid-cols-2' : 'md:grid-cols-3'}`}>
                 <div>
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Standard time</dt>
+                  <dt className="text-xs font-semibold text-slate-500">Standard time</dt>
                   <dd className="text-sm font-semibold text-slate-900" data-testid="standard-duration">{formatStandardDuration(std)}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Classification</dt>
+                  <dt className="text-xs font-semibold text-slate-500">Classification</dt>
                   <dd className="mt-1"><StatusBadge variant={std.classification}>{classificationLabel(std.classification)}</StatusBadge></dd>
                 </div>
                 <div>
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">Office</dt>
+                  <dt className="text-xs font-semibold text-slate-500">Office</dt>
                   <dd className="text-sm text-slate-800">{officeName(std)}</dd>
                 </div>
               </dl>

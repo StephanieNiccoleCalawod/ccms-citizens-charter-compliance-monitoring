@@ -15,7 +15,7 @@ export function HeatLegend() {
           <li key={b.label} className="inline-flex items-center gap-1.5 text-xs text-slate-700">
             <span
               aria-hidden="true"
-              className="inline-flex h-4 w-5 items-center justify-center rounded-sm border border-black/10 text-[10px] font-bold"
+              className="inline-flex h-4 w-5 items-center justify-center rounded-sm border border-black/10 text-xs font-bold"
               style={{ background: b.bg, color: b.fg }}
             >
               {b.mark}

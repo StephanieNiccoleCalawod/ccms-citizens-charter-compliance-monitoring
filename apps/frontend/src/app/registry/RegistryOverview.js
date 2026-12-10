@@ -247,7 +247,7 @@ export default function RegistryOverview({ summary, onImportClick }) {
                         >
                           <span
                             data-testid={`program-badge-${p.program_code}`}
-                            className="inline-flex min-w-[3.75rem] shrink-0 items-center justify-center rounded-md border border-[#F3C5C5] bg-[#FDF2F2] px-2.5 py-1 font-sans text-xs font-bold tracking-wide text-pup-maroon"
+                            className="inline-flex min-w-[3.75rem] shrink-0 items-center justify-center rounded-md border border-pup-maroon-subtle bg-pup-maroon-light px-2.5 py-1 font-sans text-xs font-bold tracking-wide text-pup-maroon"
                           >
                             {p.program_code}
                           </span>
@@ -308,7 +308,7 @@ export default function RegistryOverview({ summary, onImportClick }) {
                 className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#F8FAFC] px-4 py-3"
               >
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="inline-flex items-center rounded-md border border-[#F3C5C5] bg-[#FDF2F2] px-2.5 py-0.5 font-sans text-xs font-bold tracking-wide text-pup-maroon">
+                  <span className="inline-flex items-center rounded-md border border-pup-maroon-subtle bg-pup-maroon-light px-2.5 py-0.5 font-sans text-xs font-bold tracking-wide text-pup-maroon">
                     {selectedProgram}
                   </span>
                   <span className="font-sans text-sm font-semibold text-[#202938]">
@@ -397,7 +397,7 @@ export default function RegistryOverview({ summary, onImportClick }) {
                     </td>
                     <td className="td">
                       <div className="flex items-center gap-2">
-                        <span className="inline-flex shrink-0 items-center rounded border border-[#F3C5C5] bg-[#FDF2F2] px-2 py-0.5 font-sans text-xs font-bold tracking-wide text-pup-maroon">
+                        <span className="inline-flex shrink-0 items-center rounded border border-pup-maroon-subtle bg-pup-maroon-light px-2 py-0.5 font-sans text-xs font-bold tracking-wide text-pup-maroon">
                           {person.program}
                         </span>
                         <span className="whitespace-normal break-words td-muted">

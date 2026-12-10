@@ -177,7 +177,7 @@ export default function NotificationCenter() {
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-2">
                         <span className={`text-slate-900 ${item.read ? 'font-semibold' : 'font-bold'}`}>{look.label}</span>
-                        {item.read ? null : <span className="rounded-full bg-maroon-700 px-2 py-0.5 text-[0.65rem] font-bold uppercase text-white">New</span>}
+                        {item.read ? null : <span className="rounded-full bg-maroon-700 px-2 py-0.5 text-[0.65rem] font-semibold text-white">New</span>}
                       </span>
                       <span className="mt-0.5 block text-sm text-slate-600">{item.text}</span>
                       {when ? <span className="mt-1.5 block text-xs text-slate-400">{when}</span> : null}

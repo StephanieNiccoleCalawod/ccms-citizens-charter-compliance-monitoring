@@ -51,7 +51,7 @@ export default function AccessPendingPage() {
     <main className="flex min-h-screen items-center justify-center bg-page px-4 py-10">
       <div className="card w-full max-w-md space-y-5 p-8">
         <div>
-          <p className="text-xs font-bold uppercase tracking-widest text-maroon-800">{BRAND.system} &middot; {BRAND.campus}</p>
+          <p className="text-xs font-semibold text-maroon-800">{BRAND.system} &middot; {BRAND.campus}</p>
           <h1 className="mt-1 text-2xl">{copy.title}</h1>
         </div>
         <p className="text-sm text-slate-700">{copy.body}</p>

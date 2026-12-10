@@ -24,14 +24,14 @@ export default function LandingHero() {
       <div className="flex min-h-dvh flex-col">
       <header className="bg-[#570D12]">
         <div className="mx-auto flex max-w-[90rem] items-center justify-between gap-3 px-4 py-4 sm:px-8 sm:py-6 lg:px-16">
-          <Link href="/" className="flex min-w-0 flex-1 items-center gap-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFDF00]">
+          <Link href="/" className="flex min-w-0 flex-1 items-center gap-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold">
             <BrandMark size={40} />
             <span className="min-w-0">
               <span className="block text-sm font-bold leading-tight sm:text-base">Polytechnic University of the Philippines, Quezon City Campus</span>
               <span className="mt-1 block text-xs font-semibold leading-tight text-white/75">Citizen’s Charter Monitoring and Compliance System</span>
             </span>
           </Link>
-          <Link href="/login" className="shrink-0 rounded-lg border border-[#FFDF00] px-3 py-2 text-sm font-semibold text-[#FFDF00] transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFDF00] sm:px-5 sm:py-2.5">
+          <Link href="/login" className="shrink-0 rounded-lg border border-gold px-3 py-2 text-sm font-semibold text-gold transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold sm:px-5 sm:py-2.5">
             Staff Login
           </Link>
         </div>
@@ -47,13 +47,13 @@ export default function LandingHero() {
         </div>
 
         <div className="mx-auto w-full max-w-[90rem] px-4 py-12 sm:px-8 sm:py-16 lg:px-16">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/80 sm:text-sm">Citizen&rsquo;s Charter &middot; {BRAND.campus}</p>
-          <h1 className="mt-5 max-w-[12.5em] font-serif text-4xl font-normal leading-[1.08] text-[#F8F5F0] sm:text-6xl lg:text-[4.5rem]">
-            Find a service. Know <em className="text-[#FFDF00]">what to bring</em> and how long it takes.
+          <p className="text-xs font-semibold text-white/80 sm:text-sm">Citizen&rsquo;s Charter &middot; {BRAND.campus}</p>
+          <h1 className="mt-5 max-w-[12.5em] font-display text-4xl font-normal leading-[1.08] text-[#F8F5F0] sm:text-6xl lg:text-[4.5rem]">
+            Find a service. Know <em className="text-gold">what to bring</em> and how long it takes.
           </h1>
           <p className="mt-6 text-base text-white/90 sm:text-lg">Search the Citizen&rsquo;s Charter before you visit an office.</p>
 
-          <form onSubmit={onSubmit} role="search" className="mt-8 flex w-full max-w-xl items-center gap-2 rounded-2xl bg-[#F8F5F0] p-2 shadow-lg focus-within:ring-2 focus-within:ring-[#FFDF00]">
+          <form onSubmit={onSubmit} role="search" className="mt-8 flex w-full max-w-xl items-center gap-2 rounded-2xl bg-[#F8F5F0] p-2 shadow-lg focus-within:ring-2 focus-within:ring-gold">
             <label className="sr-only" htmlFor="landing-search">Search by service or office name</label>
             <svg aria-hidden="true" viewBox="0 0 24 24" className="ml-2 h-5 w-5 shrink-0 text-slate-500" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
               <circle cx="11" cy="11" r="7" />
@@ -76,7 +76,7 @@ export default function LandingHero() {
             <Link
               href="/rate"
               data-testid="hero-service-feedback"
-              className="inline-flex items-center gap-2.5 rounded-xl border border-[#F5C518] bg-[#F5C518] px-5 py-3 text-[15px] font-bold text-[#2B0A0D] shadow-sm transition hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#570D12]"
+              className="inline-flex items-center gap-2.5 rounded-xl border border-gold bg-gold px-5 py-3 text-[15px] font-bold text-[#2B0A0D] shadow-sm transition hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-[#570D12]"
             >
               <svg aria-hidden="true" viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
@@ -87,7 +87,7 @@ export default function LandingHero() {
             </Link>
             <Link
               href={DIRECTORY_PATH}
-              className="inline-flex items-center gap-2.5 rounded-xl border border-white/25 bg-white/[0.04] px-5 py-3 text-[15px] font-bold text-white transition hover:border-white/40 hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFDF00] focus-visible:ring-offset-2 focus-visible:ring-offset-[#570D12]"
+              className="inline-flex items-center gap-2.5 rounded-xl border border-white/25 bg-white/[0.04] px-5 py-3 text-[15px] font-bold text-white transition hover:border-white/40 hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-[#570D12]"
             >
               Browse all services
               <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -102,7 +102,7 @@ export default function LandingHero() {
             <Link
               href="/complaint/status"
               data-testid="hero-complaint-status"
-              className="inline-flex items-center gap-1 font-semibold text-white/90 transition hover:text-[#FFDF00] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FFDF00] focus-visible:ring-offset-2 focus-visible:ring-offset-[#570D12]"
+              className="inline-flex items-center gap-1 font-semibold text-white/90 transition hover:text-gold hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-[#570D12]"
             >
               Check complaint status <span aria-hidden="true">&rarr;</span>
             </Link>

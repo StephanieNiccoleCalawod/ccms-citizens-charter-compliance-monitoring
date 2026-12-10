@@ -35,7 +35,7 @@ function ChangeBadge({ change }) {
 function Tile({ label, value, valueClassName = 'text-[#202938]', children }) {
   return (
     <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
-      <p className="font-sans text-[10px] font-bold uppercase tracking-wider text-[#64748B]">{label}</p>
+      <p className="font-sans text-xs font-semibold text-[#64748B]">{label}</p>
       <p className={`mt-1 tabular-nums text-xl font-bold ${valueClassName}`}>{value}</p>
       {children ? <div className="mt-0.5">{children}</div> : null}
     </div>
