@@ -144,8 +144,8 @@ describe('CC040 reports', () => {
     assert.deepEqual(made.body.figures.services[0].queue_wait, { measured: 2, average_minutes: 5 });
     const csv = await (await csvRoute(req('GET', `/reports/${made.body.report_id}/export.csv`, { token: tokens.officeHeadA }), { params: Promise.resolve({ id: made.body.report_id }) })).text();
     const [head, , total] = csv.trim().split('\r\n');
-    assert.match(head, /Queue waits measured,Average queue wait \(minutes\),Published by,Published at$/);
-    assert.match(total, /,2,5,,$/);
+    assert.match(head, /Queue waits measured,Average queue wait \(minutes\),Published by,Published at,Date created,Rating responses,Average rating \(\/5\)$/);
+    assert.match(total, /,2,5,,,[^,]*,[^,]*,[^,]*$/);
 
     // A report frozen before CC040: its figures have no queue_wait.
     const oldFigures = JSON.parse(JSON.stringify(made.body.figures));
@@ -161,6 +161,6 @@ describe('CC040 reports', () => {
     assert.equal(old.status, 200, JSON.stringify(old.body));
     assert.equal(old.body.figures.total.queue_wait, undefined);
     const oldCsv = reportToCsv({ ...old.body, from: '2026-09-01', to: '2026-09-30' }).trim().split('\r\n');
-    assert.match(oldCsv.at(-1), /,,,,$/, 'empty queue-wait and publisher cells, not zeros');
+    assert.match(oldCsv.at(-1), /,,,,,[^,]*,[^,]*,[^,]*$/, 'empty queue-wait and publisher cells, not zeros');
   });
 });

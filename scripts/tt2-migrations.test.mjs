@@ -132,7 +132,7 @@ describe('Operations TT2 migration', () => {
 
 // Every Oversight migration newer than TT2, newest first (empty tables, so each revert is allowed).
 function revertAfterOversightTt2(url) {
-  for (const migration of ['ComplaintEmails1797000000000', 'ComplaintReferenceWiden1796900000000', 'ReportsPrivateCopies1796800000000', 'SeededComplaints1796700000000','DeleteDraftReports1796600000000', 'SubmissionWindowBoundaries1796500000000', 'PersonalReportsKind1796400000000', 'ReportsOfficeServiceScope1796300000000', 'SubmissionWindows1796200000000', 'PersonalReports1796100000000', 'ComplaintsDedupe1796000000000', 'Cc055NotificationReads1795000000000', 'Cc032RateLimitKeyName1794900100000', 'Cc040QueueWait1794900000000', 'Cc034ComplaintHandling1794800000000', 'Cc029Reports1794700000000',
+  for (const migration of ['ReportPreviews1797100000000', 'ComplaintEmails1797000000000', 'ComplaintReferenceWiden1796900000000', 'ReportsPrivateCopies1796800000000', 'SeededComplaints1796700000000','DeleteDraftReports1796600000000', 'SubmissionWindowBoundaries1796500000000', 'PersonalReportsKind1796400000000', 'ReportsOfficeServiceScope1796300000000', 'SubmissionWindows1796200000000', 'PersonalReports1796100000000', 'ComplaintsDedupe1796000000000', 'Cc055NotificationReads1795000000000', 'Cc032RateLimitKeyName1794900100000', 'Cc040QueueWait1794900000000', 'Cc034ComplaintHandling1794800000000', 'Cc029Reports1794700000000',
     'Cc032Complaints1794600000000', 'Tt1AnalyticsTombstones1794528400000']) {
     const reverted = cli('oversight', url, ['revert']);
     assert.equal(reverted.code, 0, reverted.out);
