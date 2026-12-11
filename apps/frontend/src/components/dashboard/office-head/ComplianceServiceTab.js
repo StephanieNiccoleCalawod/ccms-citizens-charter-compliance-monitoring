@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { lowRatingRows, withSatisfactionTab } from '../../../lib/ui/case-flags.js';
+import { lowRatingRows, ratedServiceCount, withSatisfactionTab } from '../../../lib/ui/case-flags.js';
 import { durationComparisonStatus, isCharterFlagged, isCharterLowSample, minutesText } from '../../../lib/ui/insights.js';
 import { useDashboardTablePagination } from '../../../lib/ui/use-dashboard-table-pagination.js';
 import { tabPanelProps } from '../../ui/Tabs.js';
@@ -95,6 +95,7 @@ export default function ComplianceServiceTab({
     ],
     showSatisfaction,
     lowRatingRows(ratings, scope).length,
+    ratedServiceCount(ratings, scope),
   );
 
   const minReliable = Math.max(20, Number(overview?.min_cell_completed) || 0);

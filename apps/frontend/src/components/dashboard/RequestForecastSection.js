@@ -35,9 +35,9 @@ function LoadingSkeleton() {
 function DayCards({ cards }) {
   if (cards.length === 0) return null;
   return (
-    <ul className="grid grid-cols-2 gap-2 sm:grid-cols-5" aria-label="Expected requests by day" data-testid="forecast-day-cards">
+    <ul className="flex gap-2 overflow-x-auto pb-1" aria-label="Expected requests by day" data-testid="forecast-day-cards">
       {cards.map((c) => (
-        <li key={c.date} className={`rounded-xl border p-3 text-center ${c.closed ? 'border-line bg-surface-muted' : 'border-[#E2E8F0] bg-[#F8FAFC]'}`} data-testid="forecast-day-card">
+        <li key={c.date} className={`min-w-[7.5rem] flex-1 rounded-xl border p-3 text-center ${c.closed ? 'border-line bg-surface-muted' : 'border-[#E2E8F0] bg-[#F8FAFC]'}`} data-testid="forecast-day-card">
           <p className="text-xs font-semibold text-ink">{c.weekday}</p>
           <p className="text-xs text-ink-muted tabular-nums">{c.dateText}</p>
           {c.closed ? (

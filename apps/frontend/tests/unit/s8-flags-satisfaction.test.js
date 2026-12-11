@@ -18,7 +18,8 @@ describe('S8 flags 4 to 6 and Client Satisfaction (FE)', () => {
     assert.equal(withSatisfactionTab(base, false), base);
     const tabs = withSatisfactionTab(base, true, 2);
     assert.equal(tabs.at(-1).label, 'Client Satisfaction');
-    assert.equal(tabs.at(-1).badge, '2');
+    assert.equal(tabs.at(-1).badge, '2 low');
+    assert.equal(withSatisfactionTab(base, true, 0, 3).at(-1).badge, '3 rated');
     assert.equal(hasSatisfaction([]), false);
     assert.equal(hasSatisfaction(items), true);
   });

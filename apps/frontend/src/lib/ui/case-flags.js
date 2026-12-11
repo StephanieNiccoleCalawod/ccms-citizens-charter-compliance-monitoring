@@ -39,7 +39,12 @@ export const lowRatingRows = (items, scope) => satisfactionRows(items, scope).fi
 /** The Client Satisfaction tab shows only when at least one rating was submitted in the period. */
 export const hasSatisfaction = (items = []) => Array.isArray(items) && items.some((i) => Number(i?.count) > 0);
 
-export function withSatisfactionTab(tabs, show, lowCount = 0) {
+/** Rated services in scope (at least one rating), for the tab badge when nothing is rated low. */
+export const ratedServiceCount = (items, scope) => satisfactionRows(items, scope).filter((r) => Number(r.count) > 0).length;
+
+/** Badge: "N low" when some services average below 3.0, otherwise "N rated" so a tab with ratings never reads as 0. */
+export function withSatisfactionTab(tabs, show, lowCount = 0, ratedCount = 0) {
   if (!show) return tabs;
-  return [...tabs, { id: 'satisfaction', label: 'Client Satisfaction', badge: String(lowCount), badgeTone: lowCount > 0 ? 'gold' : 'neutral' }];
+  const badge = lowCount > 0 ? `${lowCount} low` : `${ratedCount} rated`;
+  return [...tabs, { id: 'satisfaction', label: 'Client Satisfaction', badge, badgeTone: lowCount > 0 ? 'gold' : 'neutral' }];
 }

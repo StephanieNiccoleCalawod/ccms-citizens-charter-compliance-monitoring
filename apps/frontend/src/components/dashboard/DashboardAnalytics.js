@@ -13,7 +13,7 @@ import { getCachedOffices, getCachedServices } from '../../lib/api/catalogue.js'
 import { getInsightsOverview } from '../../lib/api/insights.js';
 import { getRatingSummary } from '../../lib/api/ratings.js';
 import { formatDateRange } from '../../lib/ui/date-format.js';
-import { hasSatisfaction, lowRatingRows, withSatisfactionTab } from '../../lib/ui/case-flags.js';
+import { hasSatisfaction, lowRatingRows, ratedServiceCount, withSatisfactionTab } from '../../lib/ui/case-flags.js';
 import { canViewInsights, insightsScope, updatedLabel } from '../../lib/ui/analytics.js';
 import { PERIODS, buildDashboardTabs, currentHalfYearRange, dashboardAuditCounts } from '../../lib/ui/insights.js';
 import { reconcileServiceSelection, serviceFilterOptions } from '../../lib/ui/service-performance.js';
@@ -239,7 +239,7 @@ function LiveDashboardAnalytics({ user }) {
   }, [ratingFrom, ratingTo, selectedOfficeId, ratingKey]);
   const showSatisfaction = hasSatisfaction(ratings);
   const dashboardTabs = useMemo(
-    () => withSatisfactionTab(buildDashboardTabs({ ...tabCounts, isCampusRole }), showSatisfaction, lowRatingRows(ratings, effectiveScope).length),
+    () => withSatisfactionTab(buildDashboardTabs({ ...tabCounts, isCampusRole }), showSatisfaction, lowRatingRows(ratings, effectiveScope).length, ratedServiceCount(ratings, effectiveScope)),
     [tabCounts, isCampusRole, showSatisfaction, ratings, effectiveScope],
   );
 
