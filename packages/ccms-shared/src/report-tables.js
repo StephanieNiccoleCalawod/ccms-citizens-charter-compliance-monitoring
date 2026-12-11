@@ -150,12 +150,11 @@ export function officeReportTable(report) {
 
 const DETAIL_COLUMNS = [
   { key: 'number', heading: 'No.', align: 'right', width: 4 },
-  { key: 'reference', heading: 'Transaction reference', align: 'left', width: 14 },
-  { key: 'service', heading: 'Service', align: 'left', width: 20 },
-  { key: 'received', heading: 'Received', align: 'left', width: 12 },
-  { key: 'deadline', heading: 'Charter deadline', align: 'left', width: 11 },
-  { key: 'completed', heading: 'Completed', align: 'left', width: 12 },
-  { key: 'duration', heading: 'Working duration', align: 'left', width: 9 },
+  { key: 'reference', heading: 'Transaction reference', align: 'left', width: 16 },
+  { key: 'service', heading: 'Service', align: 'left', width: 24 },
+  { key: 'received', heading: 'Received', align: 'left', width: 14 },
+  { key: 'completed', heading: 'Completed', align: 'left', width: 14 },
+  { key: 'duration', heading: 'Working duration', align: 'left', width: 10 },
   { key: 'outcome', heading: 'Outcome', align: 'left', width: 9 },
   { key: 'compliance', heading: 'Compliance', align: 'left', width: 9 },
 ];
@@ -206,7 +205,7 @@ export function officeDetailTable(report, options) {
   }
   return detailTable(report?.figures?.detail_records ?? [], describe, (s) => [
     s.tracking_no || MISSING, describe(s).label, manilaDateTime(s.started_at) || MISSING,
-    manilaDateTime(s.charter_deadline) || MISSING, s.status === 'COMPLETED' ? manilaDateTime(s.ended_at) || MISSING : MISSING,
+    s.status === 'COMPLETED' ? manilaDateTime(s.ended_at) || MISSING : MISSING,
     isNumber(s.elapsed_working_minutes) ? minutesText(s.elapsed_working_minutes) : MISSING,
     outcomeLabel(s), compliance(s),
   ], options);
@@ -216,7 +215,7 @@ export function staffDetailTable(report, options) {
   const service = (r) => r.service_name || MISSING;
   return detailTable(report?.transactions ?? [], (r) => ({ key: service(r), label: service(r) }), (r) => [
     r.tracking_no || MISSING, service(r), manilaStamp(r.started_manila) || MISSING,
-    manilaDateTime(r.charter_deadline) || MISSING, r.status === 'COMPLETED' ? manilaStamp(r.ended_manila) || MISSING : MISSING,
+    r.status === 'COMPLETED' ? manilaStamp(r.ended_manila) || MISSING : MISSING,
     isNumber(r.working_minutes) ? minutesText(r.working_minutes) : MISSING,
     outcomeLabel(r), r.result === 'PENDING' ? 'Pending result' : transactionResultText(r),
   ], options);

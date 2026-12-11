@@ -88,7 +88,8 @@ for (const report_format of ['detailed', 'combined']) {
     const document = await files(data, 'docx');
     for (const content of [exportCsv(data), workbook['xl/sharedStrings.xml'], document['word/document.xml']]) {
       assert.equal(content.includes('Service Performance Summary'), report_format === 'combined');
-      for (const value of ['Detailed Transaction Records', 'Performance summary', 'Published', 'Charter deadline', 'Granted']) assert.ok(content.includes(value));
+      for (const value of ['Detailed Transaction Records', 'Performance summary', 'Published', 'Granted']) assert.ok(content.includes(value));
+      assert.ok(!content.includes('Charter deadline'));
       for (const { tracking_no } of transactions) assert.ok(content.includes(tracking_no));
       assert.ok(!content.includes('Excluded citizen field'));
     }

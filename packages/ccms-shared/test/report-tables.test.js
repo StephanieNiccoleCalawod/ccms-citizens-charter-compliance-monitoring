@@ -68,13 +68,13 @@ describe('Office Report table', () => {
   });
 });
 
-it('office detail displays snapshot values without inventing missing deadlines', () => {
+it('office detail displays snapshot values with no Charter deadline column', () => {
   const report = { figures: { services: [{ office_id: 'o', service_id: 's', service_name: 'Certificate' }], detail_records: [
     { office_id: 'o', service_id: 's', tracking_no: 'REF-1', started_at: '2026-11-01T00:00:00Z', ended_at: '2026-11-01T01:00:00Z', status: 'COMPLETED', outcome: 'GRANTED', is_compliant: true, variance_minutes: -5, elapsed_working_minutes: 60 },
   ] } };
   const table = officeDetailTable(report);
   assert.equal(total(table.columns), 100);
-  assert.deepEqual(table.rows[0].cells, ['1', 'REF-1', 'Certificate', '11/01/2026 8:00 AM', MISSING, '11/01/2026 9:00 AM', '1 h 0 min', 'Granted', 'Early']);
+  assert.deepEqual(table.rows[0].cells, ['1', 'REF-1', 'Certificate', '11/01/2026 8:00 AM', '11/01/2026 9:00 AM', '1 h 0 min', 'Granted', 'Early']);
 });
 
 describe('format preview tables', () => {
@@ -90,7 +90,7 @@ describe('format preview tables', () => {
     assert.equal(data.at(-1).cells[0], '132');
     assert.ok(pages.every((p) => p.rows[0].group && p.totalRecords === 132));
     assert.deepEqual(all.rows.filter((r) => r.group).map((r) => r.cells[0]), ['A — Clearance', 'B — Clearance']);
-    assert.ok(data.every((r) => r.cells[5] === MISSING), 'a cancellation timestamp is not a completion');
+    assert.ok(data.every((r) => r.cells[4] === MISSING), 'a cancellation timestamp is not a completion');
   });
 
   it('uses staff wall-clock dates and exclusive timing categories from the own-log snapshot', () => {
@@ -99,8 +99,8 @@ describe('format preview tables', () => {
       { tracking_no: '2', service_name: 'A', status: 'COMPLETED', result: 'ON_TIME' },
       { tracking_no: '3', service_name: 'B', status: 'COMPLETED', result: 'PENDING' },
     ], totals: { transactions: 3, completed: 3, on_time: 1, early: 1, late: 0 } };
-    assert.deepEqual(staffDetailTable(report).rows[0].cells, ['1', '1', 'A', '11/01/2026 8:00 AM', MISSING, '11/01/2026 8:05 AM', '5 min', 'Granted', 'Early']);
-    assert.equal(staffDetailTable(report).rows[2].cells[8], 'Pending result');
+    assert.deepEqual(staffDetailTable(report).rows[0].cells, ['1', '1', 'A', '11/01/2026 8:00 AM', '11/01/2026 8:05 AM', '5 min', 'Granted', 'Early']);
+    assert.equal(staffDetailTable(report).rows[2].cells[7], 'Pending result');
     assert.deepEqual(staffServiceSummaryTable(report).rows.map((r) => r.cells), [
       ['A', '2', '2', '1', '1', '0'], ['B', '1', '1', '0', '0', '0'], ['Total (all services)', '3', '3', '1', '1', '0'],
     ]);
