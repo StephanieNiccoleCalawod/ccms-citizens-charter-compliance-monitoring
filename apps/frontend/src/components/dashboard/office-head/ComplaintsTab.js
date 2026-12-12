@@ -104,7 +104,7 @@ export default function ComplaintsTab({ complaintsState }) {
         <DataTable
           label="Office citizen complaints and feedback log"
           columns={[
-            { key: 'id', header: 'Complaint ID', render: (row) => <span className="td-id">{row.reference}</span> },
+            { key: 'id', header: 'Complaint ID', render: (row) => <span className="td-id block whitespace-normal! break-words">{row.reference}</span> },
             { key: 'category', header: 'Category', render: (row) => <span className="td-medium">{row.category_label ?? '-'}</span> },
             {
               key: 'summary',
