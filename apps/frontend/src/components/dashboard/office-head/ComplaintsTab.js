@@ -12,16 +12,21 @@ import StatusBadge from '../../ui/StatusBadge.js';
 
 const LOG_PAGE_SIZE = 20;
 
-/** Hours since due_at, for an overdue complaint's status pill ("Overdue (78h)"). null when not computable. */
+/** Hours since due_at, for an overdue complaint's status pill ("Overdue (5h)" or "Overdue (17d)"). null when not computable. */
 function overdueHours(row) {
   if (!row?.overdue || !row.due_at) return null;
   const ms = Date.now() - new Date(row.due_at).getTime();
   return Number.isFinite(ms) && ms > 0 ? Math.round(ms / 3_600_000) : null;
 }
 
+/** "5h" under a day, otherwise whole days ("17d"). */
+function overdueLabel(hours) {
+  return hours < 24 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
+}
+
 function StatusCell({ row }) {
   const hours = overdueHours(row);
-  if (hours !== null) return <StatusBadge variant="overdue">Overdue ({hours}h)</StatusBadge>;
+  if (hours !== null) return <StatusBadge variant="overdue">Overdue ({overdueLabel(hours)})</StatusBadge>;
   if (row.status === 'ACKNOWLEDGED') return <StatusBadge variant="acknowledged">{STATUS_LABEL.ACKNOWLEDGED}</StatusBadge>;
   if (row.status === 'RESOLVED') return <StatusBadge variant="resolved">{STATUS_LABEL.RESOLVED}</StatusBadge>;
   return <StatusBadge variant="received">{STATUS_LABEL[row.status] ?? row.status}</StatusBadge>;
