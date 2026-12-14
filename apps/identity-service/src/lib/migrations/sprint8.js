@@ -1,6 +1,7 @@
 // S8-52 Request Access: the CHECK constraints of access_requests and account_permission_grants. TypeORM creates the tables from the
 // entities and cannot declare checks, so they are added here (idempotent). Keep identical to migrations/sql/1795400000000-AccessRequests.up.sql.
-const KEYS = "('REPORTS_PER_PERSON', 'RECORD_PAST_TRANSACTIONS', 'EXPORT_CSV', 'VIEW_OFFICE_QUEUE')";
+// REV-02: VIEW_OFFICE_QUEUE is gone (migration 1797300000000-RemoveQueueAccessKey). Keep identical to that migration.
+const KEYS = "('REPORTS_PER_PERSON', 'RECORD_PAST_TRANSACTIONS', 'EXPORT_CSV')";
 const CHECKS = [
   ['access_requests', 'access_requests_status_ck', "CHECK (status IN ('PENDING', 'GRANTED', 'DENIED', 'REVOKED', 'EXPIRED'))"],
   ['access_requests', 'access_requests_key_ck', `CHECK (permission_key IN ${KEYS})`],

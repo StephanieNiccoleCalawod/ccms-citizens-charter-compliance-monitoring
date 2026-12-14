@@ -65,11 +65,27 @@ describe('S8-52 /me extra_access', () => {
     const admin = await seedAccount(ds, { role: ROLES.SUPER_ADMIN });
     const endsOn = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
     const requestId = '99999999-9999-4999-8999-999999999991';
-    await ds.query("INSERT INTO access_requests (request_id, account_id, office_id, permission_key, reason, status, decided_by, decided_at, ends_on) VALUES ($1, $2, $3, 'VIEW_OFFICE_QUEUE', 'Old request', 'GRANTED', $4, now(), $5)", [requestId, staff.accountId, OFFICE_A, admin.accountId, endsOn]);
-    await ds.query("INSERT INTO account_permission_grants (grant_id, request_id, account_id, office_id, permission_key, granted_by, ends_on) VALUES ('99999999-9999-4999-8999-999999999992', $1, $2, $3, 'VIEW_OFFICE_QUEUE', $4, $5)", [requestId, staff.accountId, OFFICE_A, admin.accountId, endsOn]);
-    const grants = (await listActiveGrants(ds, actor(admin, ROLES.SUPER_ADMIN))).items.filter((g) => g.account_id === staff.accountId);
-    assert.equal(grants.length, 1);
-    assert.equal(grants[0].permission_label, 'VIEW_OFFICE_QUEUE', 'no label any more: the key is shown');
-    await assert.rejects(() => createRequest(ds, actor(staff, ROLES.OFFICE_STAFF), { permission_key: 'VIEW_OFFICE_QUEUE', reason: 'Again' }), (e) => e.status === 400);
+    const OLD_KEYS = "('REPORTS_PER_PERSON', 'RECORD_PAST_TRANSACTIONS', 'EXPORT_CSV', 'VIEW_OFFICE_QUEUE')";
+    const NEW_KEYS = "('REPORTS_PER_PERSON', 'RECORD_PAST_TRANSACTIONS', 'EXPORT_CSV')";
+    const setKeys = async (keys) => {
+      await ds.query('ALTER TABLE access_requests DROP CONSTRAINT access_requests_key_ck');
+      await ds.query(`ALTER TABLE access_requests ADD CONSTRAINT access_requests_key_ck CHECK (permission_key IN ${keys})`);
+      await ds.query('ALTER TABLE account_permission_grants DROP CONSTRAINT account_permission_grants_key_ck');
+      await ds.query(`ALTER TABLE account_permission_grants ADD CONSTRAINT account_permission_grants_key_ck CHECK (permission_key IN ${keys})`);
+    };
+    // A database that has not run the removal migration yet still has the old constraints, and old rows with the removed key.
+    await setKeys(OLD_KEYS);
+    try {
+      await ds.query("INSERT INTO access_requests (request_id, account_id, office_id, permission_key, reason, status, decided_by, decided_at, ends_on) VALUES ($1, $2, $3, 'VIEW_OFFICE_QUEUE', 'Old request', 'GRANTED', $4, now(), $5)", [requestId, staff.accountId, OFFICE_A, admin.accountId, endsOn]);
+      await ds.query("INSERT INTO account_permission_grants (grant_id, request_id, account_id, office_id, permission_key, granted_by, ends_on) VALUES ('99999999-9999-4999-8999-999999999992', $1, $2, $3, 'VIEW_OFFICE_QUEUE', $4, $5)", [requestId, staff.accountId, OFFICE_A, admin.accountId, endsOn]);
+      const grants = (await listActiveGrants(ds, actor(admin, ROLES.SUPER_ADMIN))).items.filter((g) => g.account_id === staff.accountId);
+      assert.equal(grants.length, 1);
+      assert.equal(grants[0].permission_label, 'VIEW_OFFICE_QUEUE', 'no label any more: the key is shown');
+      await assert.rejects(() => createRequest(ds, actor(staff, ROLES.OFFICE_STAFF), { permission_key: 'VIEW_OFFICE_QUEUE', reason: 'Again' }), (e) => e.status === 400);
+    } finally {
+      await ds.query("DELETE FROM account_permission_grants WHERE permission_key = 'VIEW_OFFICE_QUEUE'");
+      await ds.query("DELETE FROM access_requests WHERE permission_key = 'VIEW_OFFICE_QUEUE'");
+      await setKeys(NEW_KEYS);
+    }
   });
 });
