@@ -47,9 +47,8 @@ function toPublicSummary(row) {
   };
 }
 
-// Service-First Ticketing: `office_code` is an optional, reliable filter (an office's QR links to
-// /queue/take?office=<code>, which this lets the ticket page turn into a real server-side filter instead of a
-// name-matching guess). `search` stays exactly as before and the two can combine.
+// `office_code` is an optional, reliable filter for one office's services (an exact, case-insensitive match on the
+// office code, never a name guess). `search` stays exactly as before and the two can combine.
 export async function listPublicServices(dataSource, params) {
   const { page, pageSize } = parsePaging(params, { defaultSize: 12, maxSize: 50 });
   const search = params.get('search')?.trim();

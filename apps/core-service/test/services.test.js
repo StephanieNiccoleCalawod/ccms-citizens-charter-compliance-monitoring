@@ -938,7 +938,7 @@ describe('CC013 public service browse (no login)', () => {
     }
   });
 
-  it('Service-First Ticketing: office_code reliably filters the list (an office QR\'s pre-filter), without ever echoing it back', async () => {
+  it('office_code reliably filters the public list by one office, without ever echoing it back', async () => {
     await publicLimiter.reset();
     const byLibrary = await pub(`?office_code=${library.office_code}`);
     assert.ok(byLibrary.body.items.length > 0);

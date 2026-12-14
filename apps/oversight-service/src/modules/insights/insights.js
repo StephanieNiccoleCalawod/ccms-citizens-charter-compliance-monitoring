@@ -10,7 +10,7 @@ import { MAX_SENTENCES, MIN_CELL_COMPLETED, buildSentences } from './sentences.j
 // Operations directly; Oversight has no copy of it. Access: Office Head and Office Staff their own office; Executive and Super
 // Admin every office; nothing here is per staff member.
 const COLUMNS = `transaction_id, tracking_no, office_id, service_id, service_code, status, outcome, is_compliant, variance_minutes, elapsed_working_minutes,
-       started_at, ended_at, is_backdated, started_outside_hours, registry_status, registry_miss_reason, started_by_user_id, ended_by_user_id, queue_wait_minutes, held_minutes`;
+       started_at, ended_at, is_backdated, started_outside_hours, registry_status, registry_miss_reason, started_by_user_id, ended_by_user_id, held_minutes`;
 
 const rowsOf = (result) => (Array.isArray(result) && Array.isArray(result[0]) ? result[0] : result);
 

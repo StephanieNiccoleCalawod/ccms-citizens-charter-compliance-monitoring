@@ -33,8 +33,7 @@ export const HEAD = [
   'Office', 'Period', 'From', 'To', 'Version', 'Status', 'Service', 'Received', 'On time', 'Late (including closed automatically)',
   'Closed automatically', '% finished on time', 'Finished early', '% finished early', 'Cancelled', 'Auto-closed (unclaimed)', 'Pending now', 'Not in registry', 'Past transactions recorded', 'Started outside hours',
   'Average processing time (working minutes)', 'Typical processing time (working minutes)', 'Processing time for 90% of transactions (working minutes)',
-  // CC040: separate from compliance. Empty in a report generated before CC040 (its frozen figures have no queue_wait).
-  'Queue waits measured', 'Average queue wait (minutes)', 'Published by', 'Published at',
+  'Published by', 'Published at',
 ];
 
 export function row(report, label, b) {
@@ -45,7 +44,7 @@ export function row(report, label, b) {
     STATUS_LABEL[report.status] ?? 'Status not recorded', label, b.received, r.on_time, r.late_total, r.late_auto_closed, r.on_time_rate, b.finished_early?.count, b.finished_early?.percent,
     b.cancelled, b.auto_closed, b.pending?.count, b.not_in_registry, b.backdated, b.started_outside_hours,
     b.time?.average_minutes, b.time?.median_minutes, b.time?.p90_minutes,
-    b.queue_wait?.measured, b.queue_wait?.average_minutes, report.published_by_name, report.published_at,
+    report.published_by_name, report.published_at,
   ];
 }
 

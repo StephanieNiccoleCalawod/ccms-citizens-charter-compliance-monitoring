@@ -80,6 +80,22 @@ describe('EB6 machine key on the calendar pull route', () => {
     });
   });
 
+  it('REV-05: with no credential at all, every calendar path except /api/health is a 401 and never reaches Core', async () => {
+    await withGateway({ tokenCheck: refuseAll }, async (base) => {
+      const before = seen.catalogue.length;
+      const paths = ['/api/calendar/declarations', '/api/calendar/terms', '/api/calendar/terms/sms', '/api/calendar/sync/status',
+        '/api/calendar/offices/00000000-0000-4000-8000-000000000001/schedule', '/api/calendar/exceptions', '/api/calendar/holidays',
+        '/api/calendar/schedule', '/api/calendar/machine-keys', '/api/calendar/is-working-day', '/api/calendar/working-minutes'];
+      for (const path of paths) {
+        const response = await fetch(`${base}${path}`);
+        assert.equal(response.status, 401, path);
+      }
+      assert.equal(seen.catalogue.length, before, 'nothing may reach Core without a credential');
+      const health = await fetch(`${base}/api/calendar/health`);
+      assert.equal(health.status, 200, 'health stays open');
+    });
+  });
+
   it('does not allow a machine key to write: POST, PUT, PATCH and DELETE need a user token', async () => {
     await withGateway({ tokenCheck: refuseAll }, async (base) => {
       const before = seen.catalogue.length;

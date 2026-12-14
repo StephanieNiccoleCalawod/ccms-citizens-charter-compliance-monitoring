@@ -111,7 +111,7 @@ export const OFFICE_REPORT_NOTES = Object.freeze([
   'Late includes transactions closed automatically after exceeding the standard.',
   'Finished early: completed before the limit. Early transactions are also counted in On time; the percentage is out of completed transactions with a result (on time plus late).',
   'Date created: when this report was generated (Asia/Manila). Every row of the report summarizes many transactions and shares that date.',
-  'Cancelled, auto-closed, open, student registry and queue-wait figures are in the CSV and Excel downloads.',
+  'Cancelled, auto-closed, open and student registry figures are in the CSV and Excel downloads.',
 ]);
 
 /**

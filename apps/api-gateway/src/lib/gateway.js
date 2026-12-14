@@ -9,6 +9,11 @@ const SAFE_ID = /^[A-Za-z0-9._-]{8,128}$/;
 const HOP_BY_HOP = new Set(['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization', 'te', 'trailer', 'transfer-encoding', 'upgrade', 'host']);
 // fetch() decodes the body for us, so the encoding and length of the original no longer apply.
 const DROP_ON_RESPONSE = new Set([...HOP_BY_HOP, 'content-encoding', 'content-length']);
+const API_SECURITY_HEADERS = Object.freeze([
+  ['x-content-type-options', 'nosniff'],
+  ['referrer-policy', 'no-referrer'],
+  ['content-security-policy', "default-src 'none'; frame-ancestors 'none'"],
+]);
 
 export function errorResponse(status, code, message, correlationId, extraHeaders = {}) {
   const body = { error: { code, message, details: null, correlation_id: correlationId, timestamp: new Date().toISOString() } };
@@ -100,6 +105,9 @@ export function createGateway({ targets = serviceTargets(), requireTls = false, 
     // Several Set-Cookie headers must stay separate (a comma-joined cookie is broken).
     for (const cookie of upstream.headers.getSetCookie?.() ?? []) out.append('set-cookie', cookie);
     out.set(CORRELATION, correlationId);
+    // REV-04 S11: every API reply carries these browser protections, unless the service already set its own value
+    // (the receipt image keeps its own Content-Security-Policy). The API never serves a page, so nothing may frame it.
+    for (const [name, value] of API_SECURITY_HEADERS) if (!out.has(name)) out.set(name, value);
     if (requireTls) out.set('strict-transport-security', 'max-age=31536000; includeSubDomains');
     return new Response([204, 205, 304].includes(upstream.status) ? null : upstream.body, { status: upstream.status, statusText: upstream.statusText, headers: out });
   };

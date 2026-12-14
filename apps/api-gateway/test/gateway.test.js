@@ -138,6 +138,18 @@ describe('HTTPS only (TT2 AC2)', () => {
     });
   });
 
+  it('REV-04 S11: every API reply carries nosniff, a no-referrer policy and a no-framing policy', async () => {
+    await withGateway({}, async (base) => {
+      const response = await fetch(`${base}/api/identity/health`);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+      assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
+      assert.match(response.headers.get('content-security-policy'), /frame-ancestors 'none'/);
+      const missing = await fetch(`${base}/api/identity/does-not-exist`);
+      assert.equal(missing.headers.get('x-content-type-options'), 'nosniff', 'error replies carry them too');
+    });
+  });
+
   it('ignores X-Forwarded-Proto unless the proxy is trusted', async () => {
     await withGateway({ requireTls: true, trustProxy: false }, async (base) => {
       const response = await fetch(`${base}/api/identity/health`, { headers: { 'x-forwarded-proto': 'https' }, redirect: 'manual' });

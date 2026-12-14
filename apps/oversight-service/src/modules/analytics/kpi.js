@@ -19,9 +19,6 @@ import { withStaffNames } from './staff-names.js';
 //   working days, which is never before the service's own standard.
 // Cancelled transactions are never in the rate. A completed row whose result is still being computed is "awaiting result".
 // Early = on time with a negative variance; the margin is how many working minutes before the limit it finished.
-// CC040 queue wait: its own figure, never part of compliance. Placed by the Manila start date (like received, because it is
-// measured at Start): queue_wait = { measured, average_minutes }. measured counts rows with a wait (0 included, null excluded);
-// average_minutes is their mean with one decimal (clock minutes from ticket issue to Start), null when nothing was measured.
 //
 // groupBy: total (default), office, service or staff. Staff figures attribute starts, cancellations, auto-closes and pending to the
 // account that started the transaction and results to the account that ended it (the starter when the ender is unknown).
@@ -57,14 +54,13 @@ function makeBucket() {
     time: { average_minutes: null, median_minutes: null, p90_minutes: null },
     early: { count: 0, average_margin_minutes: null },
     pending: { count: 0, oldest_started_at: null, oldest_age_minutes: null },
-    queue_wait: { measured: 0, average_minutes: null },
     // Raw lists for the statistics; removed by finish().
-    _times: [], _margins: [], _waits: [], _oldest: null,
+    _times: [], _margins: [], _oldest: null,
   };
 }
 
 function finish(bucket, nowMs, from, to) {
-  const { _times, _margins, _waits, _oldest, ...figures } = bucket;
+  const { _times, _margins, _oldest, ...figures } = bucket;
   const sorted = [..._times].sort((a, b) => a - b);
   const r = figures.results;
   r.late_total = r.late + r.late_auto_closed;
@@ -74,7 +70,6 @@ function finish(bucket, nowMs, from, to) {
   figures.early = { count: _margins.length, average_margin_minutes: average(_margins) };
   const measuredCompleted = r.on_time + r.late;
   figures.finished_early = { count: _margins.length, percent: measuredCompleted ? oneDecimal(100 * _margins.length / measuredCompleted) : null };
-  figures.queue_wait = { measured: _waits.length, average_minutes: average(_waits) };
   if (_oldest !== null) {
     figures.pending.oldest_started_at = new Date(_oldest).toISOString();
     figures.pending.oldest_age_minutes = Math.max(0, Math.floor((nowMs - _oldest) / 60_000));
@@ -91,7 +86,6 @@ function finish(bucket, nowMs, from, to) {
     pending: explain('Requests still open now, regardless of the selected period.', ['Select requests in progress or on hold.', 'Count them and measure the age of the earliest start in clock minutes.'], figures.pending.count, 'open count and oldest start', { from: _oldest === null ? null : toManilaDate(new Date(_oldest)), to: toManilaDate(new Date(nowMs)), basis: 'Current open requests by start date; independent of selected period.' }),
     outcomes: explain('Completed requests grouped by their recorded decision.', ['Select completions by end date.', 'Count granted, disapproved and not-recorded decisions separately.'], figures.outcomes.completed, 'count by outcome'),
     early: explain('How far before the limit early requests finished.', ['Select on-time completions with negative variance.', 'Average the absolute variance in working minutes.'], _margins.length, 'mean early margin'),
-    queue_wait: explain('Average clock minutes between ticket issue and request start.', ['Use requests started in the period with a measured queue wait, including zero.', 'Divide total queue minutes by the number measured.'], _waits.length, 'arithmetic mean'),
     start_flags: explain('Requests started with the displayed status or registry flag.', ['Select requests by start date.', 'Count cancellations, auto-closures and registry flags; past transactions recorded are not also counted as starts outside working hours.'], figures.received, 'counts by recorded flags'),
   };
   if (Object.hasOwn(figures, 'user_id')) {
@@ -108,8 +102,6 @@ function countStart(bucket, row) {
     bucket.not_in_registry += 1;
     if (Object.hasOwn(bucket.not_in_registry_by_reason, row.registry_miss_reason)) bucket.not_in_registry_by_reason[row.registry_miss_reason] += 1;
   }
-  // CC040: a measured wait (0 counts; null = no ticket and is left out).
-  if (Number.isInteger(row.queue_wait_minutes) && row.queue_wait_minutes >= 0) bucket._waits.push(row.queue_wait_minutes);
 }
 
 /** The outcome bucket of a completed row, or null when the row is not a completion this report counts. */
@@ -187,7 +179,7 @@ export function computeKpis(rows, { officeId, serviceId, from, to, groupBy = 'to
 }
 
 const COLUMNS = `started_at, ended_at, office_id, service_id, status, outcome, is_compliant, variance_minutes, elapsed_working_minutes,
-       is_backdated, started_outside_hours, registry_status, registry_miss_reason, started_by_user_id, ended_by_user_id, queue_wait_minutes`;
+       is_backdated, started_outside_hours, registry_status, registry_miss_reason, started_by_user_id, ended_by_user_id`;
 
 /**
  * Who may ask for which figures (the server decides; the screen only follows):

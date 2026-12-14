@@ -6,7 +6,7 @@ import { computeKpis } from '../analytics/kpi.js';
 // Selecting explicit columns keeps personal data out of the report snapshot.
 export const DETAIL_SNAPSHOT_SQL = `SELECT tracking_no, office_id, service_id, started_at, ended_at, status, outcome,
     is_compliant, variance_minutes, elapsed_working_minutes, is_backdated, started_outside_hours,
-    registry_status, registry_miss_reason, started_by_user_id, ended_by_user_id, queue_wait_minutes
+    registry_status, registry_miss_reason, started_by_user_id, ended_by_user_id
   FROM analytics_transactions
   WHERE ((started_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Manila')
       AND started_at < (($2::date + 1)::timestamp AT TIME ZONE 'Asia/Manila'))

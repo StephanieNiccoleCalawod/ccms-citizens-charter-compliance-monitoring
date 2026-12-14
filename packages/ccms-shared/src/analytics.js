@@ -60,10 +60,6 @@ import { isUuid } from './http.js';
 //   ended_by_user_id         uuid | null                                    staff ACCOUNT id (K28), source ended_by
 //   counter_id               uuid | null
 //   event_version            integer 0..2147483647
-//   queue_wait_minutes       integer >= 0 | null, OPTIONAL                  (CC040) whole minutes from the queue ticket's original
-//                            issue to the Start; null = no ticket linked (or a row from before CC040). The only optional field:
-//                            an older producer, an older outbox row, a replay or a backfill page without it reads as null. The
-//                            producer leaves it out while it is null, so a receiver that predates CC040 still accepts those.
 //                            Never part of compliance: deadline, hold and on-time results do not read it.
 //   The three result fields are either all null (pending) or all set.
 //
@@ -141,10 +137,9 @@ export const ANALYTICS_SNAPSHOT_FIELDS = Object.freeze({
   ended_by_user_id: { type: 'uuid', nullable: true },
   counter_id: { type: 'uuid', nullable: true },
   event_version: { type: 'int', min: 0, max: ANALYTICS_MAX_VERSION },
-  // CC040: optional (absent = null) so snapshots from before CC040 stay valid.
-  queue_wait_minutes: { type: 'int', min: 0, nullable: true, optional: true },
 });
 export const ANALYTICS_SNAPSHOT_FIELD_NAMES = Object.freeze(Object.keys(ANALYTICS_SNAPSHOT_FIELDS));
+const LEGACY_IGNORED_FIELDS = Object.freeze(['queue_wait_minutes']);
 
 const ENVELOPE_FIELDS = Object.freeze(['event_id', 'event_type', 'schema_version', 'occurred_at', 'snapshot']);
 const BATCH_FIELDS = Object.freeze(['events']);
@@ -234,7 +229,9 @@ function checkSnapshot(value, path, errors) {
     errors.add(path.replace(/\.$/, '') || 'snapshot', 'Must be a JSON object');
     return null;
   }
-  checkKeys(value, ANALYTICS_SNAPSHOT_FIELD_NAMES, path.replace(/\.$/, ''), errors);
+  // REV-02: the queue wait field was removed with the Queue module. A payload written before that (an outbox row, a replay
+  // or an old export page) may still carry it: it is read and dropped, never rejected and never stored.
+  checkKeys(Object.fromEntries(Object.entries(value).filter(([name]) => !LEGACY_IGNORED_FIELDS.includes(name))), ANALYTICS_SNAPSHOT_FIELD_NAMES, path.replace(/\.$/, ''), errors);
   const out = {};
   for (const [name, spec] of Object.entries(ANALYTICS_SNAPSHOT_FIELDS)) {
     if (!Object.hasOwn(value, name)) {
@@ -406,8 +403,6 @@ export const ANALYTICS_SOURCE_COLUMNS = Object.freeze([
   'outcome', 'started_by', 'ended_by', 'counter_id', 'analytics_event_version',
   // CC044: status and reason CODE only. Never registry_student_number or registry_miss_note.
   'registry_status', 'registry_miss_reason',
-  // CC040: the measured queue wait only (never the ticket id or number). A baseline column, so this list reads on every schema.
-  'queue_wait_minutes',
 ]);
 
 const isoOrNull = (value) => (value === null || value === undefined ? null : new Date(value).toISOString());
@@ -448,8 +443,6 @@ export function snapshotFromTransactionRow(row) {
     counter_id: nullable(row.counter_id),
     event_version: row.analytics_event_version,
   };
-  // CC040: present only when measured (see the contract above).
-  if (row.queue_wait_minutes !== null && row.queue_wait_minutes !== undefined) snapshot.queue_wait_minutes = row.queue_wait_minutes;
   return validateAnalyticsSnapshot(snapshot);
 }
 
