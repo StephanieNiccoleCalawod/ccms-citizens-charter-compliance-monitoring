@@ -28,7 +28,6 @@ export const GRANT_DESTINATION = Object.freeze({
   REPORTS_PER_PERSON: { href: '/reports', where: 'Reports (your own report by person)' },
   EXPORT_CSV: { href: '/reports', where: 'Reports (Download CSV on an eligible published service transaction report)' },
   RECORD_PAST_TRANSACTIONS: { href: '/transactions', where: 'Transactions \u2192 Add Transaction' },
-  VIEW_OFFICE_QUEUE: { href: '/queue', where: 'Queue' },
 });
 
 export const ACCESS_TEXT = Object.freeze({

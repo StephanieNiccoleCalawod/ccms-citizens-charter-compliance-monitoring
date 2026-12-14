@@ -8,9 +8,10 @@ const admin = { id: '33333333-3333-4333-8333-333333333333', role: ROLES.SUPER_AD
 const TODAY = '2026-11-25';
 
 describe('S8-52 which permissions can be requested (D-AC-4)', () => {
-  it('only the four agreed ones, and nothing else', () => {
-    assert.deepEqual([...GRANTABLE_KEYS].sort(), ['EXPORT_CSV', 'RECORD_PAST_TRANSACTIONS', 'REPORTS_PER_PERSON', 'VIEW_OFFICE_QUEUE']);
-    for (const bad of ['MANAGE_ACCOUNTS', 'CHANGE_SETTINGS', 'super_admin', '', undefined]) {
+  it('only the three agreed ones, and nothing else', () => {
+    assert.deepEqual([...GRANTABLE_KEYS].sort(), ['EXPORT_CSV', 'RECORD_PAST_TRANSACTIONS', 'REPORTS_PER_PERSON']);
+    // REV-02: the queue permission is gone with the Queue module and can no longer be requested.
+    for (const bad of ['VIEW_OFFICE_QUEUE', 'MANAGE_ACCOUNTS', 'CHANGE_SETTINGS', 'super_admin', '', undefined]) {
       assert.throws(() => parseRequest({ permission_key: bad, reason: 'x' }, head), (e) => e.status === 400);
     }
   });

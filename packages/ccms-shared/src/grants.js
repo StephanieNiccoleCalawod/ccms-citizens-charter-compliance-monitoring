@@ -4,12 +4,13 @@ import { identityBaseUrl } from './switches.js';
 import { isValidManilaDate, toManilaDate } from './time.js';
 
 // S8-52 / D-AC-4: time-limited extra permissions an Office Head or Office Staff member can ask for and the Super Admin can grant.
-// Only these four can be requested. Super-Admin-only actions are never grantable, and a grant never crosses office scope.
+// Only these three can be requested. Super-Admin-only actions are never grantable, and a grant never crosses office scope.
+// REV-02: VIEW_OFFICE_QUEUE ("View other staff’s queue") is gone with the Queue module. The database check still lists it so old
+// requests and grants stay readable (they show the key as their label); a new request for it is refused.
 export const GRANTABLE = Object.freeze({
   REPORTS_PER_PERSON: Object.freeze({ label: 'Reports per person', description: 'See the report of one person or of every staff member of your office.' }),
   RECORD_PAST_TRANSACTIONS: Object.freeze({ label: 'Record past transactions', description: 'Record a transaction that already happened, in your own office.' }),
   EXPORT_CSV: Object.freeze({ label: 'Export reports to CSV', description: 'Download a report as a CSV file.' }),
-  VIEW_OFFICE_QUEUE: Object.freeze({ label: 'View other staff’s queue', description: 'See the queue of the other staff of your office.' }),
 });
 export const GRANTABLE_KEYS = Object.freeze(Object.keys(GRANTABLE));
 export const isGrantable = (key) => GRANTABLE_KEYS.includes(key);

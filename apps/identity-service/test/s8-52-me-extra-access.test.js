@@ -50,13 +50,26 @@ describe('S8-52 /me extra_access', () => {
   it('the Active access list and the request list show the end date as YYYY-MM-DD, and flag a grant that ends within 7 days', async () => {
     const staff = await seedAccount(ds, { role: ROLES.OFFICE_STAFF, officeId: OFFICE_A });
     const admin = await seedAccount(ds, { role: ROLES.SUPER_ADMIN });
-    await createRequest(ds, actor(staff, ROLES.OFFICE_STAFF), { permission_key: 'VIEW_OFFICE_QUEUE', reason: 'Covering the counter' });
+    await createRequest(ds, actor(staff, ROLES.OFFICE_STAFF), { permission_key: 'RECORD_PAST_TRANSACTIONS', reason: 'Covering the counter' });
     const endsOn = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
-    await decideRequest(ds, actor(admin, ROLES.SUPER_ADMIN), await requestIdOf(staff, 'VIEW_OFFICE_QUEUE'), { decision: 'GRANT', ends_on: endsOn });
+    await decideRequest(ds, actor(admin, ROLES.SUPER_ADMIN), await requestIdOf(staff, 'RECORD_PAST_TRANSACTIONS'), { decision: 'GRANT', ends_on: endsOn });
     const mine = (await listActiveGrants(ds, actor(admin, ROLES.SUPER_ADMIN))).items.find((g) => g.account_id === staff.accountId);
     assert.equal(mine.ends_on, endsOn);
     assert.equal(mine.ends_soon, true);
-    const request = (await listRequests(ds, actor(admin, ROLES.SUPER_ADMIN), {})).items.find((r) => r.permission_key === 'VIEW_OFFICE_QUEUE' && r.account_id === staff.accountId);
+    const request = (await listRequests(ds, actor(admin, ROLES.SUPER_ADMIN), {})).items.find((r) => r.permission_key === 'RECORD_PAST_TRANSACTIONS' && r.account_id === staff.accountId);
     assert.equal(request.ends_on, endsOn);
+  });
+
+  it('REV-02: an old grant for the removed queue permission stays readable, shown by its key, and cannot be requested again', async () => {
+    const staff = await seedAccount(ds, { role: ROLES.OFFICE_STAFF, officeId: OFFICE_A });
+    const admin = await seedAccount(ds, { role: ROLES.SUPER_ADMIN });
+    const endsOn = new Date(Date.now() + 20 * 86_400_000).toISOString().slice(0, 10);
+    const requestId = '99999999-9999-4999-8999-999999999991';
+    await ds.query("INSERT INTO access_requests (request_id, account_id, office_id, permission_key, reason, status, decided_by, decided_at, ends_on) VALUES ($1, $2, $3, 'VIEW_OFFICE_QUEUE', 'Old request', 'GRANTED', $4, now(), $5)", [requestId, staff.accountId, OFFICE_A, admin.accountId, endsOn]);
+    await ds.query("INSERT INTO account_permission_grants (grant_id, request_id, account_id, office_id, permission_key, granted_by, ends_on) VALUES ('99999999-9999-4999-8999-999999999992', $1, $2, $3, 'VIEW_OFFICE_QUEUE', $4, $5)", [requestId, staff.accountId, OFFICE_A, admin.accountId, endsOn]);
+    const grants = (await listActiveGrants(ds, actor(admin, ROLES.SUPER_ADMIN))).items.filter((g) => g.account_id === staff.accountId);
+    assert.equal(grants.length, 1);
+    assert.equal(grants[0].permission_label, 'VIEW_OFFICE_QUEUE', 'no label any more: the key is shown');
+    await assert.rejects(() => createRequest(ds, actor(staff, ROLES.OFFICE_STAFF), { permission_key: 'VIEW_OFFICE_QUEUE', reason: 'Again' }), (e) => e.status === 400);
   });
 });
