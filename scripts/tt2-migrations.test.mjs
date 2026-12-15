@@ -80,8 +80,11 @@ describe('Operations TT2 migration', () => {
     assert.match(run.out, new RegExp(`Applied: ${OPS}`));
     const after = await q(url, 'SELECT * FROM transactions');
     assert.equal(after[0].analytics_event_version, 0);
-    const unchanged = Object.fromEntries(Object.keys(before[0]).map((key) => [key, after[0][key]]));
-    assert.deepEqual(unchanged, before[0], 'no existing value changed');
+    const removed = new Set(['queue_ticket_id', 'queue_wait_minutes']);
+    for (const key of removed) { assert.equal(before[0][key], null); assert.equal(Object.hasOwn(after[0], key), false); }
+    const kept = Object.keys(before[0]).filter((key) => !removed.has(key));
+    const unchanged = Object.fromEntries(kept.map((key) => [key, after[0][key]]));
+    assert.deepEqual(unchanged, Object.fromEntries(kept.map((key) => [key, before[0][key]])), 'no retained value changed');
     const show = cli('operations', url, ['show']);
     assert.match(show.out, new RegExp(`\\[X\\] ${OPS}`));
     assert.match(show.out, /Up to date\./);

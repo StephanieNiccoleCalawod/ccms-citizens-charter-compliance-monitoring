@@ -94,6 +94,18 @@ describe('Final revisions transaction protection', () => {
     }
     assert.equal(await count('audit_outbox'), 0);
   });
+  it('S3: a request key cannot replay another office response after its actor moves offices', async () => {
+    const key = randomUUID();
+    const first = await call(start, startRequest(key, body(), tokens.officeHeadA));
+    assert.equal(first.status, 201);
+    env.accountStates.set(USERS.headA, { active: true, role: 'office_head', office_id: OFFICE_B });
+    try {
+      const moved = await env.keys.signToken({ sub: USERS.headA, role: 'office_head', office_id: OFFICE_B });
+      const replay = await call(start, startRequest(key, body(), moved));
+      assert.equal(replay.status, 409);
+      assert.equal(replay.body.transaction_id, undefined);
+    } finally { env.accountStates.set(USERS.headA, { active: true, role: 'office_head', office_id: OFFICE_A }); }
+  });
   it('S3: a failed replay-result save rolls back the business change, audit and analytics together', async () => {
     await env.ds.query('ALTER TABLE transaction_write_requests ADD CONSTRAINT final_revision_refuse CHECK (false)');
     try {

@@ -12,7 +12,7 @@ export async function idempotentWrite(db, user, request, operation, body, execut
   // Existing clients can roll forward; callers supplying a key receive the replay guarantee.
   if (key === null) return execute(db);
   if (!isUuid(key)) throw Errors.validation('Idempotency-Key must be a UUID');
-  const fingerprint = createHash('sha256').update(JSON.stringify(canonical(body ?? {}))).digest('hex');
+  const fingerprint = createHash('sha256').update(JSON.stringify(canonical({ role: user.role, office_id: user.officeId ?? null, body: body ?? {} }))).digest('hex');
   return db.transaction(async (manager) => {
     await manager.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`${user.id}:${key}`]);
     await manager.query('DELETE FROM transaction_write_requests WHERE actor_id = $1 AND request_key = $2 AND expires_at <= now()', [user.id, key]);

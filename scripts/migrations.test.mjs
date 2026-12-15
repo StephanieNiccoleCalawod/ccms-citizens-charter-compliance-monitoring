@@ -295,10 +295,15 @@ for (const service of SERVICES) {
       const rows = await withClient(db.url, (q) => q.query(`SELECT name FROM ${MIGRATIONS_TABLE}`));
       assert.deepEqual(rows, [{ name: baseline.name }]);
 
-      // With only the baseline pending-free, running the remaining migrations changes no existing record.
+      // REV-02 intentionally removes two nullable legacy columns. Compare every retained value;
+      // baseline adoption above still checks the complete original schema and data.
+      const retainedSchema = service === 'operations'
+        ? Object.fromEntries(Object.entries(schemaBefore).filter(([key]) => !['column:transactions.queue_ticket_id', 'column:transactions.queue_wait_minutes'].includes(key)))
+        : schemaBefore;
+      const retainedDataBefore = await dataChecksum(db.url, retainedSchema);
       const run = cli(service, db.url, ['run']);
       assert.equal(run.code, 0, run.out);
-      assert.deepEqual(await dataChecksum(db.url, schemaBefore), dataBefore);
+      assert.deepEqual(await dataChecksum(db.url, retainedSchema), retainedDataBefore);
       if (migrations.length === 1) {
         assert.match(run.out, /No pending migrations/);
         assert.deepEqual(await fingerprint(db.url), schemaBefore);

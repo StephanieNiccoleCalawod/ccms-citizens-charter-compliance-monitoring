@@ -4,7 +4,7 @@
  *
  *   - Office Head / Office Staff: 403 and no data when the endpoint touches another office.
  *   - Executive: 403 on every write.
- *   - Super Admin: never blocked by role or office.
+ *   - Super Admin: campus access by default; superAdminAllowed:false verifies an explicit read-only restriction.
  *   - officeScoped:false + superAdminOnly:true endpoints: every non-Super-Admin role gets 403.
  *
  * Usage (node:test):
@@ -18,6 +18,7 @@
  *       name: 'GET /accounts/:id',
  *       write: false,
  *       superAdminOnly: false,
+ *       superAdminAllowed: true,
  *       officeScoped: true,
  *       otherOfficeMarker: 'OFFICE-B-SECRET',              // text that must never appear in a 403 body
  *       invoke: async (token, target) => Response,           // target: 'own' (office A) | 'other' (office B)
