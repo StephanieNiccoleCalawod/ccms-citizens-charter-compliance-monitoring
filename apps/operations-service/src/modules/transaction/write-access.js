@@ -11,7 +11,7 @@ export function requireTransactionWrite(roles, scope = 'campus') {
   return async (request) => {
     const user = await permission(request);
     let current;
-    try { current = await (authorizationClient ?? createIdentityClient()).authorizationOf(user.id); }
+    try { current = await (authorizationClient ?? createIdentityClient({ timeoutMs: 4000 })).authorizationOf(user.id); }
     catch { throw Errors.unavailable('Account authorization cannot be checked right now. Please try again.', 'ACCOUNT_AUTH_UNAVAILABLE'); }
     if (!current.active || current.role !== user.role ||
         String(current.office_id ?? '').toLowerCase() !== String(user.officeId ?? '').toLowerCase()) {

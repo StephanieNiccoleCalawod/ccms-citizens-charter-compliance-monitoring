@@ -46,7 +46,8 @@ async function call(settings, path) {
   try {
     response = await fetchImpl(`${settings.apiUrl}${path}`, {
       headers: { authorization: `Bearer ${settings.secretKey}`, accept: 'application/json' },
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(settings.timeoutMs ?? TIMEOUT_MS),
+      cache: 'no-store', redirect: 'error',
     });
   } catch {
     throw unavailable();

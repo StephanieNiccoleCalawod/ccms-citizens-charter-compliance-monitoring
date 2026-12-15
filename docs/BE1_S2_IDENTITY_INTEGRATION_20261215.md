@@ -16,8 +16,10 @@ Both developers' Identity tests are retained. Additional regressions cover a sat
 
 ## Limits and rollout
 
-The Identity Account model has no separate administrative lock field. This endpoint does not query or persist Clerk bans/locks. Immediate revocation for provider-locked accounts remains unverified and requires a separate provider-status or revocation integration; sign-in checks alone do not establish enforcement for previously issued CCCMS tokens.
+The Identity Account model has no separate administrative lock field. Linked Clerk accounts are now checked with a read-only provider lookup on every authorization request. Banned, locked or missing provider accounts return active: false; provider errors, invalid replies or missing configuration return 503. No provider status cache is used. The lookup has a one-second timeout within the Operations authorization client's four-second budget. Password-only accounts retain their local account checks. changed_at describes the local account row, not provider changes.
 
 The requested 300-second token lifetime remains a separate hosted setting. Its maximum remaining token window must not be described as immediate revocation.
 
 BE2's migration header notes are preserved. This integration does not execute migrations or update the deployment branch. Hosted rollout and migration rehearsal remain separate from these source changes.
+
+Provider lock tests also cover changes between successive checks, malformed replies, timeout, 401/429/500, missing configuration and issuer mismatch. Live bans were not injected into real provider accounts.
