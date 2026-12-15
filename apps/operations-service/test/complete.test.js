@@ -77,9 +77,9 @@ describe('CC023 complete', () => {
     assert.equal(r.body.error.message, 'Resume the transaction before completing it');
     assert.equal((await stateOf(held.transaction_id)).status, 'ON_HOLD');
     const cancelled = await insertTransaction(env.ds, { status: 'CANCELLED', cancel_reason: 'x' });
-    assert.equal((await complete(cancelled.transaction_id, tokens.superAdmin)).body.error.message, 'This transaction is already cancelled');
+    assert.equal((await complete(cancelled.transaction_id, tokens.officeHeadA)).body.error.message, 'This transaction is already cancelled');
     const closed = await insertTransaction(env.ds, { status: 'AUTO_CLOSED' });
-    assert.equal((await complete(closed.transaction_id, tokens.superAdmin)).body.error.message, 'This transaction is already auto-closed');
+    assert.equal((await complete(closed.transaction_id, tokens.officeHeadA)).body.error.message, 'This transaction is already auto-closed');
   });
 
   it('fee lookup down refuses completion without writes; a later calendar failure still leaves computation pending', async () => {
@@ -185,7 +185,7 @@ describe('CC023 complete', () => {
     assert.equal(event.after_value.status, 'COMPLETED');
   });
 
-  it('who may complete: the staff who started it, the Office Head of the office, Super Admin; nobody else', async () => {
+  it('who may complete: the staff who started it, the Office Head of the office; Super Admin is refused', async () => {
     const t = await mine();
     assert.equal((await complete(t.transaction_id, tokens.officeStaffA2)).status, 403);
     assert.equal((await complete(t.transaction_id, tokens.officeHeadB)).status, 403);
@@ -193,7 +193,7 @@ describe('CC023 complete', () => {
     assert.equal((await call(completeRoute, new Request('http://x/api', { method: 'POST' }), ctx(t.transaction_id))).status, 401);
     assert.equal((await complete(t.transaction_id, tokens.officeHeadA)).status, 200);
     const t2 = await insertTransaction(env.ds);
-    assert.equal((await complete(t2.transaction_id, tokens.superAdmin)).status, 200);
+    assert.equal((await complete(t2.transaction_id, tokens.superAdmin)).status, 403);
     assert.equal((await complete(randomUUID())).status, 404);
     assert.equal((await complete('nope')).status, 404);
   });
@@ -217,6 +217,7 @@ runBoundarySuite({
       name: 'POST /transactions/:id/complete',
       write: true,
       superAdminOnly: false,
+      superAdminAllowed: false,
       officeScoped: true,
       invoke: async (token, target) => {
         const t = await insertTransaction(env.ds, { office_id: target === 'own' ? OFFICE_A : OFFICE_B, started_by: randomUUID() });

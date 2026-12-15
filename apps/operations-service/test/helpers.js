@@ -1,3 +1,4 @@
+import { setAuthorizationClient } from '../src/modules/transaction/write-access.js';
 // Shared test setup (not a test file): a database, a fake Core, tokens and request helpers.
 import { setSwitchGate } from '../src/modules/transaction/switches.js';
 import { randomUUID } from 'node:crypto';
@@ -39,6 +40,12 @@ export const fakeGate = {
 };
 
 export async function setupTestEnv() {
+  const accountStates = new Map([
+    [USERS.adminId, { active: true, role: ROLES.SUPER_ADMIN, office_id: null }],
+    [USERS.execId, { active: true, role: ROLES.EXECUTIVE, office_id: null }],
+    ...[[USERS.headA, ROLES.OFFICE_HEAD, OFFICE_A], [USERS.staffA, ROLES.OFFICE_STAFF, OFFICE_A], [USERS.staffA2, ROLES.OFFICE_STAFF, OFFICE_A], [USERS.headB, ROLES.OFFICE_HEAD, OFFICE_B], [USERS.staffB, ROLES.OFFICE_STAFF, OFFICE_B]].map(([id, role, office_id]) => [id, { active: true, role, office_id }]),
+  ]);
+  setAuthorizationClient({ authorizationOf: async (id) => accountStates.get(id) ?? { active: false } });
   setSwitchGate(fakeGate);
   process.env.SERVICE_KEY = SERVICE_KEY;
   delete process.env.LOGS_SERVICE_URL;
@@ -62,10 +69,12 @@ export async function setupTestEnv() {
   });
   return {
     ds: testDb.dataSource,
+    accountStates,
     core,
     keys,
     tokens,
     async teardown() {
+      setAuthorizationClient(null);
       setSwitchGate(null);
       setDataSource(null);
       await testDb.drop();
@@ -129,9 +138,8 @@ export const resetData = async (ds) => {
   await ds.query('DELETE FROM service_ratings'); // CC057 rows reference transactions
   await ds.query('DELETE FROM transaction_receipts'); // CC045 rows reference transactions
   await ds.query('DELETE FROM transactions');
-  await ds.query('DELETE FROM queue_ticket_services');
-  await ds.query('DELETE FROM queue_tickets'); // CC039 (after transactions: CC040 links point at tickets)
-  await ds.query('DELETE FROM queue_sequences');
+  await ds.query('DELETE FROM transaction_write_requests');
+  await ds.query("DELETE FROM rate_limit_hits WHERE key LIKE 'transaction-write:%'");
   await ds.query('DELETE FROM tracking_sequences');
   await ds.query('DELETE FROM counters');
   await ds.query('DELETE FROM audit_outbox');

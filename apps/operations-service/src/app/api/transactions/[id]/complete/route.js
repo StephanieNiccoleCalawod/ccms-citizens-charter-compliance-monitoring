@@ -1,4 +1,6 @@
-import { clientIp, isUuid, json, requirePermission, route } from 'ccms-shared';
+import { idempotentWrite } from '../../../../../modules/transaction/idempotency.js';
+import { requireTransactionWrite } from '../../../../../modules/transaction/write-access.js';
+import { clientIp, isUuid, json, route } from 'ccms-shared';
 import { getDb } from '../../../../../lib/data-source.js';
 import { notifyTransactionChanged } from '../../../../../lib/notify.js';
 import { OPERATOR_ROLES } from '../../../../../modules/transaction/access.js';
@@ -9,14 +11,15 @@ import { readOptionalJson } from '../../../../../modules/transaction/http.js';
 
 export const dynamic = 'force-dynamic';
 
-const canUse = requirePermission(OPERATOR_ROLES, 'campus');
+const canUse = requireTransactionWrite(OPERATOR_ROLES);
 
 // POST /transactions/:id/complete {} (or { ended_at, backdate_reason }) — saves the end time at the click, then computes the result.
 export const POST = route(async (request, { params }) => {
   const user = await canUse(request);
   if (!isUuid(params.id)) throw notFound();
   const body = await readOptionalJson(request);
-  const transaction = await completeTransaction(await getDb(), runtimeDeps(), user, params.id, body, { ipAddress: clientIp(request) });
+  const transaction = await idempotentWrite(await getDb(), user, request, `complete:${params.id}`, body,
+    (manager) => completeTransaction(manager, runtimeDeps(), user, params.id, body, { ipAddress: clientIp(request) }));
   await notifyTransactionChanged(transaction, user);
   return json(transaction);
 });

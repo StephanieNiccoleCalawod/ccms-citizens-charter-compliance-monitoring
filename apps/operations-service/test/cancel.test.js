@@ -23,7 +23,7 @@ const audits = (action) => env.ds.query(`SELECT payload FROM audit_outbox WHERE 
 const stateOf = async (id) => (await env.ds.query('SELECT * FROM transactions WHERE transaction_id = $1', [id]))[0];
 
 describe('CC025 cancel', () => {
-  it('AC1: Office Head (own office) and Super Admin cancel an in-progress transaction; the reason is saved, the end time stays empty', async () => {
+  it('AC1: Office Head (own office) cancels; Super Admin is refused an in-progress transaction; the reason is saved, the end time stays empty', async () => {
     const t = await insertTransaction(env.ds);
     const r = await cancel(t.transaction_id, '  Client withdrew the request  ');
     assert.equal(r.status, 200);
@@ -33,7 +33,7 @@ describe('CC025 cancel', () => {
     assert.equal(r.body.elapsed_working_minutes, null);
     assert.equal(r.body.is_compliant, null, 'excluded from compliance: no result');
     const t2 = await insertTransaction(env.ds);
-    assert.equal((await cancel(t2.transaction_id, 'Started by mistake', tokens.superAdmin)).status, 200);
+    assert.equal((await cancel(t2.transaction_id, 'Started by mistake', tokens.superAdmin)).status, 403);
   });
 
   it('from ON_HOLD: the hold is cleared and no held minutes are added', async () => {
@@ -135,6 +135,7 @@ runBoundarySuite({
       name: 'POST /transactions/:id/cancel',
       write: true,
       superAdminOnly: false,
+      superAdminAllowed: false,
       officeScoped: true,
       invoke: async (token, target) => {
         const t = await insertTransaction(env.ds, { office_id: target === 'own' ? OFFICE_A : '22222222-2222-4222-8222-222222222222' });

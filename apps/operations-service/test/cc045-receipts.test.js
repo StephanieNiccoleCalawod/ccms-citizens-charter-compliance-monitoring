@@ -188,8 +188,8 @@ describe('CC045 AC2: who may see receipts', () => {
       assert.equal((await image(token)).status, 200);
     }
     assert.equal((await remove(tokens.officeHeadA)).status, 200);
-    assert.equal((await upload(form(PNG(), { name: 'r.png', type: 'image/png' }), tokens.superAdmin)).status, 201);
-    assert.equal((await remove(tokens.superAdmin)).status, 200);
+    assert.equal((await upload(form(PNG(), { name: 'r.png', type: 'image/png' }), tokens.superAdmin)).status, 403);
+    assert.equal((await remove(tokens.superAdmin)).status, 403);
     assert.equal((await meta(tokens.superAdmin, '00000000-0000-4000-8000-000000000000')).status, 404);
   });
 });

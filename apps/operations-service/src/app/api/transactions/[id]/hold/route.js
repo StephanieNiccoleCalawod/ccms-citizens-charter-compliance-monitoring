@@ -1,4 +1,5 @@
-import { clientIp, isUuid, json, readJson, requirePermission, route } from 'ccms-shared';
+import { requireTransactionWrite } from '../../../../../modules/transaction/write-access.js';
+import { clientIp, isUuid, json, readJson, route } from 'ccms-shared';
 import { getDb } from '../../../../../lib/data-source.js';
 import { notifyTransactionChanged } from '../../../../../lib/notify.js';
 import { OPERATOR_ROLES } from '../../../../../modules/transaction/access.js';
@@ -8,9 +9,9 @@ import { runtimeDeps } from '../../../../../modules/transaction/deps.js';
 
 export const dynamic = 'force-dynamic';
 
-const canUse = requirePermission(OPERATOR_ROLES, 'campus');
+const canUse = requireTransactionWrite(OPERATOR_ROLES);
 
-// POST /transactions/:id/hold { reason } — the user who started it, the Office Head of its office, Super Admin.
+// POST /transactions/:id/hold { reason } — the user who started it, the Office Head of its office.
 export const POST = route(async (request, { params }) => {
   const user = await canUse(request);
   if (!isUuid(params.id)) throw notFound();

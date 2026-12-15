@@ -7,6 +7,7 @@ import { AppError, Errors, ROLES, calculation, isUuid, toManilaDate } from 'ccms
 //   - the summary (count and average per service) is read by staff and is separate from compliance figures
 export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L
 export const CODE_LENGTH = 12;
+export const RATING_CODE_LIFETIME_DAYS = 30;
 export const CODE_PATTERN = /^[A-HJ-KM-NP-Z2-9]{12}$/;
 export const RATING_REFUSED = 'This code is not valid or has already been used.';
 const rowsOf = (result) => (Array.isArray(result) && Array.isArray(result[0]) ? result[0] : result);
@@ -44,6 +45,7 @@ export async function rateWithCode(db, body, { now = new Date() } = {}) {
        FROM transactions AS tx
       WHERE rating.transaction_id = tx.transaction_id
         AND rating.rating_code = $1 AND rating.stars IS NULL
+        AND rating.issued_at + interval '30 days' > $3::timestamptz
       RETURNING rating.service_name, tx.tracking_no`,
     [code, stars, now]));
   if (!rows[0]) throw new AppError(409, 'RATING_CODE_INVALID', RATING_REFUSED);

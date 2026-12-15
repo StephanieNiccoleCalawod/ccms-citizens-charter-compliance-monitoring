@@ -159,7 +159,7 @@ describe('receipts through the routes with the private Blob adapter', () => {
     const everything = JSON.stringify([up.body, (await meta(tokens.officeStaffA)).body, [...shown.headers]]);
     for (const leak of ['vercel-storage', 'blob.vercel', key, 'vercel_blob_rw', 'downloadUrl']) assert.ok(!everything.includes(leak), leak);
 
-    assert.deepEqual((await remove(tokens.superAdmin)).body, { deleted: true, storage_purged: true });
+    assert.deepEqual((await remove(tokens.officeHeadA)).body, { deleted: true, storage_purged: true });
     assert.equal(sdk.objects.size, 0);
     assert.equal((await image(tokens.officeStaffA)).status, 404);
     const audits = await env.ds.query("SELECT payload FROM audit_outbox WHERE payload->>'action' LIKE 'RECEIPT_%' ORDER BY created_at");

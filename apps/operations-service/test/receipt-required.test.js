@@ -6,7 +6,7 @@ import { deleteReceipt, uploadReceipt } from '../src/modules/receipts/receipts.j
 import { createMemoryStorage } from '../src/modules/receipts/storage.js';
 import { createCoreClient } from '../src/modules/transaction/core-client.js';
 import { POST as completeRoute } from '../src/app/api/transactions/[id]/complete/route.js';
-import { USERS, SERVICE_A, admin, staff, call, ctx, req, tokens, insertTransaction, resetData, seedCoreServices, setupTestEnv } from './helpers.js';
+import { USERS, SERVICE_A, staff, call, ctx, req, tokens, insertTransaction, resetData, seedCoreServices, setupTestEnv } from './helpers.js';
 
 let env; let storage; let core;
 const now = () => new Date('2026-12-04T10:00:00+08:00');
@@ -37,7 +37,7 @@ describe('mandatory proof of payment', () => {
     await uploadReceipt(env.ds, { storage, core, now }, staff(USERS.staffA), t.transaction_id, upload);
     assert.equal((await finish(t.transaction_id)).status, 'COMPLETED');
     const before = (await env.ds.query('SELECT count(*)::int n FROM audit_outbox'))[0].n;
-    for (const user of [staff(USERS.staffA), { id: USERS.headA, role: 'office_head', officeId: t.office_id }, admin()]) {
+    for (const user of [staff(USERS.staffA), { id: USERS.headA, role: 'office_head', officeId: t.office_id }]) {
       await assert.rejects(deleteReceipt(env.ds, { storage, core, now }, user, t.transaction_id), { code: 'RECEIPT_LOCKED', status: 409 });
     }
     assert.equal(storage.objects.size, 1);

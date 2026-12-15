@@ -206,7 +206,7 @@ describe('CC021 start with the standard snapshot', () => {
     assert.equal((await start({}, tokens.executive)).status, 403);
     assert.equal(await rowCount(), 0);
     assert.equal(await lastSeq(), 0);
-    assert.equal((await start({ service_id: SERVICE_B }, tokens.superAdmin)).status, 201, 'Super Admin may start for any office');
+    assert.equal((await start({ service_id: SERVICE_B }, tokens.superAdmin)).status, 403, 'Super Admin is read only');
     assert.equal((await call(startRoute, req('POST', '/transactions', { body: body() }))).status, 401);
   });
 
@@ -301,6 +301,7 @@ runBoundarySuite({
       name: 'POST /transactions',
       write: true,
       superAdminOnly: false,
+      superAdminAllowed: false,
       officeScoped: true,
       invoke: async (token, target) => {
         await env.ds.query(`UPDATE transactions SET status = 'CANCELLED', cancel_reason = 'boundary', hold_started_at = NULL WHERE status IN ('IN_PROGRESS', 'ON_HOLD')`);

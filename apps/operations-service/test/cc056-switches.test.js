@@ -56,11 +56,11 @@ describe('CC056 hold and resume', () => {
     assert.equal(await statusOf(t.transaction_id), 'ON_HOLD');
   });
 
-  it('the Office Head and Super Admin can hold with every switch off', async () => {
+  it('the Office Head can hold with every switch off; Super Admin is refused', async () => {
     const a = await mine();
     assert.equal((await hold(a.transaction_id, tokens.officeHeadA)).status, 200);
     const b = await theirs();
-    assert.equal((await hold(b.transaction_id, tokens.superAdmin)).status, 200);
+    assert.equal((await hold(b.transaction_id, tokens.superAdmin)).status, 403);
   });
 
   it('turning the switch off applies to the staff member’s next request (no new sign-in)', async () => {

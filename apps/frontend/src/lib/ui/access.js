@@ -1,4 +1,4 @@
-// Request Access (S8-52 / D-AC-4). Only these four permissions can be asked for. The server decides everything again; the screen
+// Request Access (S8-52 / D-AC-4). Only these permissions can be asked for. The server decides everything again; the screen
 // only guides. The list below mirrors ccms-shared (a test keeps them the same).
 import { TEXT_LIMITS } from 'ccms-shared/text-limits';
 import { ROLES } from 'ccms-shared/roles';
@@ -7,7 +7,6 @@ export const GRANTABLE = Object.freeze([
   { key: 'REPORTS_PER_PERSON', label: 'Reports per person', description: 'See the report of one person or of every staff member of your office.' },
   { key: 'RECORD_PAST_TRANSACTIONS', label: 'Record past transactions', description: 'Record a transaction that already happened, in your own office.' },
   { key: 'EXPORT_CSV', label: 'Export reports to CSV', description: 'Download a report as a CSV file.' },
-  { key: 'VIEW_OFFICE_QUEUE', label: 'View other staff’s queue', description: 'See the queue of the other staff of your office.' },
 ]);
 export const GRANT_DEFAULT_DAYS = 30;
 export const GRANT_MAX_DAYS = 90;

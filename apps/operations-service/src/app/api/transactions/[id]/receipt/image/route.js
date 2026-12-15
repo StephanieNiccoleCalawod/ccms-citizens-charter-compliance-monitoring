@@ -1,6 +1,6 @@
 import { clientIp, requirePermission, route } from 'ccms-shared';
 import { getDb } from '../../../../../../lib/data-source.js';
-import { RECEIPT_ROLES, readReceiptImage } from '../../../../../../modules/receipts/receipts.js';
+import { RECEIPT_READ_ROLES, readReceiptImage } from '../../../../../../modules/receipts/receipts.js';
 import { receiptStorage } from '../../../../../../modules/receipts/storage.js';
 
 export const dynamic = 'force-dynamic';

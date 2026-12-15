@@ -4,7 +4,7 @@ import { kickOutbox } from '../../lib/outbox.js';
 import { canAccessTransaction } from '../transaction/access.js';
 import { RECEIPT_MAX_BYTES } from '../../../migrations/1794900200000-Cc045TransactionReceipts.js';
 import { StorageUnavailableError } from './storage.js';
-import { assertServiceHasFee, serviceHasFee } from './fee-check.js';
+import { assertServiceHasFee } from './fee-check.js';
 
 // =================================================================================================================
 // CC045 proof of payment: a cashier receipt photo with its official receipt (OR) number, amount and receipt date.
@@ -37,7 +37,8 @@ import { assertServiceHasFee, serviceHasFee } from './fee-check.js';
 //            15 minutes (an interrupted upload), and marks them. Safe to run any time; idempotent.
 // =================================================================================================================
 
-export const RECEIPT_ROLES = Object.freeze([ROLES.SUPER_ADMIN, ROLES.OFFICE_HEAD, ROLES.OFFICE_STAFF]);
+export const RECEIPT_ROLES = Object.freeze([ROLES.OFFICE_HEAD, ROLES.OFFICE_STAFF]);
+export const RECEIPT_READ_ROLES = Object.freeze([ROLES.SUPER_ADMIN, ...RECEIPT_ROLES]);
 export const STALE_PENDING_MS = 15 * 60 * 1000;
 const MAX_REQUEST_BYTES = RECEIPT_MAX_BYTES + 16 * 1024;
 const OR_NUMBER = /^[A-Za-z0-9][A-Za-z0-9-]{0,29}$/;
@@ -53,7 +54,7 @@ const notFound = () => Errors.notFound('No receipt is attached to this transacti
 
 /** Receipt access = the operator rule for the transaction itself (Executive and any other role: false). */
 export function canAccessReceipts(user, transaction) {
-  return Boolean(user) && canAccessTransaction(user, transaction);
+  return Boolean(user) && (user.role === ROLES.SUPER_ADMIN || canAccessTransaction(user, transaction));
 }
 
 async function loadScopedTransaction(manager, user, transactionId) {
@@ -186,7 +187,8 @@ async function audit(manager, { user, action, transaction, attachment, ipAddress
     entityName: transaction.tracking_no,
     officeId: transaction.office_id,
     // Ids, type and size only: never the image, its storage key, the OR number, the amount or the date.
-    after: { attachment_id: attachment.attachment_id, content_type: attachment.content_type, size_bytes: Number(attachment.size_bytes) },
+    before: { status: transaction.status },
+    after: { status: transaction.status, attachment_id: attachment.attachment_id, content_type: attachment.content_type, size_bytes: Number(attachment.size_bytes) },
     ipAddress,
   });
 }
@@ -209,7 +211,9 @@ async function markDeleted(manager, attachmentId, { at, purged = false }) {
 
 /** Upload (see the failure handling above). Returns { receipt }. */
 export async function uploadReceipt(dataSource, { storage, core = null, now = () => new Date() }, user, transactionId, upload, { ipAddress } = {}) {
+  if (!RECEIPT_ROLES.includes(user?.role)) throw Errors.forbidden();
   const transaction = await loadScopedTransaction(dataSource, user, transactionId);
+  if (['COMPLETED', 'CANCELLED', 'AUTO_CLOSED'].includes(transaction.status)) throw Errors.conflict('This transaction is finished. Its receipt cannot be changed.', 'RECEIPT_LOCKED');
   const contentType = checkReceiptFile(upload);
   const details = parseReceiptDetails(upload.fields, { today: toManilaDate(now()) });
   if (storage.kind === 'none') throw storageDown();
@@ -220,7 +224,8 @@ export async function uploadReceipt(dataSource, { storage, core = null, now = ()
   const at = now();
   await dataSource.transaction(async (manager) => {
     // The transaction row lock serialises two uploads for the same transaction.
-    await manager.query('SELECT 1 FROM transactions WHERE transaction_id = $1 FOR UPDATE', [transactionId]);
+    const [locked] = await manager.query('SELECT status FROM transactions WHERE transaction_id = $1 FOR UPDATE', [transactionId]);
+    if (!locked || ['COMPLETED', 'CANCELLED', 'AUTO_CLOSED'].includes(locked.status)) throw Errors.conflict('This transaction is finished. Its receipt cannot be changed.', 'RECEIPT_LOCKED');
     const live = await manager.query("SELECT attachment_id, status, created_at FROM transaction_receipts WHERE transaction_id = $1 AND status IN ('PENDING', 'ACTIVE')", [transactionId]);
     for (const row of live) {
       if (row.status === 'ACTIVE') throw Errors.conflict('A receipt is already attached. Delete it first to attach another.', 'RECEIPT_EXISTS');
@@ -246,6 +251,8 @@ export async function uploadReceipt(dataSource, { storage, core = null, now = ()
   let row;
   try {
     row = await dataSource.transaction(async (manager) => {
+      const [locked] = await manager.query('SELECT status FROM transactions WHERE transaction_id = $1 FOR UPDATE', [transactionId]);
+      if (!locked || ['COMPLETED', 'CANCELLED', 'AUTO_CLOSED'].includes(locked.status)) throw Errors.conflict('This transaction is finished. Its receipt cannot be changed.', 'RECEIPT_LOCKED');
       const [confirmed] = await manager.query(
         `UPDATE transaction_receipts SET status = 'ACTIVE', confirmed_at = $2 WHERE attachment_id = $1 AND status = 'PENDING' RETURNING ${RECEIPT_COLUMNS}`,
         [attachmentId, now()],
@@ -291,13 +298,13 @@ export async function readReceiptImage(dataSource, { storage }, user, transactio
 }
 
 /** Delete: DELETED + audit in one database transaction, then the object. Returns { deleted: true, storage_purged }. */
-export async function deleteReceipt(dataSource, { storage, core, now = () => new Date() }, user, transactionId, { ipAddress } = {}) {
+export async function deleteReceipt(dataSource, { storage, now = () => new Date() }, user, transactionId, { ipAddress } = {}) {
+  if (!RECEIPT_ROLES.includes(user?.role)) throw Errors.forbidden();
   const transaction = await loadScopedTransaction(dataSource, user, transactionId);
   const at = now();
-  const hasFee = await serviceHasFee(core, transaction.service_id, toManilaDate(at));
   const row = await dataSource.transaction(async (manager) => {
     const [locked] = await manager.query('SELECT status FROM transactions WHERE transaction_id = $1 FOR UPDATE', [transactionId]);
-    if (locked?.status === 'COMPLETED' && hasFee === true) {
+    if (['COMPLETED', 'CANCELLED', 'AUTO_CLOSED'].includes(locked?.status)) {
       throw Errors.conflict('This transaction is completed, so its proof of payment cannot be deleted.', 'RECEIPT_LOCKED');
     }
     const [active] = await manager.query(`SELECT ${RECEIPT_COLUMNS} FROM transaction_receipts WHERE transaction_id = $1 AND status = 'ACTIVE' FOR UPDATE`, [transactionId]);

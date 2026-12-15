@@ -84,9 +84,6 @@ export const Transaction = new EntitySchema({
     heldMinutes: { name: 'held_minutes', type: 'int', default: 0 },
     holdReason: { name: 'hold_reason', type: 'text', nullable: true },
     holdStartedAt: { name: 'hold_started_at', type: 'timestamptz', nullable: true },
-    // Ticketing is not part of Sprint 4 (QueueTicket is a stub in the ERD); the columns exist in the ERD and stay empty.
-    queueTicketId: { name: 'queue_ticket_id', type: 'uuid', nullable: true },
-    queueWaitMinutes: { name: 'queue_wait_minutes', type: 'int', nullable: true },
     receiptEmailStatus: { name: 'receipt_email_status', type: 'varchar', length: 10, default: 'NONE' },
     receiptEmailAttempts: { name: 'receipt_email_attempts', type: 'int', default: 0 },
     receiptEmailClaimToken: { name: 'receipt_email_claim_token', type: 'uuid', nullable: true },
@@ -294,70 +291,6 @@ export const LateRiskScoreCache = new EntitySchema({
   },
 });
 
-// ---- CC039 queue (Sprint 7 Wave 3) ----
-// Constraints and indexes in after-sync / migrations/1794900000000-Cc039QueueTickets.js. office_id is a plain ID (Core owns offices).
-export const QueueSequence = new EntitySchema({
-  name: 'QueueSequence',
-  tableName: 'queue_sequences',
-  columns: {
-    officeId: { name: 'office_id', type: 'uuid', primary: true, primaryKeyConstraintName: 'queue_sequences_pkey' },
-    queueDate: { name: 'queue_date', type: 'date', primary: true, primaryKeyConstraintName: 'queue_sequences_pkey' },
-    lastSeq: { name: 'last_seq', type: 'int', default: 0 },
-    lastOrder: { name: 'last_order', type: 'int', default: 0 },
-  },
-});
-
-export const QueueTicket = new EntitySchema({
-  name: 'QueueTicket',
-  tableName: 'queue_tickets',
-  columns: {
-    ticketId: { name: 'ticket_id', type: 'uuid', primary: true, primaryKeyConstraintName: 'queue_tickets_pkey' },
-    officeId: { name: 'office_id', type: 'uuid' },
-    officeCode: { name: 'office_code', type: 'varchar', length: 20 },
-    queueDate: { name: 'queue_date', type: 'date' },
-    seq: { type: 'int' },
-    ticketNo: { name: 'ticket_no', type: 'varchar', length: 40 },
-    lane: { type: 'varchar', length: 8 },
-    status: { type: 'varchar', length: 10, default: 'WAITING' },
-    queueOrder: { name: 'queue_order', type: 'int' },
-    issuedAt: { name: 'issued_at', type: 'timestamptz' },
-    issuedVia: { name: 'issued_via', type: 'varchar', length: 6 },
-    issuedBy: { name: 'issued_by', type: 'uuid', nullable: true },
-    calledAt: { name: 'called_at', type: 'timestamptz', nullable: true },
-    calledBy: { name: 'called_by', type: 'uuid', nullable: true },
-    callCount: { name: 'call_count', type: 'int', default: 0 },
-    skipCount: { name: 'skip_count', type: 'int', default: 0 },
-    lastSkippedAt: { name: 'last_skipped_at', type: 'timestamptz', nullable: true },
-    servedAt: { name: 'served_at', type: 'timestamptz', nullable: true },
-    transactionId: { name: 'transaction_id', type: 'uuid', nullable: true },
-    version: { type: 'int', default: 1 },
-    // Service-First Ticketing: sha256 of the public client's anonymous browser token, never the raw token. NULL
-    // for staff-issued tickets. The partial unique index enforcing one active ticket per token per office lives
-    // in after-sync / migrations/1795478500000-QueueDeviceToken.js (TypeORM cannot declare partial indexes).
-    deviceTokenHash: { name: 'device_token_hash', type: 'varchar', length: 64, nullable: true },
-    // Multi-Service Selection Management: links sibling office tickets created or updated in the same visit.
-    visitId: { name: 'visit_id', type: 'uuid', nullable: true },
-    // Queue ticket cancellation metadata (keep identical to migrations/1795950000000-QueueTicketCancellation.js).
-    cancelledAt: { name: 'cancelled_at', type: 'timestamptz', nullable: true },
-    cancelledVia: { name: 'cancelled_via', type: 'varchar', length: 6, nullable: true },
-    cancelledBy: { name: 'cancelled_by', type: 'uuid', nullable: true },
-    cancelReason: { name: 'cancel_reason', type: 'text', nullable: true },
-  },
-});
-
-export const QueueTicketService = new EntitySchema({
-  name: 'QueueTicketService',
-  tableName: 'queue_ticket_services',
-  columns: {
-    itemId: { name: 'item_id', type: 'uuid', primary: true, primaryKeyConstraintName: 'queue_ticket_services_pkey' },
-    ticketId: { name: 'ticket_id', type: 'uuid' },
-    serviceId: { name: 'service_id', type: 'uuid' },
-    serviceName: { name: 'service_name', type: 'text' },
-    addedAt: { name: 'added_at', type: 'timestamptz' },
-    removedAt: { name: 'removed_at', type: 'timestamptz', nullable: true },
-  },
-});
-
 // ---- CC045 proof of payment (Sprint 7 Wave 3) ----
 // Constraints and indexes in after-sync / migrations/1794900200000-Cc045TransactionReceipts.js. The image itself is in private
 // storage (src/modules/receipts/storage.js); storage_key never leaves Operations.
@@ -435,4 +368,4 @@ export const SeededReceipt = new EntitySchema({
 
 export const entities = [SeededReceipt, SeedEnrichmentRun, SeededRating, TransactionSettings, Counter, TrackingSequence, Transaction, OutboxEvent, RateLimitHit, ForecastRun,
   AnalyticsOutboxEvent, RegistryImport, RegistryPerson, TransactionEmail, SeedRun, SeededTransaction, LateRiskRun, LateRiskScoreCache,
-  QueueSequence, QueueTicket, QueueTicketService, TransactionReceipt, ServiceRating];
+  TransactionReceipt, ServiceRating];

@@ -1,15 +1,11 @@
+import { WRITE_REQUESTS_SQL } from '../../migrations/1797400100000-TransactionWriteRequests.js';
 import { migrateSprint4Operations } from './migrations/sprint4-critical.js';
 import { migrateSprint5Operations } from './migrations/sprint5.js';
 import { migrateSprint6Operations } from './migrations/sprint6.js';
 import { REGISTRY_CHECK, REGISTRY_CHECK_NAME } from '../../migrations/1794528100000-Cc044RegistryAtStart.js';
-import { QUEUE_CONSTRAINTS, QUEUE_INDEXES } from '../../migrations/1794900000000-Cc039QueueTickets.js';
-import { QUEUE_LINK_CONSTRAINTS, QUEUE_LINK_INDEX } from '../../migrations/1794900100000-Cc040QueueTicketLink.js';
 import { RECEIPT_CONSTRAINTS, RECEIPT_INDEXES } from '../../migrations/1794900200000-Cc045TransactionReceipts.js';
 import { RATING_CONSTRAINTS, RATING_INDEXES } from '../../migrations/1795000100000-Cc057ServiceRatings.js';
 import { FORECAST_EXCLUSION_SQL } from '../../migrations/1795478400000-S850TrainingExclusions.js';
-import { QUEUE_DEVICE_TOKEN_INDEX } from '../../migrations/1795478500000-QueueDeviceToken.js';
-import { QUEUE_SERVICE_CONSTRAINTS, QUEUE_SERVICE_INDEXES, QUEUE_VISIT_INDEXES } from '../../migrations/1795900000000-QueueMultiServiceVisit.js';
-import { QUEUE_TICKETS_WITH_CANCEL_CHECK } from '../../migrations/1795950000000-QueueTicketCancellation.js';
 // Runs after TypeORM has created the tables. Everything here is idempotent.
 // TypeORM cannot declare expression indexes, partial unique indexes, foreign keys with our names or CHECK
 // constraints, so the Transaction data rules live here as well as in the service code.
@@ -26,6 +22,7 @@ export const DEFAULT_SETTINGS_SQL = `
 export const OPEN_STATUSES = "('IN_PROGRESS', 'ON_HOLD')";
 
 export async function afterSync(dataSource) {
+  await dataSource.query(WRITE_REQUESTS_SQL);
   await migrateSprint4Operations(dataSource);
   await migrateSprint5Operations(dataSource);
   await migrateSprint6Operations(dataSource);
@@ -38,7 +35,6 @@ export async function afterSync(dataSource) {
   await transactionRegistryRules(dataSource);
   await transactionEmailRules(dataSource);
   await seedProvenanceRules(dataSource);
-  await queueRules(dataSource);
   await receiptRules(dataSource);
   await ratingRules(dataSource);
 }
@@ -53,31 +49,6 @@ async function ratingRules(dataSource) {
 async function receiptRules(dataSource) {
   for (const [name, definition] of RECEIPT_CONSTRAINTS) await addConstraint(dataSource, 'transaction_receipts', name, definition);
   for (const sql of RECEIPT_INDEXES) await dataSource.query(sql);
-}
-
-// CC039 (keep identical to migrations/1794900000000-Cc039QueueTickets.js and QueueTicketCancellation).
-async function queueRules(dataSource) {
-  for (const [table, name, definition] of QUEUE_CONSTRAINTS) {
-    if (name === 'queue_tickets_values_ck') continue;
-    await addConstraint(dataSource, table, name, definition);
-  }
-  const [ticketCheck] = await dataSource.query("SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = 'queue_tickets_values_ck'");
-  if (!ticketCheck) {
-    await dataSource.query(`ALTER TABLE queue_tickets ADD CONSTRAINT queue_tickets_values_ck CHECK (${QUEUE_TICKETS_WITH_CANCEL_CHECK})`);
-  } else if (!ticketCheck.def.includes('CANCELLED')) {
-    await dataSource.query('ALTER TABLE queue_tickets DROP CONSTRAINT queue_tickets_values_ck');
-    await dataSource.query(`ALTER TABLE queue_tickets ADD CONSTRAINT queue_tickets_values_ck CHECK (${QUEUE_TICKETS_WITH_CANCEL_CHECK})`);
-  }
-  for (const sql of QUEUE_INDEXES) await dataSource.query(sql);
-  // CC040 (keep identical to migrations/1794900100000-Cc040QueueTicketLink.js).
-  for (const [name, definition] of QUEUE_LINK_CONSTRAINTS) await addConstraint(dataSource, 'transactions', name, definition);
-  await dataSource.query(QUEUE_LINK_INDEX);
-  // Service-First Ticketing (keep identical to migrations/1795478500000-QueueDeviceToken.js).
-  await dataSource.query(QUEUE_DEVICE_TOKEN_INDEX);
-  // Multi-Service Selection Management (keep identical to migrations/1795900000000-QueueMultiServiceVisit.js).
-  for (const sql of QUEUE_VISIT_INDEXES) await dataSource.query(sql);
-  for (const [name, definition] of QUEUE_SERVICE_CONSTRAINTS) await addConstraint(dataSource, 'queue_ticket_services', name, definition);
-  for (const sql of QUEUE_SERVICE_INDEXES) await dataSource.query(sql);
 }
 
 // CC044 (keep identical to migrations/1794528100000-Cc044RegistryAtStart.js).

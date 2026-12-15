@@ -70,7 +70,7 @@ describe('CC022 hold', () => {
     assert.equal(again.body.error.message, 'This transaction is not in progress');
     for (const status of ['COMPLETED', 'CANCELLED', 'AUTO_CLOSED']) {
       const done = await insertTransaction(env.ds, { status, ended_at: status === 'COMPLETED' ? new Date() : null, cancel_reason: status === 'CANCELLED' ? 'x' : null });
-      assert.equal((await hold(done.transaction_id, 'x', tokens.superAdmin)).status, 409, status);
+      assert.equal((await hold(done.transaction_id, 'x', tokens.officeHeadA)).status, 409, status);
     }
   });
 
@@ -89,7 +89,7 @@ describe('CC022 hold', () => {
     assert.equal((await call(holdRoute, new Request('http://x/api', { method: 'POST', body: '{}' }), ctx(t.transaction_id))).status, 401);
     assert.equal((await hold(t.transaction_id, 'x', tokens.officeHeadA)).status, 200);
     const t2 = await insertTransaction(env.ds);
-    assert.equal((await hold(t2.transaction_id, 'x', tokens.superAdmin)).status, 200);
+    assert.equal((await hold(t2.transaction_id, 'x', tokens.superAdmin)).status, 403);
     assert.equal((await hold('11111111-1111-4111-8111-111111111111')).status, 404);
     assert.equal((await hold('not-a-uuid')).status, 404);
   });
@@ -181,7 +181,7 @@ describe('CC022 resume', () => {
     assert.equal((await resume(t.transaction_id, tokens.officeStaffA2)).status, 403);
     assert.equal((await resume(t.transaction_id, tokens.officeHeadB)).status, 403);
     assert.equal((await resume(t.transaction_id, tokens.executive)).status, 403);
-    assert.equal((await resume(t.transaction_id, tokens.superAdmin)).status, 200);
+    assert.equal((await resume(t.transaction_id, tokens.officeHeadA)).status, 200);
     assert.equal((await resume('11111111-1111-4111-8111-111111111111')).status, 404);
   });
 

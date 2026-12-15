@@ -36,10 +36,10 @@ describe('per-office STAFF_BACKDATE enforcement', () => {
     assert.equal((await audits('TRANSACTION_STARTED')).length, 0);
     assert.equal((await start()).status, 201);
   });
-  it('allows Super Admin and Office Head when STAFF_BACKDATE is off, still requiring a reason and recording the flag', async () => {
+  it('allows Office Head when STAFF_BACKDATE is off, still requiring a reason and recording the flag', async () => {
     switchState.STAFF_BACKDATE = false;
-    assert.equal((await start({ started_at: iso('2026-10-06', '10:00') }, tokens.superAdmin)).status, 400);
-    const adminResult = await start({ started_at: iso('2026-10-06', '10:00'), backdate_reason: 'Approved late entry' }, tokens.superAdmin);
+    assert.equal((await start({ started_at: iso('2026-10-06', '10:00') }, tokens.officeHeadA)).status, 400);
+    const adminResult = await start({ started_at: iso('2026-10-06', '10:00'), backdate_reason: 'Approved late entry' }, tokens.officeHeadA);
     assert.equal(adminResult.status, 201);
     assert.equal(adminResult.body.is_backdated, true);
     assert.equal((await audits('TRANSACTION_BACKDATED')).length, 1);

@@ -129,7 +129,10 @@ export async function completeTransaction(dataSource, { core, now = () => new Da
     );
     if (!rows[0]) return null;
     await recordAnalytics(manager, id, 'TRANSACTION_COMPLETED');
-    await issueRatingCode(manager, rows[0]); // CC057: the one-time rating code for the citizen's receipt
+    await issueRatingCode(manager, rows[0]); // CC057: never include the secret code in the audit event
+    await recordAudit(manager, { actor: user, action: 'RATING_CODE_ISSUED', entityType: 'transaction', entityId: id,
+      entityName: rows[0].tracking_no, officeId: rows[0].office_id,
+      before: { status: STATUS.IN_PROGRESS }, after: { status: STATUS.COMPLETED }, ipAddress });
     await recordAudit(manager, {
       actor: user,
       action: 'TRANSACTION_COMPLETED',

@@ -68,9 +68,10 @@ export function runBoundarySuite({ name, describe, it, assert, tokens, endpoints
       }
 
       if ('superAdmin' in tokens) {
-        it(`${endpoint.name}: Super Admin reaches any office's resource`, async () => {
+        it(`${endpoint.name}: Super Admin follows the endpoint access rule`, async () => {
           for (const target of ['own', 'other']) {
             const response = await endpoint.invoke(tokens.superAdmin, target);
+            if (endpoint.superAdminAllowed === false) { assert.equal(response.status, 403); continue; }
             assert.ok(
               response.status !== 401 && response.status !== 403,
               `Super Admin was blocked (${response.status}) on the ${target} office`,

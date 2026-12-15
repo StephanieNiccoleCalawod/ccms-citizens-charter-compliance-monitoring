@@ -45,11 +45,8 @@ export const PUBLIC_API = {
   logs: ['/api/complaints', '/api/complaints/status', '/api/complaints/recover', '/api/complaints/tracking-check', '/api/health'],
   analytics: ['/api/health'],
   reports: ['/api/health'],
-  // CC039: a walk-in takes a queue ticket without an account. Exactly this path; Operations rate limits it per client address.
-  // Every other queue route (panel, staff issuance, Call next, Skip) needs a token and is scoped by role and office in Operations.
   // CC057: a citizen rates a service once with the code from the receipt, without an account. Exactly this path (the summary needs a token); Operations rate limits it.
-  // CC059: the waiting-area screen reads the current and next tickets without an account (display numbers only; read-only; rate limited).
-  operations: ['/api/queue/public/tickets', '/api/queue/public/now-serving', '/api/ratings', '/api/health'],
+  operations: ['/api/ratings', '/api/health'],
 };
 
 // EB6 / EB7: the one machine-to-machine route. FMS pulls the calendar snapshot with a machine key
@@ -100,6 +97,7 @@ export function resolveRoute(url, targets = serviceTargets(), method = 'GET') {
   }
   const under = (p, prefix) => p === prefix || p.startsWith(`${prefix}/`);
   if (BLOCKED_PREFIXES.some((prefix) => under(trimmed, prefix) || under(normalised, prefix))) return { blocked: true };
+  if (reachesService(match[1], 'OPERATIONS_URL', targets) && under(normalised, '/api/queue')) return null;
   const readOnly = READ_METHODS.has(String(method).toUpperCase());
   if (BACKEND_ONLY.some((rule) => reachesService(match[1], rule.env, targets) && (rule.methods === 'all' || !readOnly) && under(normalised, rule.path))) {
     return { blocked: true };
