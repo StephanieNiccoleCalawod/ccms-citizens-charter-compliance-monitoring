@@ -215,8 +215,9 @@ describe('CC045 AC3: audit and failures', () => {
       assert.ok(e.occurred_at);
       // Check the payload's structure rather than searching IDs/timestamps for
       // short payment values such as "150". Extra payment fields must still fail.
-      assert.equal(e.before_value, null);
+      assert.deepEqual(e.before_value, { status: 'IN_PROGRESS' });
       assert.deepEqual(e.after_value, {
+        status: 'IN_PROGRESS',
         attachment_id: row.attachment_id,
         content_type: 'image/jpeg',
         size_bytes: bytes.length,

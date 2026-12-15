@@ -62,6 +62,8 @@ describe('the choice', () => {
   it('POSTs the body to /complete', async () => {
     const calls = [];
     await completeTransaction(ID, async (url, options) => { calls.push({ url, options }); return {}; }, { outcome: 'GRANTED' });
+    assert.match(calls[0].options.headers['Idempotency-Key'], /^[0-9a-f-]{36}$/i);
+    delete calls[0].options.headers;
     assert.deepEqual(calls, [{ url: `${TRANSACTIONS_API}/${ID}/complete`, options: { method: 'POST', body: { outcome: 'GRANTED' } } }]);
   });
 });

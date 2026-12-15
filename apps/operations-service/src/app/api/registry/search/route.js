@@ -1,4 +1,4 @@
-import { buildErrorBody, clientIp, json, requirePermission, route } from 'ccms-shared';
+import { ROLES, buildErrorBody, clientIp, json, requirePermission, route } from 'ccms-shared';
 import { getDb } from '../../../../lib/data-source.js';
 import { OPERATOR_ROLES } from '../../../../modules/transaction/access.js';
 import { runRegistrySearch } from '../../../../modules/registry/lookup.js';
@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 // Office Staff, Office Head and Super Admin. Executive: 403.
-const canSearch = requirePermission(OPERATOR_ROLES, 'campus');
+const canSearch = requirePermission([ROLES.SUPER_ADMIN, ...OPERATOR_ROLES], 'campus');
 const NO_STORE = { 'cache-control': 'no-store, private' };
 
 // GET /registry/search?q=&status= (CC044) — through the gateway: /api/operations/registry/search.

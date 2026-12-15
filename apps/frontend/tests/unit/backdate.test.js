@@ -202,6 +202,7 @@ describe('completing an open transaction with an end time entered by hand (MOCKE
     const fetcher = async (url, options) => { calls.push({ url, options }); return {}; };
     await completeTransaction(ID, fetcher);
     await completeTransaction(ID, fetcher, completionBody(manual()));
+    for (const call of calls) { assert.match(call.options.headers['Idempotency-Key'], /^[0-9a-f-]{36}$/i); delete call.options.headers; }
     assert.deepEqual(calls[0].options, { method: 'POST' });
     assert.deepEqual(calls[1].options, { method: 'POST', body: { ended_at: '2026-10-20T09:45:00+08:00', backdate_reason: 'Finished earlier, recorded now' } });
     assert.equal(calls[1].url, `${TRANSACTIONS_API}/${ID}/complete`);

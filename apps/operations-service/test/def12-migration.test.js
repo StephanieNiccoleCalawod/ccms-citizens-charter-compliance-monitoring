@@ -16,7 +16,7 @@ test('DEF-12 migration on a database copy preserves legacy rows and protects sav
   let source, copy;
   try {
    await admin.query('CREATE DATABASE '+sourceName);
-   source=createDataSource({url:base+sourceName,entities,migrations:migrations.slice(0,-1),synchronize:false});
+   source=createDataSource({url:base+sourceName,entities,migrations:migrations.slice(0,migrations.findIndex((m)=>m.name==='Def12ClientEmailChoice1796700300000')),synchronize:false});
    await source.initialize(); await source.runMigrations({transaction:'each'});
    await insertTransaction(source, {client_email:null});
    await insertTransaction(source, {client_email:'synthetic@example.test'});
@@ -25,7 +25,7 @@ test('DEF-12 migration on a database copy preserves legacy rows and protects sav
    const priorQueries=priorSchemaLog.upQueries.map(q=>q.query).filter(q=>!q.includes('client_has_email'));
    await source.destroy();
    await admin.query('CREATE DATABASE '+copyName+' TEMPLATE '+sourceName);
-   copy=createDataSource({url:base+copyName,entities,migrations,synchronize:false});await copy.initialize();
+   copy=createDataSource({url:base+copyName,entities,migrations:migrations.slice(0,migrations.findIndex((m)=>m.name==='Def12ClientEmailChoice1796700300000')+1),synchronize:false});await copy.initialize();
    const applied=await copy.runMigrations({transaction:'each'});
    assert.deepEqual(applied.map(m=>m.name),['Def12ClientEmailChoice1796700300000']);
    const after=await copy.query('SELECT * FROM transactions ORDER BY transaction_id');

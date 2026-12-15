@@ -1,3 +1,4 @@
+import { issueRatingCode, rateWithCode } from '../src/modules/ratings/ratings.js';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, beforeEach, describe, it } from 'node:test';
@@ -85,10 +86,36 @@ describe('Final revisions transaction protection', () => {
       for (const [handler, action, actor] of [[hold, 'hold', tokens.officeStaffA], [resume, 'resume', tokens.officeStaffA], [complete, 'complete', tokens.officeStaffA], [cancel, 'cancel', tokens.officeHeadA]]) {
         assert.equal((await call(handler, req('POST', `/transactions/${id}/${action}`, { token: actor, body: { reason: 'Valid reason' } }), ctx(id))).status, 409, action);
       }
+      const form = new FormData();
+      form.append('file', new File([Buffer.from('89504e470d0a1a0a00000000', 'hex')], 'receipt.png', { type: 'image/png' }));
+      form.append('or_number', 'TEST-001'); form.append('amount', '1'); form.append('receipt_date', '2026-12-01');
+      assert.equal((await call(upload, new Request(`http://localhost/api/transactions/${id}/receipt`, { method: 'POST', headers: { authorization: `Bearer ${tokens.officeStaffA}` }, body: form }), ctx(id))).status, 409);
       assert.equal((await call(remove, req('DELETE', `/transactions/${id}/receipt`, { token: tokens.officeStaffA }), ctx(id))).status, 409);
     }
     assert.equal(await count('audit_outbox'), 0);
   });
+  it('S3: a failed replay-result save rolls back the business change, audit and analytics together', async () => {
+    await env.ds.query('ALTER TABLE transaction_write_requests ADD CONSTRAINT final_revision_refuse CHECK (false)');
+    try {
+      assert.equal((await call(start, startRequest(randomUUID()))).status, 500);
+      for (const table of ['transactions', 'tracking_sequences', 'audit_outbox', 'analytics_outbox', 'transaction_write_requests']) assert.equal(await count(table), 0);
+    } finally { await env.ds.query('ALTER TABLE transaction_write_requests DROP CONSTRAINT final_revision_refuse'); }
+  });
+  it('S7: the thirty-first transaction write in a minute is refused for that user', async () => {
+    for (let i = 0; i < 30; i += 1) assert.equal((await call(start, startRequest(randomUUID(), {}))).status, 400);
+    assert.equal((await call(start, startRequest(randomUUID(), {}))).status, 429);
+    assert.equal(await count('transactions'), 0);
+  });
+  it('S10: expired and used rating codes are refused without disclosing personal data', async () => {
+    const row = await insertTransaction(env.ds, { status: 'COMPLETED', ended_at: new Date() });
+    const code = await issueRatingCode(env.ds, row);
+    await env.ds.query("UPDATE service_ratings SET issued_at=now()-interval '31 days' WHERE transaction_id=$1", [row.transaction_id]);
+    await assert.rejects(rateWithCode(env.ds, { code, stars: 5 }), { status: 409 });
+    await env.ds.query('UPDATE service_ratings SET issued_at=now() WHERE transaction_id=$1', [row.transaction_id]);
+    assert.equal((await rateWithCode(env.ds, { code, stars: 5 })).rated, true);
+    await assert.rejects(rateWithCode(env.ds, { code, stars: 5 }), { status: 409 });
+  });
+
 });
 describe('S2 Identity client failures', () => {
   it('does not trust wrong keys, failed HTTP replies, malformed data or a network failure', async () => {
