@@ -295,7 +295,9 @@ describe('the request that is sent (MOCKED fetcher; the body matches Operations 
     const calls = [];
     const answer = { transaction_id: 't1', tracking_no: 'CAMP-ADMIN-20261023-0001', status: 'IN_PROGRESS' };
     const out = await postTransaction({ service_id: SERVICE }, async (url, init) => (calls.push([url, init]), answer));
-    assert.deepEqual(calls, [[TRANSACTIONS_API, { method: 'POST', body: { service_id: SERVICE } }]]);
+    assert.match(calls[0][1].headers['Idempotency-Key'], /^[0-9a-f-]{36}$/i);
+    const options = { ...calls[0][1] }; delete options.headers;
+    assert.deepEqual([calls[0][0], options], [TRANSACTIONS_API, { method: 'POST', body: { service_id: SERVICE } }]);
     assert.equal(TRANSACTIONS_API, '/api/operations/transactions');
     assert.equal(out, answer, 'the tracking number shown is the server\'s, untouched');
   });

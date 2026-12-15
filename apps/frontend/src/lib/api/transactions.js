@@ -72,7 +72,13 @@ export const getServiceStandard = (serviceId, fetcher = apiFetch) => fetcher(`${
 export const getServiceDetail = (serviceId, fetcher = apiFetch) => fetcher(serviceUrl(serviceId));
 
 /** POST /transactions. The body is built by buildStartBody(); the answer is the server's transaction. */
-export const postTransaction = (body, fetcher = apiFetch) => fetcher(TRANSACTIONS_API, { method: 'POST', body });
+const requestKeys = new WeakMap();
+const keyFor = (body) => {
+  if (!body || typeof body !== 'object') return crypto.randomUUID();
+  if (!requestKeys.has(body)) requestKeys.set(body, crypto.randomUUID());
+  return requestKeys.get(body);
+};
+export const postTransaction = (body, fetcher = apiFetch) => fetcher(TRANSACTIONS_API, { method: 'POST', body, headers: { 'Idempotency-Key': keyFor(body) } });
 
 /** Open transactions (in progress or on hold) matching the filter, newest first; used to explain a conflict. */
 export async function listOpenTransactions({ counterId } = {}, fetcher = apiFetch) {
@@ -102,7 +108,7 @@ export const resumeTransaction = (id, fetcher = apiFetch) => fetcher(`${transact
  * transaction with ended_at and, when Core answered, elapsed_working_minutes, is_compliant and variance_minutes
  * (all null while the result is pending).
  */
-export const completeTransaction = (id, fetcher = apiFetch, body = undefined) => fetcher(`${transactionUrl(id)}/complete`, body === undefined ? { method: 'POST' } : { method: 'POST', body });
+export const completeTransaction = (id, fetcher = apiFetch, body = undefined) => fetcher(`${transactionUrl(id)}/complete`, { method: 'POST', ...(body === undefined ? {} : { body }), headers: { 'Idempotency-Key': keyFor(body) } });
 // `body` is undefined for an ordinary completion. For an end time entered by hand it is { ended_at, backdate_reason } (see
 // completionBody in ui/backdate.js): the service checks it against the stored start, flags the record and audits it itself.
 

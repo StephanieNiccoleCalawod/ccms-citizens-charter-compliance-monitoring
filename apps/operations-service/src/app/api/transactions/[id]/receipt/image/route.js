@@ -9,7 +9,7 @@ export const runtime = 'nodejs';
 // CC045: GET /transactions/:id/receipt/image - the photo bytes, through the application only. Every request needs a valid
 // session and re-checks the role and the office; the view is audited before the bytes are read. Never cached, never a
 // public or signed provider URL.
-const canUse = requirePermission(RECEIPT_ROLES);
+const canUse = requirePermission(RECEIPT_READ_ROLES);
 
 export const GET = route(async (request, { params }) => {
   const user = await canUse(request);
