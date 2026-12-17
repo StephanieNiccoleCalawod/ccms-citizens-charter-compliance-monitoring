@@ -183,3 +183,17 @@ describe('the screen and helpers (source checks)', () => {
     assert.ok(!/client_email|client_reference|audit|compute-pending|jobs\//i.test(page + rules + api));
   });
 });
+
+describe('REV-04 S3: a repeated completion reuses its Idempotency-Key', () => {
+  it('the same transaction and body keep one key; another body or transaction gets a new one', async () => {
+    const keys = [];
+    const fetcher = async (_url, options) => { keys.push(options.headers['Idempotency-Key']); return {}; };
+    await completeTransaction('tx-s3', fetcher, { outcome: 'GRANTED' });
+    await completeTransaction('tx-s3', fetcher, { outcome: 'GRANTED' });
+    await completeTransaction('tx-s3', fetcher, { outcome: 'DISAPPROVED', disapproval_reason: 'x' });
+    await completeTransaction('tx-s3-other', fetcher, { outcome: 'GRANTED' });
+    assert.equal(keys[0], keys[1]);
+    assert.notEqual(keys[0], keys[2]);
+    assert.notEqual(keys[0], keys[3]);
+  });
+});

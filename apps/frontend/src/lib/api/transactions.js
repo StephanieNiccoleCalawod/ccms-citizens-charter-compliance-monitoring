@@ -75,7 +75,7 @@ export const getServiceDetail = (serviceId, fetcher = apiFetch) => fetcher(servi
 const requestKeys = new WeakMap();
 const keyFor = (body) => {
   if (!body || typeof body !== 'object') return crypto.randomUUID();
-  if (!requestKeys.has(body)) requestKeys.set(body, crypto.randomUUID());
+  if (!requestKeys.has(body)) requestKeys.set(body, crypto.randomUUID()); // the same body object (Try again) keeps its key
   return requestKeys.get(body);
 };
 export const postTransaction = (body, fetcher = apiFetch) => fetcher(TRANSACTIONS_API, { method: 'POST', body, headers: { 'Idempotency-Key': keyFor(body) } });
@@ -108,7 +108,15 @@ export const resumeTransaction = (id, fetcher = apiFetch) => fetcher(`${transact
  * transaction with ended_at and, when Core answered, elapsed_working_minutes, is_compliant and variance_minutes
  * (all null while the result is pending).
  */
-export const completeTransaction = (id, fetcher = apiFetch, body = undefined) => fetcher(`${transactionUrl(id)}/complete`, { method: 'POST', ...(body === undefined ? {} : { body }), headers: { 'Idempotency-Key': keyFor(body) } });
+// REV-04 S3: the completion body is built afresh on every click, so its key is kept per transaction and body content instead:
+// sending the same completion again (a retry after a lost answer) reuses the key, and the server returns the first result.
+const completeKeys = new Map();
+const completeKeyFor = (id, body) => {
+  const slot = `${id}:${JSON.stringify(body ?? null)}`;
+  if (!completeKeys.has(slot)) completeKeys.set(slot, crypto.randomUUID());
+  return completeKeys.get(slot);
+};
+export const completeTransaction = (id, fetcher = apiFetch, body = undefined) => fetcher(`${transactionUrl(id)}/complete`, { method: 'POST', ...(body === undefined ? {} : { body }), headers: { 'Idempotency-Key': completeKeyFor(id, body) } });
 // `body` is undefined for an ordinary completion. For an end time entered by hand it is { ended_at, backdate_reason } (see
 // completionBody in ui/backdate.js): the service checks it against the stored start, flags the record and audits it itself.
 
