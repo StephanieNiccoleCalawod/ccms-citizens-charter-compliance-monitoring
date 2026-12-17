@@ -43,6 +43,7 @@ import PersistentKpiRow from './PersistentKpiRow.js';
 import StaffPerformanceTab from './StaffPerformanceTab.js';
 import { exportRequestKey, withRequestKey } from '../../../lib/ui/dashboard-export.js';
 import DashboardExportMenu from '../DashboardExportMenu.js';
+import { visualReportHref } from '../../../lib/ui/visual-report.js';
 
 // Which main tab (and, for Compliance, which sub-tab) a hash link such as DashboardHeader's "#charter" resolves to.
 const ANCHOR_TO_TAB = Object.freeze({
@@ -312,7 +313,7 @@ export default function OfficeHeadDashboard({ user }) {
         scopeLabel={catalogueNames.offices[user.officeId] || 'your office only'}
         lastUpdated={lastUpdated}
         refreshing={refreshing}
-        actions={<DashboardExportMenu role={user.role} overview={overview} requestKey={requestKey} names={catalogueNames} scopeLabel={catalogueNames.offices[user.officeId] || ''} />}
+        actions={<DashboardExportMenu role={user.role} overview={overview} requestKey={requestKey} names={catalogueNames} scopeLabel={catalogueNames.offices[user.officeId] || ''} visualHref={visualReportHref({ period, serviceId: activeServiceId })} />}
       />
 
       <DashboardFilterPanel

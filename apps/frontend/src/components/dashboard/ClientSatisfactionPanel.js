@@ -7,7 +7,8 @@ import Card from '../ui/Card.js';
 import DataTable from '../ui/DataTable.js';
 
 /** Client Satisfaction: stars and number of ratings per service and office, and how many clients answered. Never mixed with timeliness. */
-export default function ClientSatisfactionPanel({ ratings = [], loading = false, names = {}, scope = { kind: 'campus', officeId: null }, periodLabel = '' }) {
+// paginate=false (REV-01 visual report): every row at once, so the printed report never stops at the first table page.
+export default function ClientSatisfactionPanel({ ratings = [], loading = false, names = {}, scope = { kind: 'campus', officeId: null }, periodLabel = '', paginate = true }) {
   const rows = useMemo(() => satisfactionRows(ratings, scope), [ratings, scope]);
   const ratingsPager = useDashboardTablePagination(rows, rows);
   const cols = [
@@ -48,10 +49,10 @@ export default function ClientSatisfactionPanel({ ratings = [], loading = false,
       <DataTable
         label="Client satisfaction by service"
         columns={cols}
-        data={ratingsPager.rows}
+        data={paginate ? ratingsPager.rows : rows}
         keyExtractor={(r) => r.service_id}
         loading={loading}
-        pagination={ratingsPager.pagination}
+        pagination={paginate ? ratingsPager.pagination : undefined}
         loadingMessage="Loading ratings…"
         emptyIcon="chart"
         emptyTitle="No Ratings for This Period"

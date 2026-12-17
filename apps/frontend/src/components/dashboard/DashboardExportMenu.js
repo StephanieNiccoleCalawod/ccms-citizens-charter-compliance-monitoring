@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import DownloadReportMenu from '../reports/DownloadReportMenu.js';
 import ReportTable from '../reports/ReportTable.js';
 import { EXPORT_LABEL, csvFile, exportAvailability, freezeSnapshot, printSheet } from '../../lib/ui/dashboard-export.js';
@@ -21,8 +22,9 @@ function saveFile({ name, type, content }) {
  * a frozen copy of the overview on screen at the moment of the click, so the 60-second refresh never changes a file or
  * a print in progress. Export stays disabled while the screen still shows the previous filter's figures.
  */
-export default function DashboardExportMenu({ role, overview, requestKey, names = {}, scopeLabel = '' }) {
+export default function DashboardExportMenu({ role, overview, requestKey, names = {}, scopeLabel = '', visualHref = null }) {
   const availability = exportAvailability({ role, overview, requestKey });
+  const router = useRouter();
   const [sheet, setSheet] = useState(null);
 
   useEffect(() => {
@@ -63,6 +65,8 @@ export default function DashboardExportMenu({ role, overview, requestKey, names 
         title={availability.reason || undefined}
         onCsv={exportCsv}
         onPrint={exportPrint}
+        // REV-01: the same filters, drawn as the Dashboard's charts on a print-ready page (Print / Save as PDF there).
+        onVisual={visualHref ? () => router.push(visualHref) : undefined}
       />
     </div>
     {sheet ? <DashboardExportSheet sheet={sheet} /> : null}

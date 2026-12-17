@@ -2,8 +2,10 @@
 
 import RowActionMenu from '../ui/RowActionMenu.js';
 
-export default function DownloadReportMenu({ onCsv, onXlsx, onDocx, onPrint = () => window.print(), disabled = false, testId = 'report-download-menu', label = 'Download report', title }) {
+// onVisual (REV-01): the Dashboard's charts as a print-ready visual report; listed first when given.
+export default function DownloadReportMenu({ onCsv, onXlsx, onDocx, onPrint = () => window.print(), onVisual, disabled = false, testId = 'report-download-menu', label = 'Download report', title }) {
   const items = [
+    { label: 'Download visual report (PDF)', onSelect: onVisual },
     { label: 'Download CSV (.csv)', onSelect: onCsv },
     { label: 'Download Excel (.xlsx)', onSelect: onXlsx },
     { label: 'Download Word (.docx)', onSelect: onDocx },

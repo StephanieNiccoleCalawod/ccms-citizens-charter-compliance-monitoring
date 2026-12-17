@@ -24,6 +24,7 @@ import { periodSummary, termPeriodText } from '../../lib/ui/term-period.js';
 import { useAnalytics } from '../../lib/ui/useAnalytics.js';
 import { exportRequestKey, withRequestKey } from '../../lib/ui/dashboard-export.js';
 import DashboardExportMenu from './DashboardExportMenu.js';
+import { visualReportHref } from '../../lib/ui/visual-report.js';
 import StatusBanner from '../feedback/StatusBanner.js';
 import Tabs, { tabPanelProps } from '../ui/Tabs.js';
 import AboutAnalyticsPanel from './AboutAnalyticsPanel.js';
@@ -304,6 +305,7 @@ function LiveDashboardAnalytics({ user }) {
             requestKey={requestKey}
             names={names}
             scopeLabel={effectiveScope.kind === 'office' ? (names.offices[effectiveScope.officeId] || '') : 'Whole campus'}
+            visualHref={visualReportHref({ period, officeId: isCampusRole ? selectedOfficeId : '', serviceId: activeServiceId })}
           />
         )}
       />

@@ -38,6 +38,7 @@ import AcademicTermSelect from '../forms/AcademicTermSelect.js';
 import { useTermsResult } from '../forms/TermPeriodOptions.js';
 import { isTermChoice, termPeriodText } from '../../lib/ui/term-period.js';
 import { canSeePeopleReport } from '../../lib/ui/people-report.js';
+import { VISUAL_REPORT_LABEL, canViewVisualReport, visualReportHref } from '../../lib/ui/visual-report.js';
 
 // Reports (CC029 / CC030 / CC031). Office Head and Super Admin generate, publish and correct; the Executive reads
 // published reports of every office. One shared Generate Report modal covers both the official office report and
@@ -357,8 +358,14 @@ function ReportsContent({ user, personalOnly }) {
       <FilterBar
         label="Report actions"
         data-testid="report-filters"
-        actions={canGenerateForRole ? (
+        actions={canGenerateForRole || canViewVisualReport(user.role) ? (
           <div className="flex w-full flex-wrap justify-end gap-2 sm:w-auto">
+            {/* REV-01: the Dashboard's charts as a print-ready report (this half-year, all services; the Dashboard's Export menu opens it for its own filters). */}
+            {canViewVisualReport(user.role) ? (
+              <Button variant="outline" className="w-full sm:w-auto" onClick={() => router.push(visualReportHref())} data-testid="report-visual">
+                {VISUAL_REPORT_LABEL}
+              </Button>
+            ) : null}
             {manage ? (
               <Button
                 ref={submissionWindowButtonRef}
@@ -370,16 +377,18 @@ function ReportsContent({ user, personalOnly }) {
                 Manage submission window
               </Button>
             ) : null}
-            <Button
-              ref={generateButtonRef}
-              className="w-full sm:w-auto"
-              onClick={openGenerateModal}
-              loading={generating}
-              loadingLabel="Generating…"
-              data-testid="report-generate"
-            >
-              Generate Report
-            </Button>
+            {canGenerateForRole ? (
+              <Button
+                ref={generateButtonRef}
+                className="w-full sm:w-auto"
+                onClick={openGenerateModal}
+                loading={generating}
+                loadingLabel="Generating…"
+                data-testid="report-generate"
+              >
+                Generate Report
+              </Button>
+            ) : null}
           </div>
         ) : null}
       >
