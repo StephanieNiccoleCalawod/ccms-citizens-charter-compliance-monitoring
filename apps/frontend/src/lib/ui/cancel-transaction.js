@@ -20,11 +20,11 @@ export const CANCEL_MESSAGES = {
   serverError: 'The transaction could not be cancelled right now.',
 };
 
-/** The roles that may cancel (the server answers 403 to everyone else, Office Staff and Executive included). */
-export const CANCEL_ROLES = [ROLES.SUPER_ADMIN, ROLES.OFFICE_HEAD];
+/** The roles that may cancel (the server answers 403 to everyone else, Office Staff, Executive and, since REV-03, Super Admin included). */
+export const CANCEL_ROLES = [ROLES.OFFICE_HEAD];
 
 /**
- * Cancel is offered to Office Head and Super Admin, for a transaction the server reports as IN_PROGRESS or ON_HOLD.
+ * Cancel is offered to the Office Head only (REV-03, PM decision December 14, 2026), for a transaction the server reports as IN_PROGRESS or ON_HOLD.
  * The office rule is the server's: it only returns a transaction to an Office Head of its own office (anything else is 403).
  */
 export const canCancel = (transaction, role) => CANCEL_ROLES.includes(role) && (transaction?.status === 'IN_PROGRESS' || transaction?.status === 'ON_HOLD');

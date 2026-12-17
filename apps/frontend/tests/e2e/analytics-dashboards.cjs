@@ -219,7 +219,6 @@ function makeKpis({ role, groupBy, period = 'half_year' }) {
     outcomes: { completed: onTime + late, granted: onTime + late, disapproved: 0, not_recorded: 0 },
     time: { average_minutes: 45, median_minutes: 40, p90_minutes: 85 },
     early: { count: onTime, average_margin_minutes: 15 },
-    queue_wait: { measured: onTime + late, average_minutes: 10 },
   });
 
   if (groupBy === 'total') {

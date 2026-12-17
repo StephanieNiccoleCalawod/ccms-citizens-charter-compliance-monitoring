@@ -24,7 +24,7 @@ const FONT_STACK = 'var(--font-inter), Inter, system-ui, -apple-system, BlinkMac
 const CLERK_APPEARANCE = { variables: { fontFamily: FONT_STACK, colorPrimary: BRAND_MAROON, colorPrimaryForeground: '#ffffff' } };
 
 // DEF-07: JetBrains Mono is for identifiers people read out or copy (tracking number, complaint reference, rating code,
-// OR number, student number, queue ticket number) via the font-code utility. It tells 0/O and 1/l/I apart. Other
+// OR number, student number) via the font-code utility. It tells 0/O and 1/l/I apart. Other
 // numbers use the body font with tabular-nums (the browser default monospace is not used).
 const jetBrainsMono = JetBrains_Mono({ subsets: ['latin'], display: 'swap', variable: '--font-jetbrains-mono' });
 

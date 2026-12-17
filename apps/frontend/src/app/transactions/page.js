@@ -14,6 +14,7 @@ import TransactionDetail from '../../components/transactions/TransactionDetail.j
 import StartTransactionForm from '../../components/transactions/StartTransactionForm.js';
 import DiscardChangesDialog from '../../components/dialogs/DiscardChangesDialog.js';
 import ErrorBanner from '../../components/feedback/ErrorBanner.js';
+import StatusBanner from '../../components/feedback/StatusBanner.js';
 import StatusBadge from '../../components/ui/StatusBadge.js';
 import TableShell, { Table, Th } from '../../components/ui/TableShell.js';
 import TableState from '../../components/ui/TableState.js';
@@ -23,8 +24,8 @@ import { listCounters } from '../../lib/api/operations.js';
 import { listSelectableServices, listTransactionPage } from '../../lib/api/transactions.js';
 import { NOT_RECORDED_LABEL, outcomeLabel, transactionStatusBadge } from '../../lib/ui/complete-transaction.js';
 import DateTimeCell from '../../components/ui/DateTimeCell.js';
-import { EMPTY_TX_FILTERS, STATUS_OPTIONS, TRACKING_MAX, emptyMessage, filterErrors, filtersToSearch, hasFilters, listErrorResult, readOnlyFilters, searchToFilters } from '../../lib/ui/transaction-list.js';
-import { TRANSACTION_PAGE_ROLES, isTransactionReadOnly } from '../../lib/auth/permissions.js';
+import { ADD_NOT_ALLOWED_MESSAGE, ADD_NOT_ALLOWED_NOTICE, EMPTY_TX_FILTERS, STATUS_OPTIONS, TRACKING_MAX, emptyMessage, filterErrors, filtersToSearch, hasFilters, listErrorResult, readOnlyFilters, searchToFilters } from '../../lib/ui/transaction-list.js';
+import { TRANSACTION_OPERATOR_ROLES, TRANSACTION_PAGE_ROLES, isTransactionReadOnly } from '../../lib/auth/permissions.js';
 import { statusLabel } from '../../lib/ui/start-transaction.js';
 import SearchableSelect from '../../components/forms/SearchableSelect.js';
 import { officeName } from '../../lib/ui/names.js';
@@ -39,13 +40,17 @@ const EMPTY_PAGE = { items: [], total: 0, page: 1 };
  * Role-scoped list: the service decides which rows this person may see; filters, order and paging are all the service's.
  * CC027 (K14): an Executive reads every office but acts on nothing: no Add Transaction, no counter filter or column, and the
  * detail is read-only. The service sends an Executive only the allowlisted fields; this screen only stops asking for the rest.
+ * REV-03: Super Admin reads every office too (with the counter column), but never adds or acts on a transaction.
  */
 function TransactionList({ user }) {
   const isSuperAdmin = user.role === ROLES.SUPER_ADMIN;
   const readOnly = isTransactionReadOnly(user.role);
   const campusWide = isSuperAdmin || readOnly; // may choose any office in the Office filter
+  const canAdd = TRANSACTION_OPERATOR_ROLES.includes(user.role); // REV-03: Office Head and Office Staff only
   // Where the list starts: the filters and page in the address (so Back from a transaction returns to the same view).
   const address = useSearchParams().toString();
+  // REV-03: /transactions/new sent a Super Admin here; say why once (the first list load rewrites the address without it).
+  const [notice, setNotice] = useState(() => (new URLSearchParams(address).get('notice') === ADD_NOT_ALLOWED_NOTICE ? ADD_NOT_ALLOWED_MESSAGE : null));
   const [start] = useState(() => {
     const parsed = searchToFilters(address);
     return readOnly ? { ...parsed, filters: readOnlyFilters(parsed.filters) } : parsed;
@@ -168,6 +173,7 @@ function TransactionList({ user }) {
 
   return (
     <div className="space-y-4">
+      <StatusBanner variant="info" message={notice} onDismiss={() => setNotice(null)} />
       <ErrorBanner message={state.error} onDismiss={() => setState((current) => ({ ...current, error: null }))} />
 
       <FilterBar
@@ -179,7 +185,7 @@ function TransactionList({ user }) {
         dirty={filtered}
         onClear={clear}
         clearDisabled={state.loading}
-        actions={readOnly ? null : <AddTransactionButton className="w-full justify-center sm:w-auto" onClick={() => setAddOpen(true)} />}
+        actions={!canAdd ? null : <AddTransactionButton className="w-full justify-center sm:w-auto" onClick={() => setAddOpen(true)} />}
       >
         <div className="w-full sm:w-44">
           <label className="label" htmlFor="tx-q">Tracking number</label>
@@ -271,8 +277,8 @@ function TransactionList({ user }) {
                 colSpan={columns}
                 icon="document"
                 title="No Transactions Yet"
-                actionLabel={readOnly ? null : 'Add transaction'}
-                onAction={readOnly ? null : () => setAddOpen(true)}
+                actionLabel={!canAdd ? null : 'Add transaction'}
+                onAction={!canAdd ? null : () => setAddOpen(true)}
                 actionVariant="primary"
               >
                 {emptyMessage({ error: null, filtered: false })} Service transactions recorded for {campusWide ? 'the campus' : 'your office'} will appear here.
@@ -357,7 +363,7 @@ function TransactionList({ user }) {
         dirty={addDirty}
         onClose={addBusy ? undefined : addGuard.requestClose}
       >
-        {addOpen && !readOnly ? <StartTransactionForm key="add" user={user} embedded onCreated={handleCreated} onCancel={addGuard.requestClose} onDirtyChange={setAddDirty} onBusyChange={setAddBusy} /> : null}
+        {addOpen && canAdd ? <StartTransactionForm key="add" user={user} embedded onCreated={handleCreated} onCancel={addGuard.requestClose} onDirtyChange={setAddDirty} onBusyChange={setAddBusy} /> : null}
       </Modal>
 
       <DiscardChangesDialog open={addGuard.askDiscard} onConfirm={addGuard.confirmDiscard} onCancel={addGuard.cancelDiscard} />

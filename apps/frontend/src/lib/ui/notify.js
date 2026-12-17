@@ -1,8 +1,8 @@
 // The one notification store of CCMS: the result dialog and the toasts, drawn once by <ResultModal /> and <Toaster /> in the app
 // shell. No provider is needed: this is a small module-level store read with useSyncExternalStore.
 // DEF-08: notify.success(...) and notify.error(...) report a DATA CHANGE, so they open the Success / Failed dialog (success only
-// after the server confirmed it). notify.toast.success / notify.toast.error are for messages that are not about data (queue
-// actions, a detail that could not load, a download). notify.confirm(...) asks first for a Tier 1 action.
+// after the server confirmed it). notify.toast.success / notify.toast.error are for messages that are not about data (a
+// detail that could not load, a download). notify.confirm(...) asks first for a Tier 1 action.
 
 export const SUCCESS_MS = 5000;
 export const ERROR_MS = 8000;

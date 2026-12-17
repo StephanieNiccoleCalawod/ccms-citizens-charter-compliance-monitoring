@@ -23,12 +23,9 @@ import RowActionMenu from '../../components/ui/RowActionMenu.js';
 import StatusBadge from '../../components/ui/StatusBadge.js';
 import TableState from '../../components/ui/TableState.js';
 import InstitutionCodePanel from '../../components/offices/InstitutionCodePanel.js';
-import OfficeQr from '../../components/offices/OfficeQr.js';
-import BrandMark from '../../components/ui/BrandMark.js';
 import { CATALOGUE_SETTINGS_API, OFFICES_API, clearCatalogueCache } from '../../lib/api/catalogue.js';
 import { apiFetch } from '../../lib/auth/session.js';
 import { INSTITUTION_UNAVAILABLE_MESSAGE, officeCodeProblem, officePart, officeRequestBody, officeSaveError } from '../../lib/ui/office-code.js';
-import { BRAND } from '../../lib/constants/brand.js';
 import { useFormDirty } from '../../lib/ui/useFormDirty.js';
 import { useDiscardGuard } from '../../lib/ui/useDiscardGuard.js';
 
@@ -46,7 +43,6 @@ export function OfficesManager() {
   const [saving, setSaving] = useState(false);
   const busyRef = useRef(false); // set synchronously, so a double click cannot send two requests
   const [confirm, setConfirm] = useState(null); // office being deactivated
-  const [qrOffice, setQrOffice] = useState(null); // office whose ticket-taking QR is shown
   const formDirty = useFormDirty(form);
   const formGuard = useDiscardGuard(formDirty, () => setForm(null));
 
@@ -162,8 +158,7 @@ export function OfficesManager() {
   }
 
   return (
-    <>
-    <div className={qrOffice ? 'space-y-4 print:hidden' : 'space-y-4'}>
+    <div className="space-y-4">
       <ErrorBanner message={state.error} onDismiss={() => setState((s) => ({ ...s, error: null }))} />
 
       <InstitutionCodePanel
@@ -261,7 +256,6 @@ export function OfficesManager() {
                           label={`Actions for ${office.office_name}`}
                           items={[
                             { label: 'Edit', disabled: !prefix, onSelect: () => openForm(office) },
-                            { label: 'Ticket QR', disabled: !office.is_active, onSelect: () => setQrOffice(office) },
                             office.is_active
                               ? { label: 'Deactivate', danger: true, onSelect: () => setConfirm(office) }
                               : { label: 'Reactivate', disabled: saving, onSelect: () => notify.confirm({ ...CONFIRM.reactivateOffice(office.office_name), onConfirm: () => setActive(office, true) }) },
@@ -325,71 +319,7 @@ export function OfficesManager() {
         onConfirm={() => setActive(confirm, false)}
         onCancel={() => setConfirm(null)}
       />
-
-      <Modal
-        open={qrOffice !== null}
-        title={qrOffice ? `Ticket QR - ${qrOffice.office_name}` : 'Ticket QR'}
-        showClose
-        onClose={() => setQrOffice(null)}
-        footer={
-          qrOffice ? (
-            <>
-              <Button variant="secondary" onClick={() => setQrOffice(null)}>
-                Close
-              </Button>
-              <Button
-                onClick={() => window.print()}
-                data-testid="office-qr-print"
-                leadingIcon={
-                  <svg aria-hidden="true" viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M5 7V3h10v4" />
-                    <path d="M5 14H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2h-1" />
-                    <rect x="5" y="12" width="10" height="5" rx="0.5" />
-                  </svg>
-                }
-              >
-                Print
-              </Button>
-            </>
-          ) : null
-        }
-      >
-        {qrOffice ? (
-          <div className="flex flex-col items-center gap-3 py-2 text-center">
-            <p className="text-sm text-slate-600">
-              Scan this at the counter to open the ticket-taking page with this office&rsquo;s services ready to search.
-            </p>
-            <OfficeQr officeCode={qrOffice.office_code} size={192} />
-            <p className="break-all text-xs tabular-nums text-slate-500">/queue/take?office={qrOffice.office_code}</p>
-          </div>
-        ) : null}
-      </Modal>
     </div>
-    {qrOffice ? (
-      <>
-        {/* Resets the shared landscape @page (globals.css) back to the browser default, and hides the shared
-            letterhead outright: this ticket sheet is counter signage, not an official document, and keeps its
-            own plain full-bleed layout. (The letterhead's own :has() rule in globals.css would otherwise show it
-            too, since this sheet's root also carries .ack-print-area.) */}
-        <style>{'@page { size: auto; margin: 0; } .print-header, .print-footer { display: none !important; }'}</style>
-        <div
-          className="ack-print-area hidden print:flex print:flex-col print:items-center print:justify-center print:p-12 print:text-center"
-          data-testid="office-qr-print-sheet"
-        >
-          <BrandMark size={72} />
-          <p className="mt-4 text-xs font-semibold text-slate-500">{BRAND.campus}</p>
-          <h1 className="mt-2 text-2xl font-bold text-slate-900">{qrOffice.office_name}</h1>
-          <p className="mt-1 text-sm text-slate-700 font-semibold tabular-nums">{qrOffice.office_code}</p>
-          <p className="mt-4 max-w-md text-sm text-slate-700">
-            Scan this at the counter to open the ticket-taking page with this office&rsquo;s services ready to search.
-          </p>
-          <div className="mt-6 rounded-xl border border-slate-200 bg-white p-4">
-            <OfficeQr officeCode={qrOffice.office_code} size={256} testId="office-qr-print-image" />
-          </div>
-        </div>
-      </>
-    ) : null}
-    </>
   );
 }
 

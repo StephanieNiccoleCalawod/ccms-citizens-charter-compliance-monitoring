@@ -2,7 +2,6 @@
 // screens and the services agree; the services still enforce every rule on the server.
 import { navForRole } from 'ccms-shared/nav';
 import { ROLES } from 'ccms-shared/roles';
-import { queueNav } from '../ui/queue.js';
 import { clerkEnabled } from './provider.js';
 
 export { landingForRole, navForRole } from 'ccms-shared/nav';
@@ -43,8 +42,14 @@ export const complaintsNav = (role, access = {}) => (COMPLAINT_PAGE_ROLES.includ
 
 /** Roles with the Transactions list and detail. Executive is read-only (CC027 / K14): no start, hold, resume, complete or cancel. */
 export const TRANSACTION_PAGE_ROLES = Object.freeze([ROLES.SUPER_ADMIN, ROLES.OFFICE_HEAD, ROLES.OFFICE_STAFF, ROLES.EXECUTIVE]);
-/** Roles that may start or act on a transaction (the Add Transaction page and the acknowledgement slip, which names the officer). */
-export const TRANSACTION_OPERATOR_ROLES = Object.freeze([ROLES.SUPER_ADMIN, ROLES.OFFICE_HEAD, ROLES.OFFICE_STAFF]);
+/**
+ * Roles that may start or act on a transaction (the Add Transaction page and the acknowledgement slip, which names the officer).
+ * REV-03 (December 14, 2026): Super Admin manages the system and no longer serves clients, so it reads transactions (campus-wide)
+ * but never starts, holds, resumes, completes, cancels or rates one; Operations answers 403 to it on every write.
+ */
+export const TRANSACTION_OPERATOR_ROLES = Object.freeze([ROLES.OFFICE_HEAD, ROLES.OFFICE_STAFF]);
+/** REV-03: only the Office Head of the transaction's office may cancel it (Operations answers 403 to everyone else). */
+export const TRANSACTION_CANCEL_ROLES = Object.freeze([ROLES.OFFICE_HEAD]);
 
 /**
  * The Transactions menu item. Starting a transaction is not a menu item: it is the "+ Add Transaction" button on that page, which
@@ -77,5 +82,5 @@ export function appNavForRole(role, access = {}) {
   const shared = navForRole(role);
   if (shared.length === 0) return shared;
   const lateRisk = { section: 'Main', label: 'Late risk', href: '/late-risk' };
-  return [...shared, transactionsNav(role), queueNav(role), reportsNav(role, access), complaintsNav(role, access), lateRisk, registryNav(role), logsNav(role)].filter(Boolean);
+  return [...shared, transactionsNav(role), reportsNav(role, access), complaintsNav(role, access), lateRisk, registryNav(role), logsNav(role)].filter(Boolean);
 }

@@ -1,5 +1,5 @@
 // Centralized CCMS semantic status badge and classification token system (pure JS, zero JSX).
-// Separates workflow/record states, service complexity tiers, queue classifications, and risk classifications.
+// Separates workflow/record states, service complexity tiers, and risk classifications.
 
 export const BADGE_PALETTE = Object.freeze({
   success: Object.freeze({ bg: '#DCFCE7', text: '#166534', border: '#BBF7D0' }),
@@ -86,11 +86,7 @@ export const VARIANT_STYLES = Object.freeze({
   revoked: BADGE_TONES.neutral,
   expired: BADGE_TONES.neutral,
 
-  // 3. Queue Classification (preserve priority amber/gold vs regular neutral)
-  priority: BADGE_TONES.accent,
-  regular: BADGE_TONES.neutral,
-
-  // 4. Risk Classification
+  // 3. Risk Classification
   low: BADGE_TONES.success,
   medium: BADGE_TONES.warning,
   at_risk: BADGE_TONES.warning,

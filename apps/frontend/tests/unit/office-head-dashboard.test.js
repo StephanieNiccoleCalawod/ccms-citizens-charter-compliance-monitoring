@@ -106,7 +106,7 @@ describe('Operations tab: Needs Attention and Pending Transactions', () => {
 
   it('Additional Metrics reuses more tilesFor() keys rather than a second calculation', () => {
     assert.match(operations, /tilesFor\(totals\)/);
-    for (const key of ['average_time', 'median_time', 'early', 'auto_closed', 'cancelled', 'queue_wait']) {
+    for (const key of ['average_time', 'median_time', 'early', 'auto_closed', 'cancelled']) {
       assert.ok(operations.includes(`'${key}'`), `missing additional metric: ${key}`);
     }
   });

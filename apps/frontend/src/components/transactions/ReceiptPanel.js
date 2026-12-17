@@ -28,7 +28,8 @@ function useServiceHasFee(serviceId) {
 // CC045 proof of payment on transaction detail: Office Staff / Office Head of the office and Super Admin. Never rendered for an
 // Executive (TransactionDetail checks canSeeReceipts) and the server answers 403 regardless. The photo is fetched with the session
 // and shown from a local object URL that is released when the panel closes; nothing is cached or linked publicly.
-export default function ReceiptPanel({ transactionId, serviceId = null, status, onPaymentState }) {
+// canChange (REV-03): false for Super Admin, who may view an attached proof of payment but never attach or delete one.
+export default function ReceiptPanel({ transactionId, serviceId = null, status, onPaymentState, canChange = true }) {
   const fee = useServiceHasFee(serviceId);
   const hasFee = fee.hasFee;
   const [state, setState] = useState({ loading: true, receipt: null, message: null });
@@ -139,13 +140,14 @@ export default function ReceiptPanel({ transactionId, serviceId = null, status, 
             <button type="button" className="btn-secondary" onClick={imageUrl ? forget : view} disabled={busy !== null}>
               {busy === 'view' ? 'Loading photo…' : imageUrl ? 'Hide photo' : 'View photo'}
             </button>
-            {status !== 'COMPLETED' || (hasFee !== true && !fee.loading) ? <button type="button" className="btn-danger" onClick={() => setConfirmDelete(true)} disabled={busy !== null}>Delete proof of payment</button> : null}
+            {canChange && (status !== 'COMPLETED' || (hasFee !== true && !fee.loading)) ? <button type="button" className="btn-danger" onClick={() => setConfirmDelete(true)} disabled={busy !== null}>Delete proof of payment</button> : null}
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element -- a private, session-fetched object URL; not an optimisable asset */}
           {imageUrl ? <img src={imageUrl} alt={`Official receipt ${receipt.or_number}`} className="max-h-[32rem] max-w-full rounded border border-slate-200" /> : null}
         </div>
       ) : null}
-      {!state.loading && !receipt && !state.message ? (
+      {!canChange && !state.loading && !receipt && !state.message ? <p className="mt-2 text-sm text-slate-600" data-testid="receipt-none">No proof of payment attached.</p> : null}
+      {canChange && !state.loading && !receipt && !state.message ? (
         <form className="mt-2 grid max-w-xl gap-3" onSubmit={submit} noValidate aria-label="Attach proof of payment">
           <div>
             <label className="label" htmlFor="receipt-file">Photo of proof of payment (JPG or PNG, up to 2 MB)</label>

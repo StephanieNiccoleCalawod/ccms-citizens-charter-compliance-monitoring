@@ -26,7 +26,6 @@ const METRIC_INFO = {
   early: 'Transactions completed with time to spare before their Citizen’s Charter deadline.',
   auto_closed: 'Transactions the system closed automatically because the client never claimed the result.',
   cancelled: 'Transactions withdrawn by the client or found invalid before completion.',
-  queue_wait: 'Average wait from taking a queue ticket to being served, for transactions started with one.',
 };
 
 /** "Time Left" cell: an overdue amount in red, or the remaining time, from the same late-risk item metrics the risk column uses. */
@@ -134,7 +133,7 @@ export default function OperationsTab({ officeName, pendingState, pendingPage, p
 
   const additionalTiles = useMemo(() => {
     const byKey = Object.fromEntries(tilesFor(totals).map((t) => [t.key, t]));
-    return ['average_time', 'median_time', 'early', 'auto_closed', 'cancelled', 'queue_wait'].map((key) => byKey[key]).filter(Boolean);
+    return ['average_time', 'median_time', 'early', 'auto_closed', 'cancelled'].map((key) => byKey[key]).filter(Boolean);
   }, [totals]);
 
   return (
@@ -150,7 +149,7 @@ export default function OperationsTab({ officeName, pendingState, pendingPage, p
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <h2 id="office-head-pending-heading" className="title-card">Active Pending Transactions</h2>
-            <p className="mt-1 text-xs text-ink-muted sm:text-sm">Showing prioritized queue within {officeName}.</p>
+            <p className="mt-1 text-xs text-ink-muted sm:text-sm">Showing open transactions within {officeName}, most urgent first.</p>
           </div>
           <div className="w-full sm:w-64">
             <SearchInput customPlaceholder="Search tracking # or service…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search pending transactions" />

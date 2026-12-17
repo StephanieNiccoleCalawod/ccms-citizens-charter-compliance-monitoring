@@ -72,7 +72,7 @@ describe('CCMS System-Wide Semantic Status & Classification Badge Standardizatio
     }
   });
 
-  it('QA 7–9 & Section 7: uses dedicated complexity/risk/queue colors and omits workflow icons on complexity tiers', () => {
+  it('QA 7–9 & Section 7: uses dedicated complexity/risk colors and omits workflow icons on complexity tiers', () => {
     assert.equal(statusTone('simple'), BADGE_TONES.success);
     assert.equal(statusTone('complex'), BADGE_TONES.warning);
     assert.equal(statusTone('highly_technical'), BADGE_TONES.violet);
@@ -85,17 +85,9 @@ describe('CCMS System-Wide Semantic Status & Classification Badge Standardizatio
     assert.equal(statusTone('medium'), BADGE_TONES.warning);
     assert.equal(statusTone('high'), BADGE_TONES.danger);
 
-    assert.equal(statusTone('priority'), BADGE_TONES.accent);
-    assert.equal(statusTone('regular'), BADGE_TONES.neutral);
   });
 
   it('QA 10: verifies equivalent status and complexity badges across all CCMS modules reuse centralized tokens & StatusBadge', () => {
-    const queue = read('src/components/queue/QueuePanel.js');
-    assert.match(queue, /item\.action === 'SERVED'\s*\?\s*'served'\s*:\s*item\.action === 'REINSTATED'\s*\?\s*'reinstated'\s*:\s*'skipped'/);
-    assert.match(queue, /<StatusBadge variant=\{meta\.ready \? 'ready' : 'inactive'\}>/);
-    assert.match(queue, /<StatusBadge variant=\{data\.queue_empty \? 'neutral' : 'waiting'\}>/);
-    assert.match(queue, /<StatusBadge variant="requeued">/);
-
     const svcDetail = read('src/app/services/[id]/page.js');
     assert.match(svcDetail, /<StatusBadge variant=\{service\.classification\}>/);
     assert.match(svcDetail, /<StatusBadge variant="upcoming">Upcoming<\/StatusBadge>/);

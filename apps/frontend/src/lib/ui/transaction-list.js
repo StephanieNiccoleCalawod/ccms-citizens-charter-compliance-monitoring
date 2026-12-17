@@ -8,6 +8,10 @@ export const TX_STATUSES = ['IN_PROGRESS', 'ON_HOLD', 'COMPLETED', 'CANCELLED', 
 export const STATUS_OPTIONS = TX_STATUSES.map((value) => ({ value, label: statusLabel(value) }));
 
 export const TRACKING_MAX = 60;
+
+/** REV-03: /transactions/new sends a Super Admin back to the list with ?notice=add-not-allowed, and the list says why. */
+export const ADD_NOT_ALLOWED_NOTICE = 'add-not-allowed';
+export const ADD_NOT_ALLOWED_MESSAGE = 'Only Office Heads and Office Staff add transactions. As Super Admin you can view every transaction, but not add or change one.';
 export const EMPTY_TX_FILTERS = Object.freeze({ status: '', service_id: '', counter_id: '', office_id: '', q: '' });
 export const FILTER_KEYS = Object.keys(EMPTY_TX_FILTERS);
 

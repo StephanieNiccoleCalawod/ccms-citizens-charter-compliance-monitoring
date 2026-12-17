@@ -36,8 +36,6 @@ describe('DEF-07 fonts', () => {
       'src/components/ratings/RatingCodePanel.js': 'data-testid="rating-code"',
       'src/components/transactions/ReceiptPanel.js': 'data-testid="receipt-or"',
       'src/components/transactions/RegistryPicker.js': '{value.record.student_number}',
-      'src/components/queue/TakeTicketForm.js': 'data-testid="ticket-number"',
-      'src/components/queue/QueuePanel.js': '{item.ticket_no}',
     };
     for (const [file, marker] of Object.entries(uses)) {
       const src = read(file);

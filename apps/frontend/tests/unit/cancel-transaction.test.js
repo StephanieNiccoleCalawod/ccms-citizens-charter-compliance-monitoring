@@ -20,14 +20,14 @@ describe('the cancellation request', () => {
 });
 
 describe('who sees Cancel, and for which statuses', () => {
-  it('Office Head and Super Admin see it for in-progress and on-hold transactions', () => {
-    for (const role of [ROLES.OFFICE_HEAD, ROLES.SUPER_ADMIN]) {
+  it('the Office Head sees it for in-progress and on-hold transactions (REV-03: Office Head only)', () => {
+    for (const role of [ROLES.OFFICE_HEAD]) {
       assert.equal(canCancel({ status: 'IN_PROGRESS' }, role), true, role);
       assert.equal(canCancel({ status: 'ON_HOLD' }, role), true, role);
     }
   });
   it('Office Staff and Executive never see it', () => {
-    for (const role of [ROLES.OFFICE_STAFF, ROLES.EXECUTIVE, undefined, 'unknown']) {
+    for (const role of [ROLES.SUPER_ADMIN, ROLES.OFFICE_STAFF, ROLES.EXECUTIVE, undefined, 'unknown']) {
       assert.equal(canCancel({ status: 'IN_PROGRESS' }, role), false, String(role));
       assert.equal(canCancel({ status: 'ON_HOLD' }, role), false, String(role));
     }
@@ -87,7 +87,7 @@ describe('the screen (source checks)', () => {
   });
   it('withdraws every action when the state could not be read back', () => {
     // CC027 (K14): the read-only check comes first; the actions are still withdrawn while the outcome is unknown.
-    assert.ok(/\{!readOnly && !outcomeUnknown && \(/.test(page));
+    assert.ok(/\{canOperate && !outcomeUnknown && \(/.test(page));
     assert.ok((page.match(/if \(!fresh\) \{/g) ?? []).length >= 2);
   });
   it('invents no time, status, hold field or result, and sends no client data', () => {

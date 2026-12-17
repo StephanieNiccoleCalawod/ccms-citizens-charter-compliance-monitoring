@@ -28,8 +28,6 @@ import StatusBadge from '../ui/StatusBadge.js';
 import Checkbox from '../ui/Checkbox.js';
 import CharCounter from '../forms/CharCounter.js';
 import RegistryPicker from './RegistryPicker.js';
-import { getQueueBoard } from '../../lib/api/queue.js';
-import { queueWaitText, ticketPickerOptions } from '../../lib/ui/queue.js';
 import { formatDate, formatDateTime } from '../../lib/ui/date-format.js';
 import { officeName } from '../../lib/ui/names.js';
 import {
@@ -58,8 +56,8 @@ import {
 } from '../../lib/ui/start-transaction.js';
 
 // The element to focus for each field error, so a keyboard or screen-reader user lands on the first problem.
-const FIELD_ID = { queue_ticket: 'start-queue-ticket', started_at: 'start-past-start', ended_at: 'start-past-end', backdate_reason: 'start-past-reason', service: 'start-service', client_type: 'start-client-type', registry: 'start-registry', registry_miss_reason: 'start-registry-reason', registry_miss_note: 'start-registry-note', client_reference: 'start-reference', client_email_choice: 'start-email-has', client_email: 'start-email', counter: 'start-counter', requirements: 'start-requirements' };
-const FIELD_ORDER = ['service', 'queue_ticket', 'standard', 'requirements', 'client_type', 'registry', 'registry_miss_reason', 'registry_miss_note', 'client_email_choice', 'client_email', 'client_reference', 'started_at', 'ended_at', 'backdate_reason', 'counter'];
+const FIELD_ID = { started_at: 'start-past-start', ended_at: 'start-past-end', backdate_reason: 'start-past-reason', service: 'start-service', client_type: 'start-client-type', registry: 'start-registry', registry_miss_reason: 'start-registry-reason', registry_miss_note: 'start-registry-note', client_reference: 'start-reference', client_email_choice: 'start-email-has', client_email: 'start-email', counter: 'start-counter', requirements: 'start-requirements' };
+const FIELD_ORDER = ['service', 'standard', 'requirements', 'client_type', 'registry', 'registry_miss_reason', 'registry_miss_note', 'client_email_choice', 'client_email', 'client_reference', 'started_at', 'ended_at', 'backdate_reason', 'counter'];
 
 // A titled block of the form: a card on the page, and in the modal a plain block with a thin divider (no card borders), like the
 // other CCMS modal forms.
@@ -95,11 +93,6 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
   const [documents, setDocuments] = useState({ state: 'idle', items: [], message: null }); // idle | loading | ready | failed
   const [checks, setChecks] = useState({});
   const [counters, setCounters] = useState({ state: 'idle', items: [], message: null }); // idle | loading | ready | failed
-  // CC040: today's tickets of the chosen service's office (optional; a failure never blocks a Start without a ticket).
-  const [tickets, setTickets] = useState({ state: 'idle', officeId: null, options: [] }); // idle | loading | ready | failed
-  const [ticketRequestedServices, setTicketRequestedServices] = useState([]);
-  const latestTickets = useRef(0);
-  const prefilledRef = useRef(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const [banner, setBanner] = useState(null); // { kind, message, conflict }
   const [submitting, setSubmitting] = useState(false);
@@ -197,34 +190,14 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
     }
   }
 
-  // CC040: the ticket picker lists the office's called tickets first, then the waiting line. Scoped to one office.
-  async function loadTickets(officeId) {
-    const request = ++latestTickets.current;
-    if (!officeId) {
-      setTickets({ state: 'idle', officeId: null, options: [] });
-      return;
-    }
-    setTickets((t) => ({ state: 'loading', officeId, options: t.officeId === officeId ? t.options : [] }));
-    try {
-      const board = await getQueueBoard(officeId);
-      if (request === latestTickets.current) setTickets({ state: 'ready', officeId, options: ticketPickerOptions(board) });
-    } catch {
-      if (request === latestTickets.current) setTickets({ state: 'failed', officeId, options: [] });
-    }
-  }
-
   function chooseService(serviceId) {
     setBanner(null);
     setFieldErrors({});
     setChecks({});
     const service = services.items.find((s) => s.service_id === serviceId);
-    const sameOffice = Boolean(service) && service.office_id === tickets.officeId;
     // CC047/CC044: a new service may allow other client types, so the client type and the registry choice start over.
-    // CC040: a chosen ticket stays only while the office is the same.
     setForm((f) => ({ ...f, service_id: serviceId, counter_id: '', client_type: '' }));
     setRegistry({ ...EMPTY_REGISTRY });
-    if (!sameOffice) setForm((f) => ({ ...f, queue_ticket_id: '' }));
-    loadTickets(service?.office_id ?? null);
     if (!service) {
       latestService.current += 1;
       setStandard({ state: 'idle', data: null, kind: null, message: null });
@@ -236,65 +209,6 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
     if (past.enabled) loadPastStandard(serviceId, past.started_at);
   }
 
-  const prefillActionsRef = useRef({ loadForService, loadTickets });
-  useEffect(() => {
-    prefillActionsRef.current = { loadForService, loadTickets };
-  });
-
-  // Preselect queue_ticket_id and its persisted service_id when navigated from Queue Management's Add transaction link.
-  useEffect(() => {
-    if (embedded || prefilledRef.current || services.loading || (!settings.loaded && !settings.error)) return undefined;
-    if (typeof window === 'undefined') return undefined;
-    const params = new URLSearchParams(window.location.search);
-    const ticketIdParam = (params.get('queue_ticket_id') ?? '').trim();
-    const serviceIdParam = (params.get('service_id') ?? '').trim();
-    const officeIdParam = (params.get('office_id') ?? '').trim();
-    if (!ticketIdParam && !serviceIdParam) return undefined;
-
-    prefilledRef.current = true;
-    let alive = true;
-    const pickSelectable = (id, expectedOffice = null) =>
-      services.items.find(
-        (s) => s.service_id === id && isSelectable(s) && (!expectedOffice || s.office_id === expectedOffice),
-      ) ?? null;
-
-    const initialService = serviceIdParam ? pickSelectable(serviceIdParam, officeIdParam || null) ?? pickSelectable(serviceIdParam, null) : null;
-    const boardOfficeId = officeIdParam || initialService?.office_id || user.officeId || '';
-    const boardPromise = ticketIdParam && boardOfficeId
-      ? getQueueBoard(boardOfficeId).catch(() => null)
-      : Promise.resolve(null);
-
-    boardPromise.then((boardData) => {
-      if (!alive) return;
-      const allTickets = [...(boardData?.called ?? []), ...(boardData?.waiting ?? [])];
-      const matchedTicket = ticketIdParam ? allTickets.find((t) => t.ticket_id === ticketIdParam) ?? null : null;
-      const persistedServices = Array.isArray(matchedTicket?.services) ? matchedTicket.services : [];
-      const fallbackServiceId = persistedServices[0]?.service_id ?? '';
-      const targetService = pickSelectable(serviceIdParam || fallbackServiceId, boardData?.office_id || null)
-        ?? (serviceIdParam ? pickSelectable(serviceIdParam, null) : null)
-        ?? (fallbackServiceId ? pickSelectable(fallbackServiceId, null) : null);
-      const effectiveOfficeId = targetService?.office_id ?? boardData?.office_id ?? (officeIdParam || null);
-
-      setTicketRequestedServices(persistedServices);
-      if (boardData && effectiveOfficeId) {
-        latestTickets.current += 1;
-        setTickets({ state: 'ready', officeId: effectiveOfficeId, options: ticketPickerOptions(boardData) });
-      } else if (effectiveOfficeId) {
-        prefillActionsRef.current.loadTickets(effectiveOfficeId);
-      }
-
-      setForm((f) => ({
-        ...f,
-        ...(targetService ? { service_id: targetService.service_id } : {}),
-        ...(ticketIdParam ? { queue_ticket_id: matchedTicket ? matchedTicket.ticket_id : ticketIdParam } : {}),
-      }));
-      if (targetService) {
-        prefillActionsRef.current.loadForService(targetService.service_id, targetService.office_id);
-      }
-    });
-
-    return () => { alive = false; };
-  }, [embedded, services.loading, services.items, settings.loaded, settings.error, user.officeId]);
 
   const set = (name) => (e) => {
     setForm((f) => ({ ...f, [name]: e.target.value }));
@@ -389,7 +303,7 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
   }
 
   // What the modal needs to know: is there anything to lose, and is a request running.
-  const dirty = Boolean(form.service_id || form.queue_ticket_id || form.client_type || form.client_reference || form.client_email_choice || form.client_email || form.counter_id || past.enabled || Object.keys(checks).length || registry.choice !== 'none');
+  const dirty = Boolean(form.service_id || form.client_type || form.client_reference || form.client_email_choice || form.client_email || form.counter_id || past.enabled || Object.keys(checks).length || registry.choice !== 'none');
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
@@ -530,9 +444,6 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
     setStandard({ state: 'idle', data: null, kind: null, message: null });
     setDocuments({ state: 'idle', items: [], message: null });
     setCounters({ state: 'idle', items: [], message: null });
-    latestTickets.current += 1;
-    setTickets({ state: 'idle', officeId: null, options: [] });
-    setTicketRequestedServices([]);
     pastRequestedRef.current = false;
     setPastRequested(false);
     setPast({ ...EMPTY_PAST });
@@ -597,12 +508,6 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
               <div>
                 <dt className="text-xs font-semibold text-slate-500">Started outside working hours</dt>
                 <dd className="text-sm text-slate-800">Yes</dd>
-              </div>
-            ) : null}
-            {result.queue_ticket_no ? (
-              <div>
-                <dt className="text-xs font-semibold text-slate-500">Queue ticket</dt>
-                <dd className="text-sm text-slate-800" data-testid="queue-ticket">{result.queue_ticket_no} Â· waited {queueWaitText(result.queue_wait_minutes)}</dd>
               </div>
             ) : null}
             {result.counter_label ? (
@@ -682,54 +587,8 @@ export default function StartTransactionForm({ user, embedded = false, onCreated
             clearLabel="Clear the chosen service"
           />
           <FieldError id="start-service-error">{fieldErrors.service}</FieldError>
-          {ticketRequestedServices.length > 1 ? (
-            <div className="mt-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3" data-testid="linked-ticket-services">
-              <p className="text-xs font-semibold text-[#55637A]">
-                Requested on linked ticket ({ticketRequestedServices.length})
-              </p>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {ticketRequestedServices.map((svc) => {
-                  const active = form.service_id === svc.service_id;
-                  return (
-                    <button
-                      key={svc.service_id}
-                      type="button"
-                      onClick={() => chooseService(svc.service_id)}
-                      className={`cursor-pointer rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
-                        active
-                          ? 'border-pup-maroon bg-pup-maroon-light text-pup-maroon'
-                          : 'border-[#E2E8F0] bg-white text-[#202938] hover:border-pup-maroon'
-                      }`}
-                    >
-                      {svc.service_name}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ) : null}
         </div>
       </Section>
-
-      {form.service_id ? (
-        <Section flat={embedded} title="Queue ticket (optional)" id="queue-heading">
-          <div className="max-w-md">
-            <label className="label" htmlFor="start-queue-ticket">Ticket of the client being served</label>
-            <div className="flex gap-2">
-              <select id="start-queue-ticket" className="input select-chevron" value={form.queue_ticket_id} onChange={(e) => { setForm((f) => ({ ...f, queue_ticket_id: e.target.value })); setFieldErrors((errors) => ({ ...errors, queue_ticket: undefined })); }} disabled={tickets.state === 'loading' && tickets.options.length === 0}
-                aria-invalid={fieldErrors.queue_ticket ? true : undefined} aria-describedby={fieldErrors.queue_ticket ? 'start-queue-ticket-error' : 'start-queue-ticket-hint'}>
-                <option value="">{tickets.state === 'loading' && tickets.options.length === 0 ? 'Loading tickets…' : 'No ticket'}</option>
-                {tickets.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </select>
-              <button type="button" className="btn-secondary" onClick={() => loadTickets(selected?.office_id ?? null)} disabled={tickets.state === 'loading'}>Refresh</button>
-            </div>
-            <p id="start-queue-ticket-hint" className="mt-1 text-xs text-slate-500">
-              {tickets.state === 'failed' ? 'The queue could not be loaded. You can still add the transaction without a ticket.' : 'Today’s called and waiting tickets of this office. The waiting time from the ticket to when the transaction is added is recorded; it never affects compliance.'}
-            </p>
-            <FieldError id="start-queue-ticket-error">{fieldErrors.queue_ticket}</FieldError>
-          </div>
-        </Section>
-      ) : null}
 
       {/* Shown only after a service is chosen; no empty card or "choose a service" text before that. */}
       {form.service_id ? (

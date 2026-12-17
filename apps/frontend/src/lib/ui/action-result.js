@@ -37,7 +37,7 @@ export function focusAfterDialog(target) {
   }, 30);
 }
 
-/** The success dialog: the action's title and message (with the ticket or tracking number when there is one), and Done. */
+/** The success dialog: the action's title and message (with the tracking number when there is one), and Done. */
 export function showActionSuccess({ title, message, onDone, actionLabel, onAction } = {}) {
   return notify.succeeded({ title, message, onDone, actionLabel, onAction });
 }
@@ -56,7 +56,7 @@ export function failureReason(err, specific = null) {
 
 /**
  * The failure dialog for an action that was sent.
- *   title         "Couldn’t save account", "Unable to issue ticket", ...
+ *   title         "Couldn’t save account", "Unable to save office", ...
  *   err           the ApiError
  *   message       the screen's own sentence for this error (used when the server's is not safe to show)
  *   focus         the first field to correct (id, element or function), for invalid input and on Close

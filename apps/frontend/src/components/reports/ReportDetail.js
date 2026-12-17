@@ -23,7 +23,7 @@ import ReportPrintLayout from './ReportPrintLayout.js';
 import SignatureLines from './SignatureLines.js';
 
 /** The one figures table (ccms-shared/report-tables): the same seven columns, rows, values and total on the screen, the
- * printed page and the Word file. Cancelled, open, registry and queue-wait figures stay in the CSV and Excel downloads. */
+ * printed page and the Word file. Cancelled, open and registry figures stay in the CSV and Excel downloads. */
 function FiguresTable({ report }) {
   return <ReportTable table={officeReportTable(report)} label="Report figures" testId="report-figures" leftAlignHeadings />;
 }

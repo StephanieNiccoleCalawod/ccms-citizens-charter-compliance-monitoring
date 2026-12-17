@@ -11,6 +11,8 @@ import { EMPTY_TX_FILTERS, readOnlyFilters } from '../../src/lib/ui/transaction-
 const read = (path) => readFileSync(fileURLToPath(new URL(`../../${path}`, import.meta.url)), 'utf8');
 const strip = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 const OPERATORS = [ROLES.SUPER_ADMIN, ROLES.OFFICE_HEAD, ROLES.OFFICE_STAFF];
+// REV-03 (December 14, 2026): Super Admin reads transactions like the Executive's campus view, but only these two act on one.
+const ACTORS = [ROLES.OFFICE_HEAD, ROLES.OFFICE_STAFF];
 
 describe('navigation and page roles', () => {
   it('the Executive gets the Transactions menu item, and still no Start Transaction item', () => {
@@ -19,7 +21,7 @@ describe('navigation and page roles', () => {
     assert.ok(nav.some((i) => i.href === '/transactions'));
     assert.ok(!nav.some((i) => i.href === '/transactions/new'));
     assert.ok(!nav.some((i) => i.href === '/campus'));
-    assert.ok(nav.some((i) => i.href === '/queue'));
+    assert.ok(!nav.some((i) => i.href === '/queue'), 'the Queue module was removed (REV-02)');
     assert.ok(!nav.some((i) => i.href === '/settings'), 'Settings is not a sidebar item: it is in the account dropdown');
     assert.equal(new Set(nav.map((i) => i.href)).size, nav.length, 'no duplicated entries');
   });
@@ -35,22 +37,23 @@ describe('navigation and page roles', () => {
     assert.equal(transactionsNav('admin'), null);
   });
 
-  it('list and detail admit the Executive; Add Transaction and the acknowledgement slip stay operator-only', () => {
+  it('list and detail admit the Executive; Add Transaction and the acknowledgement slip are Office Head and Office Staff only', () => {
     assert.deepEqual([...TRANSACTION_PAGE_ROLES].sort(), [...OPERATORS, ROLES.EXECUTIVE].sort());
-    assert.deepEqual([...TRANSACTION_OPERATOR_ROLES].sort(), [...OPERATORS].sort());
+    assert.deepEqual([...TRANSACTION_OPERATOR_ROLES].sort(), [...ACTORS].sort());
     assert.match(read('src/app/transactions/page.js'), /allowedRoles=\{TRANSACTION_PAGE_ROLES\}/);
     assert.match(read('src/app/transactions/[id]/page.js'), /allowedRoles=\{TRANSACTION_PAGE_ROLES\}/);
     assert.match(read('src/app/transactions/[id]/acknowledgement/page.js'), /allowedRoles=\{TRANSACTION_OPERATOR_ROLES\}/);
-    assert.match(read('src/app/transactions/new/page.js'), /allowedRoles=\{\[ROLES\.SUPER_ADMIN, ROLES\.OFFICE_HEAD, ROLES\.OFFICE_STAFF\]\}/);
+    assert.match(read('src/app/transactions/new/page.js'), /allowedRoles=\{\[ROLES\.SUPER_ADMIN, \.\.\.TRANSACTION_OPERATOR_ROLES\]\}/);
   });
 });
 
 describe('the list, read-only', () => {
   const list = strip(read('src/app/transactions/page.js'));
 
-  it('hides Add Transaction and never mounts the start form for the Executive', () => {
-    assert.ok(list.includes('{readOnly ? null : <AddTransactionButton'));
-    assert.ok(list.includes('{addOpen && !readOnly ? <StartTransactionForm'));
+  it('hides Add Transaction and never mounts the start form for the Executive (or, REV-03, the Super Admin)', () => {
+    assert.ok(list.includes('const canAdd = TRANSACTION_OPERATOR_ROLES.includes(user.role);'));
+    assert.ok(list.includes('{!canAdd ? null : <AddTransactionButton'));
+    assert.ok(list.includes('{addOpen && canAdd ? <StartTransactionForm'));
   });
 
   it('hides the counter column and filter and never asks for counters; offers the office filter across offices', () => {
@@ -88,13 +91,14 @@ describe('the detail, read-only', () => {
   });
 
   it('shows no Start, Hold, Resume, Complete, Cancel, Check status or Print acknowledgement control to the Executive', () => {
-    assert.ok(detail.includes('{!readOnly && !outcomeUnknown && (canHold(tx, holdEnabled) || onHold || canComplete(tx) || canCancel(tx, role)) ? ('));
-    assert.match(detail, /\{readOnly \? null : \(\s*<p className="mt-2">\s*<Link href=\{`\/transactions\/\$\{tx\.transaction_id\}\/acknowledgement`\}/);
-    assert.ok(detail.includes('{embedded || readOnly ? null : <Link href="/transactions/new"'));
-    assert.ok(detail.includes('{!readOnly && outcomeUnknown ? ('));
-    assert.ok(detail.includes('{!readOnly && mustResumeFirst(tx) ?'));
-    assert.ok(detail.includes('if (busyRef.current || !canComplete(tx) || readOnly || paymentMessage) return;'));
-    assert.ok(detail.includes('if (!readOnly) loadSettings();'));
+    assert.ok(detail.includes('const canOperate = TRANSACTION_OPERATOR_ROLES.includes(role);'));
+    assert.ok(detail.includes('{canOperate && !outcomeUnknown && (canHold(tx, holdEnabled) || onHold || canComplete(tx) || canCancel(tx, role)) ? ('));
+    assert.match(detail, /\{!canOperate \? null : \(\s*<p className="mt-2">\s*<Link href=\{`\/transactions\/\$\{tx\.transaction_id\}\/acknowledgement`\}/);
+    assert.ok(detail.includes('{embedded || !canOperate ? null : <Link href="/transactions/new"'));
+    assert.ok(detail.includes('{canOperate && outcomeUnknown ? ('));
+    assert.ok(detail.includes('{canOperate && mustResumeFirst(tx) ?'));
+    assert.ok(detail.includes('if (busyRef.current || !canComplete(tx) || !canOperate || paymentMessage) return;'));
+    assert.ok(detail.includes('if (canOperate) loadSettings();'));
   });
 
   it('hides the sections that depend on restricted data (Started by, registry, counter) and keeps client type (spec 6.5)', () => {

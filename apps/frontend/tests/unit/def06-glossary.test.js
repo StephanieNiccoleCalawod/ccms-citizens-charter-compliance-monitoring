@@ -34,7 +34,6 @@ describe('DEF-06 glossary (front end)', () => {
     assert.ok(read('src/app/accounts/page.js').includes('Add CCCMS accounts'));
     assert.ok(read('src/app/services/[id]/page.js').includes('Add standard version'));
     assert.ok(read('src/components/account/ChangePasswordModal.js').includes('confirmLabel="Save changes"'));
-    assert.ok(read('src/components/queue/TakeTicketForm.js').includes('Change your requested services'));
     assert.ok(read('src/lib/ui/sync-status.js').includes('Change the key'));
     for (const f of ['src/components/complaints/ComplaintsPage.js', 'src/components/reports/ServiceDetailSheet.js', 'src/lib/ui/report-download.js']) assert.ok(read(f).includes('Tracking number'), f);
     assert.ok(read('src/components/dashboard/office-head/ComplaintsTab.js').includes('Office Client Complaints &amp; Feedback Log'));
@@ -49,6 +48,6 @@ describe('DEF-06 glossary (front end)', () => {
   it('proper names stay', () => {
     assert.ok(read('src/app/layout.js').length > 0);
     const all = walk(join(root, 'src')).map((f) => readFileSync(f, 'utf8')).join('\n');
-    for (const name of ["Citizen's Charter", 'Senior Citizen']) assert.ok(all.includes(name), name);
+    for (const name of ["Citizen's Charter"]) assert.ok(all.includes(name), name);
   });
 });

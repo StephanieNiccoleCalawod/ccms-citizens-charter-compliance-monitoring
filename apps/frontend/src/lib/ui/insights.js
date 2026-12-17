@@ -516,7 +516,7 @@ export function buildLateRiskMilestones(item, { formattedStart = '', formattedAs
   const isStalledOrHigh = m.isOverLimit || minsLeft <= 0 || item.level === 'HIGH';
 
   const submittedSub = formattedStart
-    || (formattedAsOf ? `Active in queue as of ${formattedAsOf}` : 'Logged in operations queue');
+    || (formattedAsOf ? `Open as of ${formattedAsOf}` : 'Recorded as an open transaction');
 
   const verifiedSub = m.pctUsed !== null
     ? `${Math.round(m.pctUsed).toLocaleString('en-PH')}% of Citizen's Charter limit consumed`
@@ -530,7 +530,7 @@ export function buildLateRiskMilestones(item, { formattedStart = '', formattedAs
     return [
       {
         id: 'logged',
-        title: 'Request Logged in Operations Queue',
+        title: 'Request Recorded',
         subtitle: submittedSub,
         state: 'completed',
       },

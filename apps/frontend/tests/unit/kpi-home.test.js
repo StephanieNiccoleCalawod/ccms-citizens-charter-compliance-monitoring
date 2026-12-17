@@ -72,7 +72,6 @@ describe('CC036 / CC037 KPI home rules', () => {
       pending: { count: 2, oldest_age_minutes: 95 },
       time: { average_minutes: 45, median_minutes: 40, p90_minutes: 80 },
       early: { count: 3, average_margin_minutes: 15 },
-      queue_wait: { measured: 5, average_minutes: 12 },
     });
     const t = Object.fromEntries(tilesFor(fullBucket).map((x) => [x.key, x]));
     assert.equal(t.completed.value, 8);
@@ -82,7 +81,6 @@ describe('CC036 / CC037 KPI home rules', () => {
     assert.equal(t.early.value, 3);
     assert.equal(t.early.note, 'Avg margin 15 min');
     assert.equal(t.auto_closed.value, 1);
-    assert.equal(t.queue_wait.value, '12 min');
   });
   it('sorts campus office comparison rows by rate, counts, or name while keeping missing rates last', () => {
     const base = [

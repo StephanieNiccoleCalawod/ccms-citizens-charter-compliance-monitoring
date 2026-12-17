@@ -67,8 +67,6 @@ export function tilesFor(bucket) {
     { key: 'early', label: 'Early', value: count(b.early?.count), note: b.early?.average_margin_minutes != null ? `Avg margin ${minutesText(b.early.average_margin_minutes)}` : '' },
     { key: 'auto_closed', label: 'Auto-closed', value: count(b.auto_closed ?? r.late_auto_closed) },
     { key: 'cancelled', label: 'Cancelled', value: count(b.cancelled) },
-    // CC040: ticket-to-Start wait, its own figure (not a compliance input). Only rows started with a ticket count.
-    { key: 'queue_wait', label: 'Average queue wait', value: b.queue_wait?.measured ? `${b.queue_wait.average_minutes} min` : '-', note: b.queue_wait ? `${count(b.queue_wait.measured)} measured` : '' },
   ];
 }
 

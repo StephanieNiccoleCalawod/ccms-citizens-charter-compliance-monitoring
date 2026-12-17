@@ -5,11 +5,12 @@ import { appNavForRole, landingForRole } from '../../src/lib/auth/permissions.js
 import { defaultSettingsHref } from '../../src/lib/ui/account-nav.js';
 import { ROLES } from 'ccms-shared/roles';
 
-test('Executive navigation keeps Dashboard and places Queue between Transactions and Reports', () => {
+test('Executive navigation keeps Dashboard, with Reports after Transactions and no Queue item (REV-02)', () => {
   const nav = appNavForRole(ROLES.EXECUTIVE).map((x) => x.href);
   assert.equal(landingForRole(ROLES.EXECUTIVE), '/');
   assert.equal(nav.includes('/campus'), false);
-  assert.ok(nav.indexOf('/transactions') < nav.indexOf('/queue') && nav.indexOf('/queue') < nav.indexOf('/reports'));
+  assert.ok(!nav.includes('/queue'));
+  assert.ok(nav.indexOf('/transactions') < nav.indexOf('/reports'));
   assert.equal(defaultSettingsHref(ROLES.EXECUTIVE), null);
 });
 test('campus risk preserves each office score and reports the oldest or stale data', () => {

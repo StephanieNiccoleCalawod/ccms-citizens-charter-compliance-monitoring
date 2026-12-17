@@ -1,7 +1,6 @@
 // The public services list as the public page reads it: no login, through the gateway (/api/catalogue/public/services).
-// The API filters by `search` and, for Service-First Ticketing's office QR (/queue/take?office=<code>), by
-// `office_code` - a reliable server-side filter, never echoed back in the response (the public DTO never carries
-// an office id/code). Pages with page / page_size (at most 50), so the page asks for each page in turn
+// The API filters by `search` and, optionally, by `office_code` - a server-side filter, never echoed back in the
+// response (the public DTO never carries an office id/code). Pages with page / page_size (at most 50), so the page asks for each page in turn
 // (see loadAllServices in ../ui/public-catalogue.js) and narrows by classification and office itself.
 import { publicFetch, toQuery } from './client.js';
 import { PUBLIC_SERVICES_API } from './catalogue.js';

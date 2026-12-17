@@ -53,8 +53,11 @@ describe('who can start a transaction', () => {
     assert.ok(!list.includes('href="/transactions/new"'), 'the button opens the modal; it does not navigate');
   });
 
-  it('the page is limited to the three roles by the app shell, and the existing menus are unchanged', () => {
-    assert.match((read('src/app/transactions/new/page.js') + read('src/components/transactions/StartTransactionForm.js')), /allowedRoles=\{\[ROLES\.SUPER_ADMIN, ROLES\.OFFICE_HEAD, ROLES\.OFFICE_STAFF\]\}/);
+  it('the page shows the form to Office Head and Office Staff only (REV-03: Super Admin is sent back to the list), and the existing menus are unchanged', () => {
+    const newPage = read('src/app/transactions/new/page.js');
+    assert.match(newPage, /allowedRoles=\{\[ROLES\.SUPER_ADMIN, \.\.\.TRANSACTION_OPERATOR_ROLES\]\}/);
+    assert.match(newPage, /TRANSACTION_OPERATOR_ROLES\.includes\(user\.role\) \? <StartTransactionForm user=\{user\} \/> : <BackToList \/>/);
+    assert.match(newPage, /router\.replace\(`\/transactions\?notice=\$\{ADD_NOT_ALLOWED_NOTICE\}`\)/);
     for (const role of ROLE_LIST) {
       const nav = appNavForRole(role);
       assert.equal(nav[0].href, '/', role);
@@ -452,7 +455,7 @@ describe('Add Transaction opens in a modal on the Transactions page (source chec
     assert.equal(addedMessage({ tracking_no: 'T-3', is_backdated: true, ended_at: null }).message, 'Past transaction recorded. The time count has started. Tracking number: T-3.');
     assert.ok(form.includes("actionLabel: 'Print acknowledgement slip'"));
     assert.ok(form.includes('/acknowledgement`)'));
-    const all = form + list + read('src/app/transactions/new/page.js') + read('src/components/queue/QueuePanel.js') + read('src/components/transactions/TransactionDetail.js');
+    const all = form + list + read('src/app/transactions/new/page.js') + read('src/components/transactions/TransactionDetail.js');
     assert.doesNotMatch(all, /Start transaction|Start Transaction|Start past transaction|Start a transaction|Start anyway/, 'no "Start" label is left');
   });
   it('a failed submit goes through the form\'s own error path, so the modal stays open with the values', () => {

@@ -85,7 +85,7 @@ describe('failure: one dialog with Try again and Close', () => {
 
   it('an unclear failure without a way to check: Try again does not send; a repeatable action is simply sent again', () => {
     let sent = 0;
-    showActionFailure({ title: 'Unable to issue ticket', err: { code: 'NETWORK_ERROR' }, retry: () => { sent += 1; } });
+    showActionFailure({ title: 'Unable to save office', err: { code: 'NETWORK_ERROR' }, retry: () => { sent += 1; } });
     assert.match(getResult().message, /check before trying again/);
     dismissResult('retry');
     assert.equal(sent, 0);
@@ -110,7 +110,6 @@ describe('the result dialog follows the reference design', () => {
 describe('every pictured action reports through the shared result (source checks)', () => {
   const cases = [
     ['src/components/transactions/StartTransactionForm.js', "...addedMessage(transaction)", "title: START_FAILED"],
-    ['src/components/queue/QueuePanel.js', "title: 'Ticket issued'", "title: 'Unable to issue ticket'"],
     ['src/components/reports/ReportsPage.js', "title: 'Report generated'", "title: 'Unable to generate report'"],
     ['src/components/reports/PeopleReport.js', "title: 'Report generated'", "title: 'Unable to generate report'"],
     ['src/components/reports/MyLogReport.js', "title: 'Report generated'", "title: 'Unable to generate report'"],

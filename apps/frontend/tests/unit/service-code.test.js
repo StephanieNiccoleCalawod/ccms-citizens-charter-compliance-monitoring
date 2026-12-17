@@ -183,8 +183,7 @@ describe('DEF-01: codes are secondary but readable', () => {
     assert.ok(table.includes(`export const CODE_CLASS = '${CODE}';`));
     assert.ok(table.includes('<span className={CODE_CLASS} data-testid="cell-code">{code}</span>'));
   });
-  it('the Logs office code and the office QR sheet use the same style', () => {
+  it('the Logs office code uses the code style', () => {
     assert.ok(read('src/app/logs/page.js').includes(`<span className="${CODE}">{office.code}</span>`));
-    assert.ok(read('src/app/offices/page.js').includes(`<p className="mt-1 text-sm ${CODE}">{qrOffice.office_code}</p>`));
   });
 });

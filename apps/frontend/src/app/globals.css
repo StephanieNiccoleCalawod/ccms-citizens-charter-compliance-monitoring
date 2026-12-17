@@ -387,9 +387,7 @@
 
 /* Shared print output: one official PUP QC letterhead (PrintLetterhead.js, mounted once in layout.js), portrait
    pages, Excel-style tables. `.report-print-area` (reports/logs) and `.doc-print-area` (the acknowledgement
-   slip) get the letterhead and the portrait page below; the office QR ticket sheet keeps using plain
-   `.ack-print-area` on its own (no letterhead, its own `@page { margin: 0 }` in offices/page.js, which also hides
-   the letterhead) because it is counter signage, not a formal document. */
+   slip) get the letterhead and the portrait page below. */
 @media print {
   html, body {
     background: #fff !important;
@@ -423,7 +421,7 @@
   /* The letterhead lives in layout.js as a direct sibling of the page, with no positioned ancestor between it and
      <body> - that's what makes Chrome's print engine repeat a `position: fixed` element on every page; nesting it
      inside a report's own (position: absolute) print area stopped it from repeating past page 1. It is shown only
-     while a report/log/slip print area exists anywhere in the document (CSS :has(), not the office QR ticket). */
+     while a report/log/slip print area exists anywhere in the document (CSS :has()). */
   .print-header, .print-footer {
     display: none;
   }
@@ -633,8 +631,7 @@
    top/bottom clearance is reserved via padding on .report-print-area/.doc-print-area above, not this margin
    (see the comment there for why). Chromium does not reliably honor a *named* `@page <name>` matched via the
    `page:` property for print sizing/margins, so this is the one unnamed `@page` rule, same as the rest of the
-   app's print CSS - the office QR ticket sheet (unrelated signage, not a letterhead document) resets `size` and
-   `margin` back to the browser default in its own later `<style>` tag (see offices/page.js), which overrides it. */
+   app's print CSS. */
 /* margin: 0, not a small safety margin, on purpose: Chrome's own printed date/title/URL/page-number text is drawn
    inside the page's @page margin band, so leaving any margin here reopens room for it to appear even with the
    official letterhead covering the content area. Every printed page gets its visual margins instead from padding
@@ -644,84 +641,4 @@
 @page {
   size: portrait;
   margin: 0;
-}
-
-/* Public Queue TV Display: 80:20 responsive layout (4fr queue monitoring left : 1fr full-height QR panel right). */
-.queue-tv-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  min-height: 100dvh;
-  padding: 12px;
-  overflow-x: clip;
-}
-
-.queue-tv-left {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  min-width: 0;
-  min-height: 0;
-}
-
-.queue-monitoring {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  min-width: 0;
-  min-height: 0;
-}
-
-.queue-qr-panel {
-  min-width: 0;
-  height: 100%;
-}
-
-@media (min-width: 960px) {
-  .queue-tv-layout {
-    grid-template-columns: minmax(0, 3fr) minmax(256px, 1fr);
-    gap: 16px;
-    padding: 14px 16px;
-  }
-}
-
-@media (min-width: 1200px) {
-  .queue-tv-layout {
-    grid-template-columns: minmax(0, 4fr) minmax(260px, 1fr);
-    gap: 16px;
-    padding: 14px 16px;
-  }
-}
-
-@media (min-width: 1536px) {
-  .queue-tv-layout {
-    grid-template-columns: minmax(0, 4fr) minmax(280px, 1fr);
-    gap: 20px;
-    padding: 18px 20px;
-  }
-}
-
-@media (min-width: 960px) and (min-height: 660px) {
-  .queue-tv-layout {
-    height: 100dvh;
-    overflow: hidden;
-  }
-  .queue-monitoring {
-    flex: 1 1 0%;
-    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
-  }
-}
-
-@media (min-width: 960px) and (max-height: 840px) {
-  .queue-tv-left,
-  .queue-monitoring {
-    gap: 12px;
-  }
-}
-
-@media (min-width: 1536px) and (min-height: 860px) {
-  .queue-tv-left,
-  .queue-monitoring {
-    gap: 20px;
-  }
 }

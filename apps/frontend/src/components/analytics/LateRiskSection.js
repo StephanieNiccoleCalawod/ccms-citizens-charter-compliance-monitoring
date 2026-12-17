@@ -193,7 +193,7 @@ export function LateRiskDetailDrawer({
       ? (item.started_by_position ? `${item.started_by_name} (${item.started_by_position})` : item.started_by_name)
       : 'Assigned Office Staff';
 
-  const submittedLabel = formattedStart || formattedAsOf || 'Recorded in queue';
+  const submittedLabel = formattedStart || formattedAsOf || 'Recorded as an open transaction';
   const minsLeft = item.working_minutes_left != null && Number.isFinite(Number(item.working_minutes_left))
     ? Math.max(0, Number(item.working_minutes_left)) : null;
   const exactPercentage = m.share === null ? null : (m.share * 100).toLocaleString('en-PH', { maximumFractionDigits: 10 });

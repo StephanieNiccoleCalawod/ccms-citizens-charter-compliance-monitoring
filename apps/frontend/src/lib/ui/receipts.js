@@ -8,6 +8,9 @@ export const EMPTY_RECEIPT_FORM = Object.freeze({ file: null, or_number: '', amo
 /** Office Staff, Office Head and Super Admin. Executive never gets the section or its actions (the server answers 403 too). */
 export const canSeeReceipts = (role) => [ROLES.SUPER_ADMIN, ROLES.OFFICE_HEAD, ROLES.OFFICE_STAFF].includes(role);
 
+/** REV-03: attaching or deleting proof of payment is counter work, Office Head and Office Staff only; Super Admin may only view it. */
+export const canChangeReceipts = (role) => [ROLES.OFFICE_HEAD, ROLES.OFFICE_STAFF].includes(role);
+
 /** The same rules as the server, so most mistakes are caught before an upload. `today` is the Manila date (YYYY-MM-DD). */
 export function receiptFormErrors(values, today) {
   const errors = {};

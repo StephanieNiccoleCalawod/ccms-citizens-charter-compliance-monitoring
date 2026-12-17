@@ -16,10 +16,9 @@ describe('the notice on a locked feature', () => {
       assert.deepEqual(lockedNotice('EXPORT_CSV', role), { message: LOCKED_HINT, action: 'Request access', href: '/access?permission=EXPORT_CSV' });
     }
     for (const role of [ROLES.SUPER_ADMIN, ROLES.EXECUTIVE, undefined]) assert.equal(lockedNotice('EXPORT_CSV', role), null);
-    assert.equal(lockedNotice('EXPORT_CSV', ROLES.OFFICE_STAFF, 'No queue yet.').message, 'No queue yet.');
+    assert.equal(lockedNotice('EXPORT_CSV', ROLES.OFFICE_STAFF, 'No report yet.').message, 'No report yet.');
   });
   it('is shown on the four locked features and nowhere a role could not ask', () => {
-    assert.match(read('src/components/queue/QueuePanel.js'), /permissionKey="VIEW_OFFICE_QUEUE"/);
     assert.match(read('src/components/reports/PeopleReport.js'), /permissionKey="REPORTS_PER_PERSON"/);
     assert.match(read('src/components/reports/ReportDetail.js'), /permissionKey="EXPORT_CSV"/);
     assert.match(read('src/components/transactions/StartTransactionForm.js'), /permissionKey="RECORD_PAST_TRANSACTIONS"/);

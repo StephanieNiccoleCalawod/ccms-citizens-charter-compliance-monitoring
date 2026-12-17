@@ -98,7 +98,7 @@ export default function StaffPerformanceTab({ rows, positions = new Map(), loadi
                 <td className="td text-right td-num"><span className={row.late > 0 ? 'font-semibold text-red-700' : 'text-ink-muted'}>{row.late}</span></td>
                 <td className="td text-right"><RateBar rate={row.rate} /></td>
                 <td className="td text-right">
-                  <Link href="/transactions" className="row-action">Queue &rarr;</Link>
+                  <Link href="/transactions" className="row-action">Transactions &rarr;</Link>
                 </td>
               </tr>
             );

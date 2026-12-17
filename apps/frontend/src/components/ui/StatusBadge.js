@@ -107,7 +107,7 @@ function BadgeMark({ mark }) {
 /**
  * Reusable CCMS status and classification pill badge: one shape, one size, and centralized semantic meaning.
  * Green/blue/amber/red/neutral/violet tokens separate workflow statuses, service complexity tiers,
- * queue classifications, and risk classifications while pairing color with text and accessible SVG icons.
+ * and risk classifications while pairing color with text and accessible SVG icons.
  */
 export default function StatusBadge({ variant = 'simple', children, className = '', title, ...props }) {
   const normalizedVariant = String(variant).toLowerCase();

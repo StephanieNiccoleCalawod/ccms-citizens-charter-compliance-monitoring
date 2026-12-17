@@ -56,12 +56,6 @@ const SHAPES = {
       <path d="M12 10v4M12 17.2v.1" />
     </>
   ),
-  ticket: (
-    <>
-      <path d="M4 9a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v1.3a1.5 1.5 0 0 0 0 2.9V15a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1.8a1.5 1.5 0 0 0 0-2.9V9Z" />
-      <path d="M12 8v1.2M12 11.4v1.2M12 14.8V16" />
-    </>
-  ),
   archive: (
     <>
       <rect x="3" y="4.5" width="18" height="4" rx="1" />
@@ -95,7 +89,6 @@ const ICON_BY_HREF = {
   '/late-risk': 'warning',
   '/reports': 'bars',
   '/complaints': 'bubble',
-  '/queue': 'ticket',
 };
 
 export default function NavIcon({ href }) {

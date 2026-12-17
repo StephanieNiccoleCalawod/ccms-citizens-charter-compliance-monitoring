@@ -34,10 +34,7 @@ describe('DEF-08 Tier 1 confirms that were missing', () => {
     assert.ok(counters.includes("notify.success(savedMessage('Counter', active ? 'reactivated' : 'deactivated'));"));
     assert.ok(counters.includes('notify.error(saveFailureMessage(err, counterErrorResult(err).message));'));
   });
-  it('queue actions and load failures stay toasts (not about data changes)', () => {
-    const queue = read('src/components/queue/QueuePanel.js');
-    assert.doesNotMatch(queue, /notify\.(success|error)\(/);
-    assert.ok(queue.includes('notify.toast.success('));
+  it('load failures stay toasts (not about data changes)', () => {
     for (const f of ['src/components/dashboard/ServiceCharterPanel.js', 'src/components/dashboard/ServiceLateRateMatrix.js']) assert.ok(read(f).includes("notify.toast.error(failure?.message || 'Detail could not be loaded.')"), f);
   });
 });

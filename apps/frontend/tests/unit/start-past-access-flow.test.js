@@ -96,6 +96,6 @@ describe('StartTransactionForm & Transactions modal integration (source checks)'
     assert.ok(form.includes('resolvePastAccessState({ role: user.role, me, pastRequested })'));
     assert.match(form, /if \(!enabled\) \{[\s\S]*?pastRequestedRef\.current = false;[\s\S]*?setPastRequested\(false\);/);
     assert.match(form, /function startAnother\(\) \{[\s\S]*?setPastRequested\(false\);/);
-    assert.ok(page.includes('{addOpen && !readOnly ? <StartTransactionForm key="add" user={user} embedded'));
+    assert.ok(page.includes('{addOpen && canAdd ? <StartTransactionForm key="add" user={user} embedded'));
   });
 });

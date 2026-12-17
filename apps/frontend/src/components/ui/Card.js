@@ -2,7 +2,7 @@ import { useId } from 'react';
 
 /**
  * The white CCMS card (the `card` utility: 12px radius, hairline border, soft shadow) with an optional standard header and footer.
- *   <Card title="Called" description="Tickets being served now." actions={<Button size="sm">Call next</Button>}>…</Card>
+ *   <Card title="Open now" description="Transactions still in progress." actions={<Button size="sm">Refresh</Button>}>…</Card>
  * With a title it renders a <section> labelled by that title, so each card is a landmark screen readers can jump to.
  * padding: 'md' (20px, default), 'lg' (24px) or 'none' (the children lay out their own, e.g. a table).
  */

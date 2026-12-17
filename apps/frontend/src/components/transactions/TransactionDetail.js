@@ -5,7 +5,7 @@ import { notify } from '../../lib/ui/notify.js';
 import { CONFIRM } from '../../lib/ui/tier1-confirm.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { isTransactionReadOnly } from '../../lib/auth/permissions.js';
+import { TRANSACTION_OPERATOR_ROLES, isTransactionReadOnly } from '../../lib/auth/permissions.js';
 import StatusBanner from '../feedback/StatusBanner.js';
 import ConfirmDialog from '../dialogs/ConfirmDialog.js';
 import Modal from '../modals/Modal.js';
@@ -23,8 +23,7 @@ import ElapsedTime from '../ui/ElapsedTime.js';
 import Checkbox from '../ui/Checkbox.js';
 import { officeName } from '../../lib/ui/names.js';
 import { starterLabels } from '../../lib/ui/account-position.js';
-import { queueWaitText } from '../../lib/ui/queue.js';
-import { canSeeReceipts } from '../../lib/ui/receipts.js';
+import { canChangeReceipts, canSeeReceipts } from '../../lib/ui/receipts.js';
 import ReceiptPanel from './ReceiptPanel.js';
 import RatingCodePanel from '../ratings/RatingCodePanel.js';
 import { completionPaymentMessage } from '../../lib/ui/complete-transaction.js';
@@ -53,6 +52,8 @@ export const isReadOnlyRole = isTransactionReadOnly;
  */
 export default function TransactionDetail({ id, role, embedded = false, onChanged, onBusyChange }) {
   const readOnly = isReadOnlyRole(role);
+  // REV-03: only Office Head and Office Staff act on a transaction; Super Admin reads it (all fields) but gets no actions.
+  const canOperate = TRANSACTION_OPERATOR_ROLES.includes(role);
   const [tx, setTx] = useState(null);
   const [payment, setPayment] = useState(null);
   const paymentMessage = canSeeReceipts(role) ? completionPaymentMessage(id, payment) : null;
@@ -114,9 +115,9 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the server's current answers once for this transaction
-    if (!readOnly) loadSettings(); // Hold is never offered read-only, so its setting is not needed
+    if (canOperate) loadSettings(); // Hold is only offered to operators, so the setting is not needed otherwise
     loadTransaction();
-  }, [loadSettings, loadTransaction, readOnly]);
+  }, [loadSettings, loadTransaction, canOperate]);
 
   // Embedded (modal): tell the list behind it when a re-read shows this transaction is no longer what was first shown
   // (completed, cancelled, held or resumed here), and tell the wrapper while an action runs so the modal is not closed under it.
@@ -216,7 +217,7 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
   }
 
   async function confirmComplete() {
-    if (busyRef.current || !canComplete(tx) || readOnly || paymentMessage) return;
+    if (busyRef.current || !canComplete(tx) || !canOperate || paymentMessage) return;
     // Early feedback only; the service checks the outcome, and the end against the stored start and its own clock, again.
     const earlyOutcome = outcomeErrors(outcomeChoice);
     const early = manualEndErrors(manualEnd, tx.started_at, Date.now());
@@ -349,7 +350,7 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
           {loadError.kind === 'network' || loadError.kind === 'server' ? (
             <button type="button" className="btn-secondary" onClick={loadTransaction}>Try again</button>
           ) : null}
-          {embedded || readOnly ? null : <Link href="/transactions/new" className="btn-secondary">Add transaction</Link>}
+          {embedded || !canOperate ? null : <Link href="/transactions/new" className="btn-secondary">Add transaction</Link>}
         </div>
       </div>
     );
@@ -381,8 +382,8 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
           </StatusBadge>
         </p>
         {/* CC049: the acknowledgement slip can be printed again at any time; it needs no email and no successful send.
-            It carries the officer's details, so it is not offered read-only (CC027 / K14). */}
-        {readOnly ? null : (
+            It carries the officer's details, so it is not offered read-only (CC027 / K14), and it is counter work (operators only, REV-03). */}
+        {!canOperate ? null : (
           <p className="mt-2">
             <Link href={`/transactions/${tx.transaction_id}/acknowledgement`} className="text-sm font-semibold text-maroon-800 underline-offset-2 hover:underline" data-testid="acknowledgement-link">
               Print acknowledgement
@@ -415,8 +416,6 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
             </Item>
           ) : null}
           {!readOnly && tx.counter_label ? <Item label="Counter">{tx.counter_label}</Item> : null}
-          {/* CC040: the queue ticket served and the measured wait (null = started without a ticket; never part of compliance). */}
-          {!readOnly && tx.queue_ticket_no ? <Item label="Queue ticket" testId="queue-ticket">{tx.queue_ticket_no} · waited {queueWaitText(tx.queue_wait_minutes)}</Item> : null}
           <Item label="Time on hold so far (working time)" testId="held-minutes">{formatHeldMinutes(tx.held_minutes)}</Item>
           {tx.ended_at ? <Item label="Ended" testId="ended-at">{formatDateTime(tx.ended_at) || '-'} (Philippine time)</Item> : null}
           {/* CC050: only a completed transaction has an outcome; one completed before outcomes existed reads "Not recorded".
@@ -444,11 +443,11 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
             ) : <p className="mt-2 text-sm text-slate-600">The result has not been computed yet.</p>}
           </div>
         ) : null}
-        {!readOnly && mustResumeFirst(tx) ? <p className="mt-4 text-sm text-slate-600" data-testid="resume-first">{COMPLETE_MESSAGES.onHold}</p> : null}
-        {!readOnly && outcomeUnknown ? (
+        {canOperate && mustResumeFirst(tx) ? <p className="mt-4 text-sm text-slate-600" data-testid="resume-first">{COMPLETE_MESSAGES.onHold}</p> : null}
+        {canOperate && outcomeUnknown ? (
           <div className="mt-4"><button type="button" className="btn-secondary" onClick={checkStatus} disabled={busy !== null}>Check status</button></div>
         ) : null}
-        {!readOnly && !outcomeUnknown && (canHold(tx, holdEnabled) || onHold || canComplete(tx) || canCancel(tx, role)) ? (
+        {canOperate && !outcomeUnknown && (canHold(tx, holdEnabled) || onHold || canComplete(tx) || canCancel(tx, role)) ? (
           <div className="mt-6 flex flex-wrap items-center gap-3">
             {canComplete(tx) ? (
               <button ref={completeButtonRef} type="button" className="btn-primary" onClick={openCompleteDialog} disabled={busy !== null || Boolean(paymentMessage)} aria-describedby={paymentMessage ? 'payment-completion-message' : undefined}>
@@ -471,11 +470,12 @@ export default function TransactionDetail({ id, role, embedded = false, onChange
             ) : null}
           </div>
         ) : null}
-        {/* CC045: proof of payment, for Office Staff / Office Head / Super Admin only; an Executive never sees it (server 403 too). */}
-        {!readOnly && canComplete(tx) && paymentMessage ? <p id="payment-completion-message" className="mt-2 text-sm text-amber-800">{paymentMessage} <a href="#proof-of-payment" className="underline">Proof of payment</a></p> : null}
-        {!readOnly && canSeeReceipts(role) ? <ReceiptPanel key={tx.transaction_id} transactionId={tx.transaction_id} serviceId={tx.service_id} status={tx.status} onPaymentState={setPayment} /> : null}
-        {/* CC057: the one-time rating code of a completed transaction, for the citizen. Same roles as the receipt section. */}
-        {!readOnly && canSeeReceipts(role) && tx.status === 'COMPLETED' ? <RatingCodePanel transactionId={tx.transaction_id} /> : null}
+        {/* CC045: proof of payment, for Office Staff / Office Head / Super Admin only; an Executive never sees it (server 403 too).
+            REV-03: Super Admin may still view an attached one, but not attach or delete it. */}
+        {canOperate && canComplete(tx) && paymentMessage ? <p id="payment-completion-message" className="mt-2 text-sm text-amber-800">{paymentMessage} <a href="#proof-of-payment" className="underline">Proof of payment</a></p> : null}
+        {!readOnly && canSeeReceipts(role) ? <ReceiptPanel key={tx.transaction_id} transactionId={tx.transaction_id} serviceId={tx.service_id} status={tx.status} onPaymentState={setPayment} canChange={canChangeReceipts(role)} /> : null}
+        {/* CC057: the one-time rating code of a completed transaction, for the citizen. Operators only (REV-03; Operations answers 403 otherwise). */}
+        {canOperate && tx.status === 'COMPLETED' ? <RatingCodePanel transactionId={tx.transaction_id} /> : null}
       </section>
 
       <ConfirmDialog

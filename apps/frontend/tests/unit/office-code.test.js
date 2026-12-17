@@ -188,18 +188,7 @@ describe('the Offices page and the institution code panel (source checks, not a 
     assert.ok(field.includes('maxLength={maxLength}'));
     assert.ok(page.includes('prefix={prefix}'));
   });
-  it('the Ticket QR modal shows an upper-right X close button, a Print button, and a dedicated print-only QR sheet with the PUP logo and no URL path or browser print margin header', () => {
-    assert.match(page, /<Modal[\s\S]*?open=\{qrOffice !== null\}[\s\S]*?showClose[\s\S]*?onClose=\{\(\) => setQrOffice\(null\)\}/);
-    assert.match(page, /data-testid="office-qr-print"/);
-    assert.match(page, /onClick=\{\(\) => window\.print\(\)\}/);
-    const sheetStart = page.indexOf('data-testid="office-qr-print-sheet"');
-    assert.ok(sheetStart !== -1);
-    const sheetBlock = page.slice(sheetStart);
-    // It also resets the shared landscape @page back to the browser default and hides the shared PUP letterhead:
-    // this ticket sheet is counter signage, not a formal document (see globals.css / PrintLetterhead.js).
-    assert.match(page, /@page \{ size: auto; margin: 0; \}/);
-    assert.match(page, /\.print-header, \.print-footer \{ display: none !important; \}/);
-    assert.match(sheetBlock, /<BrandMark/);
-    assert.doesNotMatch(sheetBlock, /\/queue\/take\?office=/);
+  it('has no office QR any more: it opened the removed queue ticket page (REV-02; the PM decides where a new QR points)', () => {
+    assert.ok(!/qrOffice|OfficeQr|Ticket QR|\/queue\//.test(page));
   });
 });
