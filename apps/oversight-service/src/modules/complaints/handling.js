@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { AppError, Errors, ROLES, TEXT_LIMITS, isUuid } from 'ccms-shared';
 import { COMPLAINT_CATEGORIES } from './complaints.js';
 import { emailDelivery, emailStatuses, getComplaintTransport, queueAndSend, smtpTransport } from './emails.js';
+import { background } from '../../lib/background.js';
+import { noticeComplaintResolved } from '../notifications/notice-emails.js';
 
 // Sprint 7 CC034 / CC035: staff handle the complaints of an office. RECEIVED -> ACKNOWLEDGED -> RESOLVED, forward only; resolving needs a
 // written reply. A complaint is due 5 working days after it was filed (Core /deadline, which knows the calendar); after that, if it is not
@@ -204,6 +206,8 @@ export async function resolveComplaint(db, actor, id, body, { now = new Date(), 
   });
   // DEF-10 E: the "resolved" email carries a secure link, never the reply text. It never blocks or undoes the resolution.
   await queueAndSend(db, saved, 'RESOLVED', { transport: transport ?? (mailer ? smtpTransport(mailer) : getComplaintTransport(env)), now, env });
+  // REV-06: the staff of the office are emailed too (Office Head and, while their switch is on, Office Staff). After the response, never blocking or undoing it.
+  background(() => noticeComplaintResolved(db, saved, { now, env }));
   return complaintDto(saved, actor, now, (await emailsFor(db, actor, [saved]))[saved.complaint_id]);
 }
 

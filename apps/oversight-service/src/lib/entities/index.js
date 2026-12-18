@@ -287,4 +287,35 @@ export const ReportPreview = new EntitySchema({
   indices: [{ name: 'report_previews_expires_idx', columns: ['expiresAt'] }],
 });
 
-export const entities = [SeedEnrichmentRun, SeededComplaint, AuditLog, AnalyticsTransaction, AnalyticsBackfillState, AnalyticsTombstone, Complaint, ComplaintEmail, RateLimitHit, Report, PersonalReport, SubmissionWindow, NotificationRead, ReportPreview];
+// REV-06 email for every notification: one row per recipient and notice key (unique), so a notice is emailed once. The subject/body are written
+// when queued (every attempt sends the same bytes); the recipient address is never stored (Identity is asked at send time). The CHECK, the
+// partial index and the grants are in after-sync / migrations/1797600000000-NoticeEmails.js.
+export const NoticeEmail = new EntitySchema({
+  name: 'NoticeEmail',
+  tableName: 'notice_emails',
+  columns: {
+    noticeEmailId: { name: 'notice_email_id', type: 'uuid', primary: true, primaryKeyConstraintName: 'notice_emails_pkey' },
+    recipientAccountId: { name: 'recipient_account_id', type: 'uuid' },
+    noticeKey: { name: 'notice_key', type: 'varchar', length: 200 },
+    noticeType: { name: 'notice_type', type: 'varchar', length: 40 },
+    officeId: { name: 'office_id', type: 'uuid', nullable: true },
+    status: { type: 'varchar', length: 20 },
+    subject: { type: 'varchar', length: 200 },
+    body: { type: 'text' },
+    idempotencyKey: { name: 'idempotency_key', type: 'varchar', length: 100 },
+    attempts: { type: 'int', default: 0 },
+    nextRetryAt: { name: 'next_retry_at', type: 'timestamptz', default: () => 'now()' },
+    firstAttemptAt: { name: 'first_attempt_at', type: 'timestamptz', nullable: true },
+    lastAttemptAt: { name: 'last_attempt_at', type: 'timestamptz', nullable: true },
+    lastErrorCode: { name: 'last_error_code', type: 'varchar', length: 40, nullable: true },
+    providerMessageId: { name: 'provider_message_id', type: 'varchar', length: 200, nullable: true },
+    sentAt: { name: 'sent_at', type: 'timestamptz', nullable: true },
+    createdAt: { name: 'created_at', type: 'timestamptz', default: () => 'now()' },
+  },
+  uniques: [
+    { name: 'notice_emails_recipient_key_uq', columns: ['recipientAccountId', 'noticeKey'] },
+    { name: 'notice_emails_idempotency_uq', columns: ['idempotencyKey'] },
+  ],
+});
+
+export const entities = [SeedEnrichmentRun, SeededComplaint, AuditLog, AnalyticsTransaction, AnalyticsBackfillState, AnalyticsTombstone, Complaint, ComplaintEmail, RateLimitHit, Report, PersonalReport, SubmissionWindow, NotificationRead, ReportPreview, NoticeEmail];

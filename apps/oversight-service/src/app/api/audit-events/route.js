@@ -1,6 +1,8 @@
 import { ROLES, json, requirePermission, requireServiceKey, route } from 'ccms-shared';
 import { publishRefresh, signalForAudit } from 'ccms-shared/realtime';
+import { background } from '../../../lib/background.js';
 import { getDb } from '../../../lib/data-source.js';
+import { noticeAccessDecision } from '../../../modules/notifications/notice-emails.js';
 import { listAuditEvents, readAuditBody, storeAuditEvent, validateAuditEvent } from '../../../modules/logs/index.js';
 
 export const dynamic = 'force-dynamic';
@@ -18,6 +20,8 @@ export const POST = route(async (request) => {
   // Push: a stored event may be a change the bell shows (a calendar change, an access answer, a published staff report). The signal only says
   // "ask again" and never fails the store; a re-sent event (stored: false) sends nothing.
   if (result.stored) await publishRefresh(signalForAudit(event) ?? {});
+  // REV-06: the person whose access request was answered is emailed too, after the response; a failure never changes the answer to the sender.
+  if (result.stored) background(async () => noticeAccessDecision(await getDb(), { audit_id: event.auditId, action: event.action, entity_type: event.entityType, after_value: event.afterValue }));
   return json(result, result.stored ? 201 : 200);
 });
 

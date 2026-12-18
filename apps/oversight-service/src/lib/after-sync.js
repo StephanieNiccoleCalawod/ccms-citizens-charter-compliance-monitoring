@@ -73,6 +73,7 @@ export async function afterSync(dataSource) {
   await personalReportRules(dataSource);
   await submissionWindowRules(dataSource);
   await notificationRules(dataSource);
+  await noticeEmailRules(dataSource);
   // Sprint 6 TT1 (keep identical to migrations/1794528400000-Tt1AnalyticsTombstones.js).
   await dataSource.query(PURGE_FUNCTION_SQL);
   // Draft-report deletion is deliberately available only through status-guarded database functions.
@@ -94,6 +95,7 @@ export async function afterSync(dataSource) {
     await runner.query(`GRANT SELECT, INSERT, DELETE ON report_previews TO ${LOGS_WRITER_ROLE}`);
     await submissionWindowGrants(runner);
     await notificationGrants(runner);
+    await noticeEmailGrants(runner);
   } finally {
     await runner.query('SELECT pg_advisory_unlock(43436, 2)').catch(() => {});
     await runner.release();
@@ -285,4 +287,16 @@ export async function auditLogGrants(dataSource) {
     await sqlFor(dataSource, 'GRANT CONNECT ON DATABASE %I TO %I, %I', [database, LOGS_WRITER_ROLE, OVERSIGHT_APP_ROLE]),
   );
   await dataSource.query(`GRANT USAGE ON SCHEMA public TO ${LOGS_WRITER_ROLE}, ${OVERSIGHT_APP_ROLE}`);
+}
+
+// REV-06: the notice email record (keep identical to migrations/1797600000000-NoticeEmails.js).
+async function noticeEmailRules(dataSource) {
+  await addConstraint(dataSource, 'notice_emails', 'notice_emails_values_ck', "CHECK (status IN ('PENDING', 'SENT', 'FAILED', 'SKIPPED_OFF', 'NO_EMAIL') AND attempts >= 0)");
+  await dataSource.query("CREATE INDEX IF NOT EXISTS notice_emails_due_idx ON notice_emails (next_retry_at) WHERE status = 'PENDING'");
+}
+
+// ccms_logs_writer: SELECT, INSERT, UPDATE (queue and send; never DELETE). ccms_oversight_app: SELECT. Runs after auditLogGrants.
+export async function noticeEmailGrants(dataSource) {
+  await dataSource.query(`GRANT SELECT, INSERT, UPDATE ON notice_emails TO ${LOGS_WRITER_ROLE}`);
+  await dataSource.query(`GRANT SELECT ON notice_emails TO ${OVERSIGHT_APP_ROLE}`);
 }
