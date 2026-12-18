@@ -3,7 +3,7 @@ import { AppError, Errors, ROLES, TEXT_LIMITS, isUuid } from 'ccms-shared';
 import { COMPLAINT_CATEGORIES } from './complaints.js';
 import { emailDelivery, emailStatuses, getComplaintTransport, queueAndSend, smtpTransport } from './emails.js';
 import { background } from '../../lib/background.js';
-import { noticeComplaintResolved } from '../notifications/notice-emails.js';
+import { noticeComplaintAcknowledged, noticeComplaintResolved } from '../notifications/notice-emails.js';
 
 // Sprint 7 CC034 / CC035: staff handle the complaints of an office. RECEIVED -> ACKNOWLEDGED -> RESOLVED, forward only; resolving needs a
 // written reply. A complaint is due 5 working days after it was filed (Core /deadline, which knows the calendar); after that, if it is not
@@ -186,6 +186,8 @@ export async function acknowledgeComplaint(db, actor, id, { now = new Date(), tr
   const withDue = await ensureDue(db, saved);
   // DEF-10 E: the "acknowledged" email is queued and tried once; it never blocks or undoes the acknowledgement.
   await queueAndSend(db, withDue, 'ACKNOWLEDGED', { transport: transport ?? (mailer ? smtpTransport(mailer) : getComplaintTransport(env)), now, env });
+  // REV-06: the staff of the office are emailed too (Office Head and, while their switch is on, Office Staff). After the response, never blocking or undoing it.
+  background(() => noticeComplaintAcknowledged(db, withDue, { now, env }));
   return complaintDto(withDue, actor, now, (await emailsFor(db, actor, [withDue]))[withDue.complaint_id]);
 }
 

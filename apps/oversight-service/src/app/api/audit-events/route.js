@@ -2,7 +2,7 @@ import { ROLES, json, requirePermission, requireServiceKey, route } from 'ccms-s
 import { publishRefresh, signalForAudit } from 'ccms-shared/realtime';
 import { background } from '../../../lib/background.js';
 import { getDb } from '../../../lib/data-source.js';
-import { noticeAccessDecision } from '../../../modules/notifications/notice-emails.js';
+import { noticeAccessDecision, noticeCalendarChange } from '../../../modules/notifications/notice-emails.js';
 import { listAuditEvents, readAuditBody, storeAuditEvent, validateAuditEvent } from '../../../modules/logs/index.js';
 
 export const dynamic = 'force-dynamic';
@@ -21,7 +21,14 @@ export const POST = route(async (request) => {
   // "ask again" and never fails the store; a re-sent event (stored: false) sends nothing.
   if (result.stored) await publishRefresh(signalForAudit(event) ?? {});
   // REV-06: the person whose access request was answered is emailed too, after the response; a failure never changes the answer to the sender.
-  if (result.stored) background(async () => noticeAccessDecision(await getDb(), { audit_id: event.auditId, action: event.action, entity_type: event.entityType, after_value: event.afterValue }));
+  if (result.stored) {
+    const notice = { audit_id: event.auditId, action: event.action, entity_type: event.entityType, entity_id: event.entityId, office_id: event.officeId, before_value: event.beforeValue, after_value: event.afterValue };
+    background(async () => {
+      const db = await getDb();
+      if (event.entityType === 'access_request') await noticeAccessDecision(db, notice);
+      else if (event.entityType === 'calendar_exception') await noticeCalendarChange(db, notice);
+    });
+  }
   return json(result, result.stored ? 201 : 200);
 });
 

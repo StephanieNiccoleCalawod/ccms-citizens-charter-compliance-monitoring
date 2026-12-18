@@ -38,6 +38,15 @@ export const ACCESS_TEXT = Object.freeze({
 });
 
 const CALENDAR_VERB = { CALENDAR_EXCEPTION_ADDED: 'added', CALENDAR_EXCEPTION_UPDATED: 'changed', CALENDAR_EXCEPTION_REMOVED: 'removed' };
+/** The bell's sentence for a published staff report; the notice email says the same. */
+export const staffReportSentence = (info, officeName) => `${info?.person_name || 'Office Staff'} published a Transaction Report for ${officeName}, ${info?.from} to ${info?.to}.`;
+export const CALENDAR_ACTIONS = Object.freeze(Object.keys(CALENDAR_VERB));
+/** The bell's sentence for one calendar audit entry ({ action, office_id, before_value, after_value }); the notice email says the same. */
+export function calendarSentence(row) {
+  const entry = row.after_value ?? row.before_value ?? {};
+  const date = entry.exception_date ?? entry.date ?? null;
+  return `Calendar: ${word(entry.exception_type) || 'an entry'} ${CALENDAR_VERB[row.action] ?? 'changed'}${date ? ` for ${date}` : ''}${row.office_id ? '' : ' (whole campus)'}.`;
+}
 
 export async function listNotifications(db, actor, { now = new Date(), authorization } = {}) {
   if (actor.role === ROLES.EXECUTIVE) throw Errors.forbidden();
@@ -67,9 +76,7 @@ export async function listNotifications(db, actor, { now = new Date(), authoriza
       WHERE entity_type = 'calendar_exception' AND occurred_at >= $2 AND ($1::uuid IS NULL OR office_id IS NULL OR office_id = $1::uuid)
       ORDER BY occurred_at DESC LIMIT ${MAX_PER_KIND}`, [office, since]));
   for (const row of events) {
-    const entry = row.after_value ?? row.before_value ?? {};
-    const date = entry.exception_date ?? entry.date ?? null;
-    items.push({ key: `calendar:${row.audit_id}`, kind: 'CALENDAR', text: `Calendar: ${word(entry.exception_type) || 'an entry'} ${CALENDAR_VERB[row.action] ?? 'changed'}${date ? ` for ${date}` : ''}${row.office_id ? '' : ' (whole campus)'}.`, at: iso(row.occurred_at), office_id: row.office_id ?? null, href: '/calendar' });
+    items.push({ key: `calendar:${row.audit_id}`, kind: 'CALENDAR', text: calendarSentence(row), at: iso(row.occurred_at), office_id: row.office_id ?? null, href: '/calendar' });
   }
 
   // S8-50 (b): only the Office Head (own office) and the Super Admin hear about an unusually busy day.
@@ -87,7 +94,7 @@ export async function listNotifications(db, actor, { now = new Date(), authoriza
     for (const row of reports) {
       const info = row.after_value ?? {};
       items.push({ key: `staff_report:${row.entity_id}`, kind: 'STAFF_REPORT',
-        text: `${info.person_name || 'Office Staff'} published a Transaction Report for ${names.get(row.office_id) || row.office_id}, ${info.from} to ${info.to}.`,
+        text: staffReportSentence(info, names.get(row.office_id) || row.office_id),
         at: iso(row.occurred_at), office_id: row.office_id, href: `/reports/view?personal=${row.entity_id}` });
     }
   }

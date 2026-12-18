@@ -341,7 +341,7 @@ describe('failures never block, and the daily job is the safety net', () => {
     const [row] = await rows();
     assert.equal(row.status, 'PENDING');
     assert.equal(row.attempts, 0);
-    assert.deepEqual(await runNoticeEmailJob(writer, { ...opts(), transport: off }), { swept_complaints: 0, swept_access: 0, due: 0, sent: 0, pending: 0, failed: 0, skipped: 0, not_configured: 1 });
+    assert.deepEqual(await runNoticeEmailJob(writer, { ...opts(), transport: off }), { swept_complaints: 0, swept_access: 0, swept_other: 0, due: 0, sent: 0, pending: 0, failed: 0, skipped: 0, not_configured: 1 });
   });
 });
 

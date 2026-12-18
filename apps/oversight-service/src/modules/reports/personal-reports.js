@@ -5,6 +5,8 @@ import { fetchReportOfficeName } from './names.js';
 import { isWindowOpen } from './submission-window.js';
 import { assertSnapshotCurrent, validateAvailableReportFormat } from './format-validation.js';
 import { loadPreview, storePreview } from './preview-store.js';
+import { background } from '../../lib/background.js';
+import { noticeStaffReport } from '../notifications/notice-emails.js';
 
 // Personal reports (personal_reports table): a snapshot belonging to exactly one person, first kept as a DRAFT,
 // then frozen by that same person through Publish. Two independent features share this table, told apart by `kind`:
@@ -317,7 +319,8 @@ export async function listPersonalReports(db, actor, params) {
 export async function publishPersonalReport(db, actor, id, body, { now = new Date() } = {}) {
   if (body?.confirm !== true) throw Errors.validation('Confirm that you want to publish this report.', { confirm: 'Confirm that you want to publish this report.' });
   if (!isUuid(id)) throw Errors.notFound('Report not found', 'REPORT_NOT_FOUND');
-  return db.transaction(async (manager) => {
+  let notice = null;
+  const published = await db.transaction(async (manager) => {
     const [row] = rowsOf(await manager.query(`SELECT ${SELECT} FROM personal_reports WHERE report_id = $1 FOR UPDATE`, [id]));
     if (!mayUseOwnReport(row, actor)) throw Errors.notFound('Report not found', 'REPORT_NOT_FOUND');
     assertSnapshotCurrent(body, row.figures);
@@ -332,14 +335,18 @@ export async function publishPersonalReport(db, actor, id, body, { now = new Dat
       throw err;
     }
     if (row.kind === 'transaction') {
+      const afterValue = { status: 'PUBLISHED', person_name: row.person_name, from: row.period_from, to: row.period_to };
       await manager.query(
         `INSERT INTO audit_log (audit_id, actor_user_id, actor_role, action, entity_type, entity_id, office_id, before_value, after_value, occurred_at)
          VALUES ($1, $2, $3, 'STAFF_REPORT_PUBLISHED', 'personal_report', $4, $5, $6::jsonb, $7::jsonb, $8)`,
-        [randomUUID(), actor.id, actor.role, id, row.office_id, JSON.stringify({ status: 'DRAFT' }),
-          JSON.stringify({ status: 'PUBLISHED', person_name: row.person_name, from: row.period_from, to: row.period_to }), now],
+        [randomUUID(), actor.id, actor.role, id, row.office_id, JSON.stringify({ status: 'DRAFT' }), JSON.stringify(afterValue), now],
       );
+      notice = { entity_id: id, office_id: row.office_id, after_value: afterValue };
     }
     const [updated] = rowsOf(await manager.query(`SELECT ${SELECT} FROM personal_reports WHERE report_id = $1`, [id]));
     return personalDto(updated);
   });
+  // REV-06: the Office Head is emailed after the report is safely published; never blocks or undoes it.
+  if (notice) background(() => noticeStaffReport(db, notice, { now }));
+  return published;
 }

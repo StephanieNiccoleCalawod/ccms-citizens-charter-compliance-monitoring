@@ -118,9 +118,26 @@ describe('GET /internal/notification-recipients', () => {
     assert.deepEqual((await ask(`?account_id=${staff.accountId}`)).body, { items: [] });
   });
 
-  it('exactly one mode: both, neither, a bad flag, or the flag on account mode is 400', async () => {
+  it('all_offices mode: the active Office Head and Office Staff of every office (for a campus-wide notice); Super Admins only when asked; never an Executive or a deactivated account', async () => {
+    const a = await seedAccount(env.ds, { role: ROLES.OFFICE_HEAD, officeId: OFFICE_A });
+    const b = await seedAccount(env.ds, { role: ROLES.OFFICE_STAFF, officeId: OFFICE_B });
+    const gone = await seedAccount(env.ds, { role: ROLES.OFFICE_STAFF, officeId: OFFICE_B, active: false });
+    const admin = await seedAccount(env.ds, { role: ROLES.SUPER_ADMIN, officeId: null });
+    const executive = await seedAccount(env.ds, { role: ROLES.EXECUTIVE, officeId: null });
+    const all = await ask('?all_offices=true');
+    assert.equal(all.status, 200);
+    assert.equal(all.cache, 'no-store');
+    assert.ok(idsOf(all).includes(a.accountId) && idsOf(all).includes(b.accountId));
+    for (const id of [gone.accountId, admin.accountId, executive.accountId]) assert.equal(idsOf(all).includes(id), false);
+    assert.ok(all.body.items.every((item) => item.office_id && Object.keys(item).sort().join() === FIELDS.join()));
+    const withAdmins = await ask('?all_offices=true&include_super_admin=true');
+    assert.ok(idsOf(withAdmins).includes(admin.accountId));
+    assert.equal(idsOf(withAdmins).includes(executive.accountId), false);
+  });
+
+  it('exactly one mode: two modes, none, a bad flag, a bad all_offices, or the flag on account mode is 400', async () => {
     const id = '11111111-1111-4111-8111-111111111111';
-    for (const query of ['', `?account_id=${id}&office_id=${id}`, `?office_id=${id}&include_super_admin=yes`, `?account_id=${id}&include_super_admin=true`]) {
+    for (const query of ['', `?account_id=${id}&office_id=${id}`, `?office_id=${id}&all_offices=true`, '?all_offices=false', '?all_offices=yes', `?office_id=${id}&include_super_admin=yes`, `?account_id=${id}&include_super_admin=true`]) {
       const r = await ask(query);
       assert.equal(r.status, 400, query);
       assert.equal(Object.hasOwn(r.body, 'items'), false, query);

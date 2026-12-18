@@ -11,6 +11,7 @@ import { GET as notificationRoute } from '../src/app/api/analytics/notifications
 import { setNamesProvider } from '../src/modules/reports/names.js';
 import { previewPersonalReport, savePersonalDraft, setMyLogProvider, setPeopleReportProvider } from '../src/modules/reports/personal-reports.js';
 import { ROLES } from 'ccms-shared';
+import { setNoticeTransport, setRecipientLookup } from '../src/modules/notifications/notice-emails.js';
 import { OFFICE_A, OFFICE_B, USERS, call, req, setupTestEnv, tokens } from './helpers.js';
 
 let env;
@@ -333,4 +334,36 @@ it('saves and publishes each staff format from its own frozen preview', async (t
     assert.equal(metadata.report_format, reportFormat);
     assert.equal(metadata.figures, undefined);
   }
+});
+
+describe('REV-06: the Office Head is emailed when a staff report is published', () => {
+  it('queues one email for the Office Head of the report office after the publish, and never again on a retried publish', async () => {
+    const headId = '99999999-9999-4999-8999-999999999999';
+    const sent = [];
+    setRecipientLookup(async (query) => (query.officeId === OFFICE_A ? [{ account_id: headId, role: ROLES.OFFICE_HEAD, office_id: OFFICE_A, email: 'head@pup.example.edu', email_enabled: {} }] : []));
+    setNoticeTransport({ configured: true, idempotent: true, async send(message) { sent.push(message); return { providerMessageId: 'm-1' }; } });
+    setNamesProvider(async () => ({ officeName: 'Academic Office', services: new Map() }));
+    process.env.PUBLIC_BASE_URL = 'https://ccms.example.test';
+    try {
+      const now = new Date();
+      const current = await env.ds.query('SELECT version FROM submission_windows WHERE office_id = $1', [OFFICE_A]);
+      const body = { officeId: OFFICE_A, opensAt: new Date(now.getTime() - 60_000).toISOString(), closesAt: new Date(now.getTime() + 3600000).toISOString() };
+      if (current.length) body.version = current[0].version;
+      assert.equal((await call(windowRoute, req('PUT', '/reports/submission-window', { token: tokens.superAdmin, body }))).status, 200);
+      const draft = (await call(saveRoute, req('POST', '/reports/personal', { token: tokens.officeStaffA, body: { from: '2023-03-01', to: '2023-03-31', kind: 'transaction' } }))).body;
+      const publishOnce = () => call(publishRoute, req('POST', `/reports/personal/${draft.report_id}/publish`, { token: tokens.officeStaffA, body: { confirm: true } }), { params: { id: draft.report_id } });
+      assert.equal((await publishOnce()).status, 200);
+      const end = Date.now() + 4000;
+      let rows = [];
+      while (Date.now() < end && !rows.length) { rows = await env.ds.query('SELECT * FROM notice_emails WHERE notice_key = $1', [`staff_report:${draft.report_id}`]); if (!rows.length) await new Promise((r) => setTimeout(r, 25)); }
+      assert.equal(rows.length, 1);
+      assert.equal(rows[0].recipient_account_id, headId);
+      assert.equal(rows[0].notice_type, 'STAFF_REPORT');
+      assert.equal((await publishOnce()).status, 200);
+      await new Promise((r) => setTimeout(r, 150));
+      assert.equal((await env.ds.query('SELECT 1 FROM notice_emails WHERE notice_key = $1', [`staff_report:${draft.report_id}`])).length, 1);
+    } finally {
+      setRecipientLookup(null); setNoticeTransport(null); setNamesProvider(null); delete process.env.PUBLIC_BASE_URL;
+    }
+  });
 });

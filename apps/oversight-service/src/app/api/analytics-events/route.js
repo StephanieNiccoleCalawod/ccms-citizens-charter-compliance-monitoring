@@ -1,5 +1,7 @@
 import { json, readBoundedJson, requireServiceKey, route, validateAnalyticsBatch } from 'ccms-shared';
+import { background } from '../../../lib/background.js';
 import { getDb } from '../../../lib/data-source.js';
+import { checkBusyDays } from '../../../modules/notifications/notice-emails.js';
 import { ingestAnalyticsEvents } from '../../../modules/analytics/store.js';
 
 export const dynamic = 'force-dynamic';
@@ -11,5 +13,9 @@ export const dynamic = 'force-dynamic';
 export const POST = route(async (request) => {
   requireServiceKey(request);
   const events = validateAnalyticsBatch(await readBoundedJson(request));
-  return json(await ingestAnalyticsEvents(await getDb(), events));
+  const db = await getDb();
+  const answer = await ingestAnalyticsEvents(db, events);
+  // REV-06: an office that just received requests may now have an unusually busy day; its Office Head is emailed (checked at most every ten minutes per office).
+  background(() => checkBusyDays(db, events.map((e) => e.office_id)));
+  return json(answer);
 });
