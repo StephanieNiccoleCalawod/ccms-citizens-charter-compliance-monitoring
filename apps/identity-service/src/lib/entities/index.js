@@ -193,4 +193,17 @@ export const AccountPermissionGrant = new EntitySchema({
   indices: [{ name: 'account_permission_grants_account_idx', columns: ['accountId', 'status'] }],
 });
 
-export const entities = [Account, RefreshToken, PasswordResetToken, OutboxEvent, RateLimitHit, PermissionSwitch, PermissionSwitchOffice, AccountLastLogin, ClerkAccountLink, ClerkAccessRequest, ClerkInvitation, AccessRequest, AccountPermissionGrant];
+// REV-06 email for every notification: the person's choice per notice type. Only saved choices are rows; no row = on. Keep identical to
+// migrations/sql/1797500000000-NotificationPreferences.up.sql.
+export const NotificationPreference = new EntitySchema({
+  name: 'NotificationPreference',
+  tableName: 'notification_preferences',
+  columns: {
+    accountId: { name: 'account_id', type: 'uuid', primary: true, primaryKeyConstraintName: 'notification_preferences_pkey' },
+    noticeType: { name: 'notice_type', type: 'text', primary: true, primaryKeyConstraintName: 'notification_preferences_pkey' },
+    emailEnabled: { name: 'email_enabled', type: 'boolean' },
+    updatedAt: { name: 'updated_at', type: 'timestamptz', default: () => 'now()' },
+  },
+});
+
+export const entities = [Account, RefreshToken, PasswordResetToken, OutboxEvent, RateLimitHit, PermissionSwitch, PermissionSwitchOffice, AccountLastLogin, ClerkAccountLink, ClerkAccessRequest, ClerkInvitation, AccessRequest, AccountPermissionGrant, NotificationPreference];

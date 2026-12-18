@@ -1,0 +1,9 @@
+{
+  "column:notification_preferences.account_id": "uuid NOT NULL",
+  "column:notification_preferences.email_enabled": "boolean NOT NULL",
+  "column:notification_preferences.notice_type": "text NOT NULL",
+  "column:notification_preferences.updated_at": "timestamp with time zone NOT NULL DEFAULT now()",
+  "constraint:notification_preferences.notification_preferences_pkey": "PRIMARY KEY (account_id, notice_type)",
+  "index:notification_preferences.notification_preferences_pkey": "CREATE UNIQUE INDEX notification_preferences_pkey ON public.notification_preferences USING btree (account_id, notice_type)",
+  "table:notification_preferences": ""
+}
