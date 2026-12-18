@@ -129,3 +129,18 @@ export function foundLine(found) {
   const day = found?.date ? formatDateLong(found.date) : '';
   return `Found: ${[where, day].filter(Boolean).join(', ')}`;
 }
+
+/**
+ * The complaint reference as the staff Complaints list shows it: two short lines, like an old 6-character reference
+ * ("CMP-20261207-" over "2EYVZT"). A DEF-10 B reference (CMP-YYYYMMDD-XXXX-XXXX-XXXX-XXXX) keeps its first two groups
+ * on the second line, ending in "…"; the full reference stays in the tooltip, for screen readers and in the complaint's
+ * own view. Display only: the reference itself, its search and its copy are unchanged.
+ */
+export function compactReference(reference) {
+  const full = String(reference ?? '');
+  const m = /^(CMP-\d{8}-)(.+)$/.exec(full);
+  if (!m) return { head: full, code: '', full, shortened: false };
+  const groups = m[2].split('-');
+  const shortened = groups.length > 2;
+  return { head: m[1], code: shortened ? `${groups.slice(0, 2).join('-')}…` : m[2], full, shortened };
+}

@@ -9,6 +9,7 @@ import { OFFICES_API } from '../../lib/api/catalogue.js';
 import { acknowledgeComplaint, getComplaintForStaff, listComplaintsForStaff, resolveComplaint } from '../../lib/api/complaint-handling.js';
 import { formatDateTime } from '../../lib/ui/date-format.js';
 import { notify } from '../../lib/ui/notify.js';
+import { compactReference } from '../../lib/ui/complaints.js';
 import { COULD_NOT_EMAIL, NO_ADDRESS, REPLY_MAX, STATUS_FILTERS, STATUS_LABEL, canHandleComplaints, complaintActions, contactValue, deliveryView, dueText, failureMessage, replyError } from '../../lib/ui/complaint-handling.js';
 import CharCounter from '../forms/CharCounter.js';
 import ConfirmDialog from '../dialogs/ConfirmDialog.js';
@@ -118,6 +119,20 @@ function Detail({ complaint, role, onChanged }) {
   );
 }
 
+/** The reference in two short lines ("CMP-20261207-" over the code); a long DEF-10 B code is cut after two groups, full text on hover. */
+function ReferenceCell({ reference }) {
+  const ref = compactReference(reference);
+  return (
+    <span className="block td-primary tabular-nums leading-snug" title={ref.shortened ? ref.full : undefined} data-testid="complaint-reference-cell">
+      <span aria-hidden={ref.shortened || undefined}>
+        <span className="block whitespace-nowrap">{ref.head}</span>
+        {ref.code ? <span className="block whitespace-nowrap">{ref.code}</span> : null}
+      </span>
+      {ref.shortened ? <span className="sr-only">{ref.full}</span> : null}
+    </span>
+  );
+}
+
 export default function ComplaintsPage({ user, setPageBack }) {
   const [offices, setOffices] = useState([]);
   const [filters, setFilters] = useState(NO_FILTERS);
@@ -161,7 +176,7 @@ export default function ComplaintsPage({ user, setPageBack }) {
   if (complaint) return <Detail key={complaint.complaint_id} complaint={complaint} role={user.role} onChanged={setComplaint} />;
 
   const columns = [
-    { key: 'reference', header: 'Reference', width: '13rem', render: (c) => <DataTable.TruncatedCell text={c.reference} className="tabular-nums" /> },
+    { key: 'reference', header: 'Reference', width: '13rem', render: (c) => <ReferenceCell reference={c.reference} /> },
     ...(ownOffice ? [] : [{ key: 'office', header: 'Office', className: 'break-words', render: (c) => officeName.get(c.office_id) ?? '-' }]),
     { key: 'category', header: 'Category', width: ownOffice ? undefined : '13rem', className: 'break-words', render: (c) => c.category_label },
     { key: 'filed', header: 'Filed', width: '9rem', render: (c) => <DateTimeCell value={c.created_at} /> },
