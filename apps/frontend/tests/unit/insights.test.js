@@ -334,7 +334,7 @@ describe('table helpers', () => {
     assert.equal(deriveLateRiskItemMetrics({ share_used: -0.1, working_minutes_left: 100 }).barFillPct, 0);
     const timedOverdue = deriveLateRiskItemMetrics({ share_used: 1103.78, limit_minutes: 9, elapsed_working_minutes: 9934, working_minutes_left: 0 });
     assert.equal(timedOverdue.barFillPct, 100);
-    assert.equal(timedOverdue.overdueText, 'Overdue by 165 h 25 min (working time)');
+    assert.equal(timedOverdue.overdueText, 'Overdue by 6 d 21 h 25 min (working time)');
 
     const sortedByMins = sortQueueItems([
       { tracking_no: 'B', level: 'HIGH', working_minutes_left: 50, probability: 0.9 },
@@ -360,7 +360,7 @@ describe('table helpers', () => {
     }, { formattedStart: '11/17/2026 1:15 PM' });
     assert.equal(lowMilestones.length, 3);
     assert.deepEqual(lowMilestones.map((m) => m.state), ['completed', 'completed', 'on_track']);
-    assert.match(lowMilestones[2].subtitle, /12 h 30 min \(750 min\) buffer remaining/);
+    assert.match(lowMilestones[2].subtitle, /12 h 30 min buffer remaining/);
   });
 });
 
@@ -448,5 +448,15 @@ describe('page rules', () => {
     const matrix = read('src/components/dashboard/ServiceLateRateMatrix.js');
     assert.match(matrix, /const \[inactiveOpen, setInactiveOpen\] = useState\(false\)/);
     assert.match(matrix, /const \[lowVolumeOpen, setLowVolumeOpen\] = useState\(false\)/);
+  });
+});
+
+describe('durations read as days, hours and minutes', () => {
+  it('regroups long working times into d / h / min and leaves out zero parts', () => {
+    assert.equal(minutesText(60), '1 h');
+    assert.equal(minutesText(1440), '1 d');
+    assert.equal(minutesText(1500), '1 d 1 h');
+    assert.equal(minutesText(17288), '12 d 8 min');
+    assert.equal(minutesText(0), '0 min');
   });
 });

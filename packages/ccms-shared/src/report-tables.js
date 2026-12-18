@@ -42,12 +42,14 @@ export function manilaStamp(value) {
   return m ? `${m[2]}/${m[3]}/${m[1]} ${clock(Number(m[4]), Number(m[5]))}` : '';
 }
 
-/** Working minutes -> '45 min' or '1 h 15 min' (the same wording as the screen's minutesText). */
+/** Working minutes -> '45 min', '1 h 15 min' or '12 d 8 min' (days of 24 h, zero parts left out; the same wording as the screen's minutesText). */
 export function minutesText(minutes) {
   const m = Math.round(Number(minutes));
   if (!Number.isFinite(m)) return MISSING;
-  const h = Math.floor(m / 60);
-  return h ? `${h} h ${m % 60} min` : `${m} min`;
+  const t = Math.abs(m);
+  const d = Math.floor(t / 1440); const h = Math.floor((t % 1440) / 60); const r = t % 60;
+  const parts = [d && `${d} d`, h && `${h} h`, r && `${r} min`].filter(Boolean);
+  return parts.length ? `${m < 0 ? '-' : ''}${parts.join(' ')}` : '0 min';
 }
 
 const isNumber = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));

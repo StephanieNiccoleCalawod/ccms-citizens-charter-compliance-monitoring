@@ -112,7 +112,8 @@ describe('values the server returned, only worded', () => {
     assert.match(badge, /startsWithTextMark\(/);
   });
   it('elapsed minutes', () => {
-    assert.equal(describeElapsed(61), '61 minutes');
+    assert.equal(describeElapsed(61), '1 hour 1 minute');
+    assert.equal(describeElapsed(1500), '1 day 1 hour');
     assert.equal(describeElapsed(1), '1 minute');
     assert.equal(describeElapsed(null), null);
   });

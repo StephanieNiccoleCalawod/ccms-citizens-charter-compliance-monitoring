@@ -4,6 +4,7 @@
 // Nothing here calculates a result or invents a time: it only decides what to show from what the server returned.
 
 import { TEXT_LIMITS } from 'ccms-shared/text-limits';
+import { dhmWords } from './duration.js';
 
 export const COMPLETE_MESSAGES = {
   confirmTitle: 'Complete this transaction?',
@@ -64,16 +65,8 @@ export function transactionStatusBadge(transaction, fallbackLabel) {
   return { variant: raw.toLowerCase(), label: fallbackLabel ?? raw };
 }
 
-const minutesText = (n) => `${n} ${n === 1 ? 'minute' : 'minutes'}`;
-
-/** 90 -> "1 hour 30 minutes", 45 -> "45 minutes". These are working minutes, so hours are only a regrouping of them. */
-export function durationText(totalMinutes) {
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  if (hours === 0) return minutesText(minutes);
-  const hourPart = `${hours} ${hours === 1 ? 'hour' : 'hours'}`;
-  return minutes === 0 ? hourPart : `${hourPart} ${minutesText(minutes)}`;
-}
+/** 90 -> "1 hour 30 minutes", 45 -> "45 minutes", 1500 -> "1 day 1 hour". These are working minutes, so days and hours are only a regrouping of them. */
+export const durationText = (totalMinutes) => dhmWords(totalMinutes);
 
 /**
  * The API's variance_minutes, worded. Sign convention (Operations compliance rules): negative = finished before the
@@ -86,8 +79,8 @@ export function describeVariance(variance) {
   return n < 0 ? `Early by ${durationText(-n)}` : `Late by ${durationText(n)}`;
 }
 
-/** The server's elapsed working minutes as "N minutes" (no conversion), or null while there is none. */
-export const describeElapsed = (minutes) => (minutes == null || !Number.isFinite(Number(minutes)) ? null : minutesText(Number(minutes)));
+/** The server's elapsed working minutes as "1 day 2 hours 5 minutes", or null while there is none. */
+export const describeElapsed = (minutes) => (minutes == null || !Number.isFinite(Number(minutes)) ? null : dhmWords(Number(minutes)));
 
 /**
  * Turns a failed completion into what the screen does: { kind, message, reload, unknown }.

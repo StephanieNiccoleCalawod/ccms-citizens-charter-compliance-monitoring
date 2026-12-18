@@ -9,6 +9,7 @@ import DataTable from '../../ui/DataTable.js';
 import DateTimeCell from '../../ui/DateTimeCell.js';
 import StatCard, { KpiValueSkeleton } from '../../ui/StatCard.js';
 import StatusBadge from '../../ui/StatusBadge.js';
+import { dhmText } from '../../../lib/ui/duration.js';
 
 const LOG_PAGE_SIZE = 20;
 
@@ -19,14 +20,8 @@ function overdueMinutes(row) {
   return Number.isFinite(ms) && ms > 0 ? Math.floor(ms / 60_000) : null;
 }
 
-/** Days, hours and minutes, leaving out the parts that are zero: "17d 2h 30m", "5h", "45m". */
-function overdueLabel(totalMinutes) {
-  const days = Math.floor(totalMinutes / 1440);
-  const hours = Math.floor((totalMinutes % 1440) / 60);
-  const minutes = totalMinutes % 60;
-  const parts = [days && `${days}d`, hours && `${hours}h`, minutes && `${minutes}m`].filter(Boolean);
-  return parts.length ? parts.join(' ') : '0m';
-}
+/** Days, hours and minutes, leaving out the parts that are zero: "17 d 2 h 30 min", "5 h", "45 min". */
+const overdueLabel = (totalMinutes) => dhmText(totalMinutes);
 
 function StatusCell({ row }) {
   const minutes = overdueMinutes(row);

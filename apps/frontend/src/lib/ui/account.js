@@ -1,6 +1,7 @@
 // CC056: the small rules behind My account and Roles and permissions, kept out of the components so they can be tested.
 import { passwordStatus } from './password-guidance.js';
 import { formatDateTime } from './date-format.js';
+import { dhmWords } from './duration.js';
 
 export const ACCESS_LABELS = Object.freeze({
   yes: 'Yes',
@@ -58,13 +59,7 @@ export function signInMethodLabel(signIn) {
 export const showPasswordForm = (signIn) => !isClerkOnly(signIn);
 
 /** A limit in minutes as people read it: 15 minutes, 4 hours, 1 hour 30 minutes. */
-export function formatLimit(minutes) {
-  const unit = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  if (hours === 0) return unit(rest, 'minute');
-  return rest === 0 ? unit(hours, 'hour') : `${unit(hours, 'hour')} ${unit(rest, 'minute')}`;
-}
+export const formatLimit = (minutes) => dhmWords(minutes);
 
 export const SESSION_POLICY_OFF_NOTE = 'These limits are not being enforced yet. They apply once the sign-in limits are turned on for this system.';
 

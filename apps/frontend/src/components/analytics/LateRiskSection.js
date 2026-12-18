@@ -335,7 +335,7 @@ export function LateRiskDetailDrawer({
                     {m.limitText}
                   </span>
                   <span className="mt-0.5 block tabular-nums text-xs text-[#64748B]">
-                    {m.limitMinutes ? `(${m.limitMinutes.toLocaleString('en-PH')} min)` : `(${m.limitSubtext})`}
+                    {m.limitMinutes ? (m.limitMinutes >= 60 ? `(${m.limitMinutes.toLocaleString('en-PH')} min total)` : '') : `(${m.limitSubtext})`}
                   </span>
                 </div>
 
@@ -347,7 +347,7 @@ export function LateRiskDetailDrawer({
                     {m.elapsedText}
                   </span>
                   <span className="mt-0.5 block tabular-nums text-xs text-[#64748B]">
-                    {m.elapsedMinutes != null ? `(${m.elapsedMinutes.toLocaleString('en-PH')} min)` : m.elapsedSubtext}
+                    {m.elapsedMinutes != null ? (m.elapsedMinutes >= 60 ? `(${m.elapsedMinutes.toLocaleString('en-PH')} min total)` : '') : m.elapsedSubtext}
                   </span>
                 </div>
 
@@ -537,10 +537,10 @@ export function LateRiskTable({
         return (
           <div className="space-y-0.5 text-right">
             <span className={`block td-num font-semibold ${breached ? 'text-red-700' : 'text-ink'}`}>
-              {mins.toLocaleString('en-PH')} min
+              {minutesText(Math.max(0, mins))}
             </span>
             <span className={`block font-sans text-xs ${breached ? 'font-semibold text-red-700' : 'text-[#55637A]'}`}>
-              {breached ? 'Past time limit' : `${minutesText(mins)} left`}
+              {breached ? 'Past time limit' : 'left'}
             </span>
           </div>
         );

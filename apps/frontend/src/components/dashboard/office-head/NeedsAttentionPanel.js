@@ -1,6 +1,7 @@
 'use client';
 
 import { deriveLateRiskItemMetrics } from '../../../lib/ui/insights.js';
+import { dhmText } from '../../../lib/ui/duration.js';
 
 /**
  * Compact operational alert strip (Operations tab, "Needs Attention"). Built only from data the dashboard already
@@ -119,14 +120,10 @@ function AlertCard({ tone, label, count, note, actionLabel, onAction }) {
   );
 }
 
-/** "6d 4h" since the given ISO time, for the oldest pending item. */
+/** "6 d 4 h 10 min" since the given ISO time, for the oldest pending item. */
 function ageText(iso) {
   const start = new Date(iso).getTime();
   if (!Number.isFinite(start)) return null;
   const minutes = Math.max(0, Math.round((Date.now() - start) / 60000));
-  const days = Math.floor(minutes / 1440);
-  const hours = Math.floor((minutes % 1440) / 60);
-  if (days > 0) return `${days}d ${hours}h`;
-  const mins = minutes % 60;
-  return hours > 0 ? `${hours}h ${mins}m` : `${mins}m`;
+  return dhmText(minutes);
 }

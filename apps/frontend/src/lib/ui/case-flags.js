@@ -1,6 +1,7 @@
 // S8 flags 4 to 6 of the unusual-case table and the Client Satisfaction tab. Pure helpers: the server decides every flag, these only
 // scope and word them. Satisfaction is how clients rated the service; it is not timeliness and is never mixed with the late rate.
 import { filterScopedUnusual } from './insights.js';
+import { dhmText } from './duration.js';
 
 export const SATISFACTION_NOTE = 'Satisfaction, not timeliness: this is how clients rated the service, not how fast it was done.';
 export const NOT_ENOUGH_RATINGS = 'Not enough ratings yet';
@@ -13,9 +14,7 @@ export const FLAG_TEXT = Object.freeze({
 });
 
 export const holdMinutesText = (minutes) => {
-  const m = Math.max(0, Math.round(Number(minutes) || 0));
-  const h = Math.floor(m / 60); const r = m % 60;
-  return h ? `${h} h${r ? ` ${r} min` : ''}` : `${r} min`;
+  return dhmText(Math.max(0, Math.round(Number(minutes) || 0)));
 };
 export const starsText = (average) => (average == null ? '-' : `${Number(average).toFixed(1)} / 5`);
 export const rateText = (rate) => (rate == null ? '-' : `${Number(rate).toFixed(rate % 1 ? 1 : 0)}%`);

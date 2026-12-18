@@ -1,3 +1,4 @@
+import { dhmText } from './duration.js';
 // Insights wording and colours (CC053 / CC054). The server sends a template id and its numbers (ids, never names); the words are
 // written here from the same numbers, with names taken from the catalogue. The six templates are those of the Sprint 5-8 specification, section 3.3.
 export const MIN_CELL_COMPLETED = 20;
@@ -272,8 +273,7 @@ export function filterNoActivityServices(services = [], query = '') {
 export const minutesText = (minutes) => {
   const m = Math.round(Number(minutes));
   if (!Number.isFinite(m)) return '–';
-  const h = Math.floor(m / 60);
-  return h ? `${h} h ${m % 60} min` : `${m} min`;
+  return dhmText(m);
 };
 
 /** "Overdue by 2 h 15 min (working time)": the wording the dashboard and the late-risk screen use for items past their limit. */
@@ -430,7 +430,7 @@ export function deriveLateRiskItemMetrics(item) {
   const isSeverelyOverdue = share !== null && share >= 2;
 
   let pctUsed = null;
-  let consumptionLabel = `${minsLeft.toLocaleString('en-PH')} min remaining`;
+  let consumptionLabel = `${minutesText(minsLeft)} remaining`;
   let barFillPct = item.level === 'HIGH' ? 88 : item.level === 'MEDIUM' ? 55 : 24;
 
   if (share !== null) {
@@ -461,7 +461,7 @@ export function deriveLateRiskItemMetrics(item) {
     : 'ARTA standard time limit';
 
   let elapsedText = 'In progress';
-  let elapsedSubtext = minsLeft > 0 ? `${minsLeft.toLocaleString('en-PH')} min remaining` : 'At or past charter limit';
+  let elapsedSubtext = minsLeft > 0 ? `${minutesText(minsLeft)} remaining` : 'At or past charter limit';
   if (elapsedMinutes !== null) {
     elapsedText = minutesText(elapsedMinutes);
     if (limitMinutes && elapsedMinutes > limitMinutes) {
@@ -525,7 +525,7 @@ export function buildLateRiskMilestones(item, { formattedStart = '', formattedAs
   if (isStalledOrHigh) {
     const stalledReason = minsLeft <= 0
       ? `Stalled · ${m.elapsedMinutes && m.limitMinutes && m.elapsedMinutes > m.limitMinutes ? `Over the time limit by ${minutesText(m.elapsedMinutes - m.limitMinutes)}` : 'Over the Citizen’s Charter time limit (0 min left)'}`
-      : `At Risk · ${minsLeft.toLocaleString('en-PH')} min remaining (${item.reason || 'High deadline risk'})`;
+      : `At Risk · ${minutesText(minsLeft)} remaining (${item.reason || 'High deadline risk'})`;
 
     return [
       {
@@ -573,7 +573,7 @@ export function buildLateRiskMilestones(item, { formattedStart = '', formattedAs
     {
       id: 'encoding',
       title: 'Final Processing (On Track)',
-      subtitle: `${minutesText(minsLeft)} (${minsLeft.toLocaleString('en-PH')} min) buffer remaining`,
+      subtitle: `${minutesText(minsLeft)} buffer remaining`,
       state: 'on_track',
     },
   ];

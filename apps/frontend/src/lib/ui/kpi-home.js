@@ -3,6 +3,7 @@ import { formatDateRange } from './date-format.js';
 // Every figure comes straight from the KPI module's answer, so a tile always equals the report figure for the same period.
 
 import { ROLES } from 'ccms-shared/roles';
+import { dhmText } from './duration.js';
 
 /** The Charter target for on-time service, in percent (spec: 100%). */
 export const ON_TIME_TARGET = 100;
@@ -35,13 +36,10 @@ export function targetNote(rate, target = ON_TIME_TARGET) {
   return gap <= 0 ? `Target of ${target}% met` : `${gap} points below the ${target}% target`;
 }
 
-/** Working minutes as "2 h 30 min" / "45 min" / "-" (a duration is never guessed). */
+/** Working minutes as "1 d 2 h" / "2 h 30 min" / "45 min" / "-" (a duration is never guessed). */
 export function minutesText(minutes) {
   if (minutes === null || minutes === undefined || !Number.isFinite(Number(minutes))) return '-';
-  const total = Math.round(Number(minutes));
-  const h = Math.floor(total / 60);
-  const m = total % 60;
-  return h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min`;
+  return dhmText(Math.round(Number(minutes)));
 }
 
 /** Completed transactions of one bucket (the totals, or one group): outcomes.completed when the server sends it, else on-time + late + awaiting result. */
