@@ -78,6 +78,19 @@ describe('Final revisions transaction protection', () => {
     const race = await Promise.all([1, 2].map(() => call(complete, req('POST', `/transactions/${next.transaction_id}/complete`, { token: tokens.officeStaffA, body: {}, headers: { 'idempotency-key': randomUUID() } }), ctx(next.transaction_id))));
     assert.deepEqual(race.map((r) => r.status).sort(), [200, 409], JSON.stringify(race.map((r) => r.body)));
   });
+  it('S4: a simultaneous hold and complete produce one transition and a 409 for the loser', async () => {
+    await env.ds.query('UPDATE transaction_settings SET hold_enabled = true');
+    const { transaction_id: id } = await insertTransaction(env.ds, { started_by: USERS.staffA });
+    const write = (handler, action, data) => call(handler, req('POST', `/transactions/${id}/${action}`, {
+      token: tokens.officeStaffA, body: data, headers: { 'idempotency-key': randomUUID() },
+    }), ctx(id));
+    const results = await Promise.all([write(hold, 'hold', { reason: 'Waiting for review' }), write(complete, 'complete', {})]);
+    assert.deepEqual(results.map((r) => r.status).sort(), [200, 409]);
+    const [row] = await env.ds.query('SELECT status FROM transactions WHERE transaction_id=$1', [id]);
+    assert.equal(row.status, results[0].status === 200 ? 'ON_HOLD' : 'COMPLETED');
+    const events = await env.ds.query("SELECT payload->>'action' AS action FROM audit_outbox WHERE payload->>'action' IN ('TRANSACTION_HELD','TRANSACTION_COMPLETED')");
+    assert.deepEqual(events, [{ action: row.status === 'ON_HOLD' ? 'TRANSACTION_HELD' : 'TRANSACTION_COMPLETED' }]);
+  });
   it('S5: hold, resume, complete, cancel and receipt writes cannot modify a finished transaction', async () => {
     for (const status of ['COMPLETED', 'CANCELLED']) {
       const row = await insertTransaction(env.ds, { started_by: USERS.staffA, status, ended_at: status === 'COMPLETED' ? new Date() : null, cancel_reason: status === 'CANCELLED' ? 'Client withdrew' : null });
@@ -116,6 +129,15 @@ describe('Final revisions transaction protection', () => {
   it('S7: the thirty-first transaction write in a minute is refused for that user', async () => {
     for (let i = 0; i < 30; i += 1) assert.equal((await call(start, startRequest(randomUUID(), {}))).status, 400);
     assert.equal((await call(start, startRequest(randomUUID(), {}))).status, 429);
+    const id = randomUUID();
+    for (const [handler, action, method] of [[complete, 'complete'], [hold, 'hold'], [resume, 'resume'], [upload, 'receipt'], [remove, 'receipt', 'DELETE']]) {
+      const request = req(method ?? 'POST', `/transactions/${id}/${action}`, { token: tokens.officeStaffA });
+      assert.equal((await call(handler, request, ctx(id))).status, 429, action);
+    }
+    assert.equal((await call(start, startRequest(randomUUID(), {}, tokens.officeStaffA2))).status, 400);
+    for (let i = 0; i < 30; i += 1) assert.equal((await call(start, startRequest(randomUUID(), {}, tokens.officeHeadA))).status, 400);
+    const request = req('POST', `/transactions/${id}/cancel`, { token: tokens.officeHeadA, body: { reason: 'Test' } });
+    assert.equal((await call(cancel, request, ctx(id))).status, 429);
     assert.equal(await count('transactions'), 0);
   });
   it('S10: expired and used rating codes are refused without disclosing personal data', async () => {

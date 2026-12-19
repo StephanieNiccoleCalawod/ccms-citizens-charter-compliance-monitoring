@@ -1,6 +1,7 @@
 // CC024 (stretch): the receipt email - exactly one per completed transaction with an email, retried when it fails, never twice once sent.
 import { strict as assert } from 'node:assert';
 import { createServer } from 'node:net';
+import { smtpServer } from './fake-smtp.js';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { POST as completeRoute } from '../src/app/api/transactions/[id]/complete/route.js';
 import { POST as startRoute } from '../src/app/api/transactions/route.js';
@@ -143,47 +144,14 @@ describe('sending (CC024-T3)', () => {
   });
 });
 
-// A tiny SMTP server that records what a client says.
-async function smtpServer({ rejectRcpt = false } = {}) {
-  const log = [];
-  const server = createServer((socket) => {
-    let buffer = '';
-    let data = false;
-    socket.write('220 test ESMTP\r\n');
-    socket.on('data', (chunk) => {
-      buffer += chunk.toString('utf8');
-      for (;;) {
-        if (data) {
-          const end = buffer.indexOf('\r\n.\r\n');
-          if (end < 0) break;
-          log.push(`DATA:${buffer.slice(0, end)}`);
-          buffer = buffer.slice(end + 5);
-          data = false;
-          socket.write('250 queued\r\n');
-          continue;
-        }
-        const at1 = buffer.indexOf('\r\n');
-        if (at1 < 0) break;
-        const line = buffer.slice(0, at1);
-        buffer = buffer.slice(at1 + 2);
-        log.push(line);
-        if (/^EHLO/i.test(line)) socket.write('250-test\r\n250-AUTH PLAIN\r\n250 8BITMIME\r\n');
-        else if (/^AUTH PLAIN/i.test(line)) socket.write('235 ok\r\n');
-        else if (/^MAIL FROM/i.test(line)) socket.write('250 ok\r\n');
-        else if (/^RCPT TO/i.test(line)) socket.write(rejectRcpt ? '550 no such user\r\n' : '250 ok\r\n');
-        else if (/^DATA/i.test(line)) {
-          data = true;
-          socket.write('354 go\r\n');
-        } else if (/^QUIT/i.test(line)) socket.end('221 bye\r\n');
-        else socket.write('500 what\r\n');
-      }
-    });
-  });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  return { log, port: server.address().port, close: () => new Promise((resolve) => { server.closeAllConnections?.(); server.close(resolve); }) };
-}
-
 describe('the mailer', () => {
+  it('distinguishes a lost DATA acknowledgement from a safe retry', async () => {
+    const smtp = await smtpServer({ dropFinalReply: true });
+    try {
+      const mailer = createMailer({ host: '127.0.0.1', port: smtp.port, from: 'sender@example.test' });
+      await assert.rejects(mailer.send({ to: 'head@example.test', subject: 's', text: 't' }), { deliveryUncertain: true });
+    } finally { await smtp.close(); }
+  });
   it('speaks SMTP: EHLO, AUTH PLAIN, MAIL FROM, RCPT TO, DATA with a base64 body, QUIT', async () => {
     const smtp = await smtpServer();
     try {

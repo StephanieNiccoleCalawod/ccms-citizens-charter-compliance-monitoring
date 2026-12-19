@@ -20,4 +20,5 @@ export * from './switches.js';
 export * from './grants.js';
 export * from './idempotent-mail.js';
 export * from './text-limits.js';
+export * from './notices.js';
 export { calculation } from './calculation.js';

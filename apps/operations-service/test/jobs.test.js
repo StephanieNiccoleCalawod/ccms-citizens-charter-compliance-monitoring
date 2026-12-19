@@ -8,6 +8,7 @@ import { GET as analyticsOutbox } from '../src/app/api/jobs/analytics-outbox/rou
 import { GET as autoClose } from '../src/app/api/jobs/auto-close/route.js';
 import { GET as computePending } from '../src/app/api/jobs/compute-pending/route.js';
 import { GET as outboxRoute } from '../src/app/api/jobs/outbox/route.js';
+import { GET as noticeEmails } from '../src/app/api/jobs/notice-emails/route.js';
 import { GET as receiptEmails } from '../src/app/api/jobs/receipt-emails/route.js';
 import { PUT as putSettings } from '../src/app/api/settings/route.js';
 import { runOutboxDispatch } from '../src/jobs/outbox-dispatch.js';
@@ -29,6 +30,7 @@ describe('cron routes (TT1-T2, TC4-OPS-003)', () => {
     ['compute-pending', computePending],
     ['auto-close', autoClose],
     ['receipt-emails', receiptEmails],
+    ['notice-emails', noticeEmails],
     ['acknowledgement-emails', acknowledgementEmails],
     ['acknowledgement-emails/retry', acknowledgementEmailsRetry, 'acknowledgement-emails'],
     ['analytics-outbox', analyticsOutbox],
@@ -75,6 +77,7 @@ describe('cron routes (TT1-T2, TC4-OPS-003)', () => {
       '/api/jobs/compute-pending',
       '/api/jobs/forecast',
       '/api/jobs/late-risk',
+      '/api/jobs/notice-emails',
       '/api/jobs/outbox',
       '/api/jobs/receipt-emails',
     ]);

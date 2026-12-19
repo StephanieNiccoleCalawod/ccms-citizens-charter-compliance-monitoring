@@ -46,6 +46,11 @@
           "historicalSchedule": "20 1 * * *"
         },
         {
+          "path": "/api/jobs/notice-emails",
+          "method": "GET",
+          "historicalSchedule": null
+        },
+        {
           "path": "/api/jobs/receipt-emails",
           "method": "GET",
           "historicalSchedule": "30 1 * * *"
