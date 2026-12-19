@@ -74,7 +74,7 @@ it('office detail displays snapshot values with no Charter deadline column', () 
   ] } };
   const table = officeDetailTable(report);
   assert.equal(total(table.columns), 100);
-  assert.deepEqual(table.rows[0].cells, ['1', 'REF-1', 'Certificate', '11/01/2026 8:00 AM', '11/01/2026 9:00 AM', '1 h 0 min', 'Granted', 'Early']);
+  assert.deepEqual(table.rows[0].cells, ['1', 'REF-1', 'Certificate', '11/01/2026 8:00 AM', '11/01/2026 9:00 AM', '1 h', 'Granted', 'Early']);
 });
 
 describe('format preview tables', () => {
