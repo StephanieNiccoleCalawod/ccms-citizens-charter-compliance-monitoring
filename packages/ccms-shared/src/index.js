@@ -21,5 +21,4 @@ export * from './grants.js';
 export * from './idempotent-mail.js';
 export * from './text-limits.js';
 export * from './notices.js';
-export * from './notice-mail-check.js';
 export { calculation } from './calculation.js';
