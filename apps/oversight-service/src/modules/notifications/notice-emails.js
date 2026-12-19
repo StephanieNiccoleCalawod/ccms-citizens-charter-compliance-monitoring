@@ -78,6 +78,7 @@ export const setNoticeTransport = (replacement) => { transportOverride = replace
 export const baseUrl = (env = process.env) => String(env.PUBLIC_BASE_URL ?? '').trim().replace(/\/+$/, '') || null;
 
 export function composeNotice(type, { sentence, href }, env = process.env) {
+  if (env.NOTICE_EMAIL_START_AT && !(Date.now() >= Date.parse(env.NOTICE_EMAIL_START_AT))) return null;
   const base = baseUrl(env);
   if (!base) return null; // a notice email without a working link is not sent
   const subject = {
@@ -328,7 +329,11 @@ export async function noticeCalendarChange(db, event, { now = new Date(), env = 
 export async function noticeBusyDay(db, officeId = null, { now = new Date(), env = process.env, gate = getSwitchGate(), transport = getTransport(env) } = {}) {
   const total = { queued: 0, existing: 0, results: [] };
   try {
+    const cutoff = Date.parse(env.NOTICE_EMAIL_START_AT);
+    const existing = new Set(Number.isFinite(cutoff) && now.getTime() - cutoff < 86400000
+      ? (await readVolumeNotices(db, { officeId, now: new Date(cutoff) })).map((item) => item.key) : []);
     for (const notice of await readVolumeNotices(db, { officeId, now })) {
+      if (existing.has(notice.key)) continue;
       const content = composeNotice(NOTICE_TYPES.BUSY_DAY, { sentence: notice.text, href: '/' }, env);
       if (!content) return skipped('NO_BASE_URL');
       let people;
@@ -367,7 +372,8 @@ export const resetBusyChecks = () => busyChecked.clear();
 // --- the daily job ----------------------------------------------------------------------------------------------------------------------
 /** Recent events that have no notice row at all (Identity was down, or PUBLIC_BASE_URL was not set). Only a complaint resolved by a person (it has its COMPLAINT_RESOLVED audit entry) is announced, never a seeded demo complaint. */
 export async function sweepRecentNotices(db, { now = new Date(), env = process.env, gate = getSwitchGate(), transport = getTransport(env) } = {}) {
-  const since = new Date(now.getTime() - SWEEP_WINDOW_MS);
+  const cutoff = env.NOTICE_EMAIL_START_AT ? Date.parse(env.NOTICE_EMAIL_START_AT) : 0;
+  const since = new Date(Math.max(now.getTime() - SWEEP_WINDOW_MS, cutoff));
   const summary = { complaints: 0, access: 0, acknowledged: 0, calendar: 0, staff_reports: 0, busy_days: 0 };
   const complaints = rowsOf(await db.query(
     `SELECT c.complaint_id, c.reference, c.office_id FROM complaints c

@@ -1,6 +1,5 @@
 import { migrateSprint4Oversight } from './migrations/sprint4-critical.js';
 import { PURGE_FUNCTION_SQL, PURGE_GRANTS_SQL } from '../../migrations/1794528400000-Tt1AnalyticsTombstones.js';
-import { QUEUE_WAIT_CHECK, QUEUE_WAIT_CHECK_NAME } from '../../migrations/1794900000000-Cc040QueueWait.js';
 import { COMPLAINTS_DEDUPE_INDEX } from '../../migrations/1796000000000-ComplaintsDedupe.js';
 import { DELETE_DRAFT_REPORTS_FUNCTION_SQL, DELETE_DRAFT_REPORTS_GRANTS_SQL } from '../../migrations/1796600000000-DeleteDraftReports.js';
 import { REPORT_INDEX_SQL, REPORT_PRIVATE_COPY_CHECK } from '../../migrations/1796800000000-ReportsPrivateCopies.js';
@@ -113,8 +112,6 @@ async function analyticsRules(dataSource) {
   await dataSource.query('CREATE INDEX IF NOT EXISTS analytics_transactions_office_started_idx ON analytics_transactions (office_id, started_at DESC)');
   await dataSource.query('CREATE INDEX IF NOT EXISTS analytics_transactions_service_started_idx ON analytics_transactions (service_id, started_at DESC)');
   await dataSource.query('CREATE INDEX IF NOT EXISTS analytics_transactions_status_idx ON analytics_transactions (status)');
-  // CC040 (keep identical to migrations/1794900000000-Cc040QueueWait.js).
-  await addConstraint(dataSource, 'analytics_transactions', QUEUE_WAIT_CHECK_NAME, QUEUE_WAIT_CHECK);
 }
 
 // TT2 runtime access. Runs after auditLogGrants (which first revokes everything from the runtime roles). audit_log keeps

@@ -1,3 +1,4 @@
+import { NoticeEmails1797552000000 } from './1797552000000-NoticeEmails.js';
 import { RemoveQueueModule1797400000000 } from './1797400000000-RemoveQueueModule.js';
 import { TransactionWriteRequests1797400100000 } from './1797400100000-TransactionWriteRequests.js';
 import { Def12ClientEmailChoice1796700300000 } from './1796700300000-Def12ClientEmailChoice.js';
@@ -34,7 +35,8 @@ export const migrations = [OperationsBaseline1793491200000, Cc050TransactionOutc
   Cc052LateRisk1794531600000, Cc039QueueTickets1794900000000,
   Cc040QueueTicketLink1794900100000, Cc045TransactionReceipts1794900200000, Cc057ServiceRatings1795000100000,
   S850TrainingExclusions1795478400000, QueueDeviceToken1795478500000, QueueMultiServiceVisit1795900000000,
-  QueueTicketCancellation1795950000000, Tt1SeedAppend1796700000000, SeedEnrichment1796700100000, SeededReceipts1796700200000, Def12ClientEmailChoice1796700300000, RemoveQueueModule1797400000000, TransactionWriteRequests1797400100000];
+  QueueTicketCancellation1795950000000, Tt1SeedAppend1796700000000, SeedEnrichment1796700100000, SeededReceipts1796700200000, Def12ClientEmailChoice1796700300000, RemoveQueueModule1797400000000, TransactionWriteRequests1797400100000,
+  NoticeEmails1797552000000];
 
 export const baseline = {
   allowedExtras: { ...JSON.parse(readFileSync(new URL('./integration-schema.json', import.meta.url), 'utf8')),

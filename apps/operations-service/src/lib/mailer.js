@@ -166,7 +166,12 @@ export function createMailer({ host, port = 587, user = '', pass = '', from, sec
       conn.write('DATA');
       await expect(conn, [3]);
       conn.write(`${buildMessage({ from, to, subject, text, messageId })}${CRLF}.`);
-      await expect(conn);
+      try { await expect(conn); }
+      catch (error) {
+        // If the final DATA reply was lost, SMTP may already have accepted the mail.
+        if (!Number.isInteger(error.code)) error.deliveryUncertain = true;
+        throw error;
+      }
       conn.write('QUIT');
       await expect(conn).catch(() => {}); // DATA was accepted; a lost QUIT reply must not trigger another delivery.
       return true;

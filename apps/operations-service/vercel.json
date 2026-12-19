@@ -1,6 +1,15 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "be1-final-revisions-20261215": false
+    }
+  },
   "crons": [
+    {
+      "path": "/api/jobs/notice-emails",
+      "schedule": "35 1 * * *"
+    },
     {
       "path": "/api/jobs/outbox",
       "schedule": "0 18 * * *"

@@ -236,12 +236,12 @@ function score(row, times, context, model) {
 
 const riskOrder = { HIGH: 0, MEDIUM: 1, LOW: 2 };
 
-export async function readLateRisk(db, officeId, user, { now = new Date(), timing, identity } = {}) {
+export async function readLateRisk(db, officeId, user, { now = new Date(), timing, identity, resolveNames = true } = {}) {
   const [run, [cache]] = await Promise.all([latestRun(db), db.query('SELECT scored_at, run_id, payload FROM late_risk_score_cache WHERE office_id = $1', [officeId])]);
   const status = modelStatus(run, now.getTime());
   const runId = run?.run_id ?? null;
   const present = async (payload, at, stale) => {
-    const named = await currentRiskNames(db, payload.items, officeId, user, { identity });
+    const named = resolveNames ? await currentRiskNames(db, payload.items, officeId, user, { identity }) : payload.items;
     return ({ ...payload, as_of: iso(at), stale,
     calculations: payload.calculations ?? { late_risk: calculation({
       shows: 'Previously saved late-risk scores.', steps: ['Read the previously saved scores.', 'The date range was not recorded by this older cache; refresh when the calendar is available.'],

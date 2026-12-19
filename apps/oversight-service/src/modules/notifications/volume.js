@@ -43,6 +43,6 @@ export async function readVolumeNotices(db, { officeId, now = new Date() }) {
   const since = new Date(now.getTime() - HISTORY_DAYS * 86_400_000);
   const result = await db.query(
     `SELECT office_id, to_char((started_at AT TIME ZONE 'Asia/Manila')::date, 'YYYY-MM-DD') AS day, count(*)::int AS n
-       FROM analytics_transactions WHERE ($1::uuid IS NULL OR office_id = $1::uuid) AND started_at >= $2 GROUP BY 1, 2`, [officeId, since]);
+       FROM analytics_transactions WHERE ($1::uuid IS NULL OR office_id = $1::uuid) AND started_at >= $2 AND started_at <= $3 GROUP BY 1, 2`, [officeId, since, now]);
   return volumeNotices(Array.isArray(result) && Array.isArray(result[0]) ? result[0] : result, { now });
 }

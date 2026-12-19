@@ -1,3 +1,4 @@
+import { NOTICE_EMAIL_SQL } from '../../migrations/1797552000000-NoticeEmails.js';
 import { WRITE_REQUESTS_SQL } from '../../migrations/1797400100000-TransactionWriteRequests.js';
 import { migrateSprint4Operations } from './migrations/sprint4-critical.js';
 import { migrateSprint5Operations } from './migrations/sprint5.js';
@@ -23,6 +24,7 @@ export const OPEN_STATUSES = "('IN_PROGRESS', 'ON_HOLD')";
 
 export async function afterSync(dataSource) {
   await dataSource.query(WRITE_REQUESTS_SQL);
+  await dataSource.query(NOTICE_EMAIL_SQL);
   await migrateSprint4Operations(dataSource);
   await migrateSprint5Operations(dataSource);
   await migrateSprint6Operations(dataSource);

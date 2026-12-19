@@ -28,7 +28,9 @@ const codeOf = async (id) => (await env.ds.query('SELECT rating_code FROM servic
 
 describe('codes', () => {
   it('look right and avoid look-alike characters', () => {
-    for (let i = 0; i < 200; i += 1) assert.match(newRatingCode(), CODE_PATTERN);
+    const codes = Array.from({ length: 200 }, () => newRatingCode());
+    for (const code of codes) assert.match(code, CODE_PATTERN);
+    assert.equal(new Set(codes).size, codes.length);
     assert.equal(formatCode('ABCDEFGHJKMN'), 'ABCD-EFGH-JKMN');
     assert.equal(normalizeCode(' abcd-efgh-jkmn '), 'ABCDEFGHJKMN');
   });

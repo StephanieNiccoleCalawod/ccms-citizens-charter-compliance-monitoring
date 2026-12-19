@@ -21,7 +21,8 @@ export const POST = route(async (request) => {
   // "ask again" and never fails the store; a re-sent event (stored: false) sends nothing.
   if (result.stored) await publishRefresh(signalForAudit(event) ?? {});
   // REV-06: the person whose access request was answered is emailed too, after the response; a failure never changes the answer to the sender.
-  if (result.stored) {
+  const emailStart = process.env.NOTICE_EMAIL_START_AT;
+  if (result.stored && (!emailStart || event.occurredAt.getTime() >= Date.parse(emailStart))) {
     const notice = { audit_id: event.auditId, action: event.action, entity_type: event.entityType, entity_id: event.entityId, office_id: event.officeId, before_value: event.beforeValue, after_value: event.afterValue };
     background(async () => {
       const db = await getDb();

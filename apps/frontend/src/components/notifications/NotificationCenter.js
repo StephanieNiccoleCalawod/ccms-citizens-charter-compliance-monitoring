@@ -6,6 +6,7 @@ import { createPoller } from '../../lib/ui/analytics.js';
 import { FEEDS, NOTICE_TABS, chunkKeys, filterNotices, kindStyle, markedAsRead, withoutKeys, mergeNotifications, noticeCounts, unavailableMessage, unreadItems, withLastGood } from '../../lib/ui/notifications.js';
 import { formatDateTime } from '../../lib/ui/date-format.js';
 import { confirmDelete } from '../../lib/ui/notice-delete.js';
+import EmailPreferences from './EmailPreferences.js';
 import NoticeDetailModal from './NoticeDetailModal.js';
 import StatCard from '../ui/StatCard.js';
 import Button from '../ui/Button.js';
@@ -102,6 +103,7 @@ export default function NotificationCenter() {
 
   return (
     <div className="space-y-5" data-testid="notification-center">
+      <EmailPreferences />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total notices" value={counts.total} icon={statIcon('bell', '#7F1D1D')} testId="nc-total" />
         <StatCard label="Unread" value={counts.unread} tone={counts.unread ? 'brand' : 'default'} icon={statIcon('flag', '#B91C1C')} testId="nc-unread" />
